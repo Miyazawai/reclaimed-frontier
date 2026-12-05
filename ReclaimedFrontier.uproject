@@ -1,0 +1,35 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.8",
+  "Category": "",
+  "Description": "重生荒野 (Reclaimed Frontier) — UE 5.8 River Valley Vertical Slice",
+  "Modules": [
+    {
+      "Name": "ReclaimedFrontierCore",
+      "Type": "Runtime",
+      "LoadingPhase": "PreDefault"
+    },
+    {
+      "Name": "ReclaimedFrontier",
+      "Type": "Runtime",
+      "LoadingPhase": "Default",
+      "AdditionalDependencies": [
+        "Engine",
+        "Slate",
+        "SlateCore",
+        "ProceduralMeshComponent",
+        "ReclaimedFrontierCore"
+      ]
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "ProceduralMeshComponent",
+      "Enabled": true
+    },
+    {
+      "Name": "Landmass",
+      "Enabled": false
+    }
+  ]
+}
