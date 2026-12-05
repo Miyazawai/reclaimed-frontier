@@ -602,4 +602,70 @@ RF_TEST(Ticket06_WatchtowerCartographyCustomMarkersAndBridgeRelic) {
     RF_EXPECT_FALSE(session.RemoveMapMarker(markerId).ok);
 }
 
+RF_TEST(Ticket07_CheckpointRoundTripDeathRollbackAndPermadeath) {
+    DataRegistry reg = LoadSliceRegistry();
+
+    // 1. Rich standard-mode session -> save checkpoint -> deserialize round-trip
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(session.AddItem("gear_grass_pack", 1).ok);
+    RF_EXPECT_TRUE(session.EquipPack("gear_grass_pack").ok);
+    RF_EXPECT_TRUE(session.AddItem("tool_stone_axe", 1).ok);
+    RF_EXPECT_TRUE(session.UseToolDurability(0, 15).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 9).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 2).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 20).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_vine", 6).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_seed_pack", 2).ok);
+
+    WorldPosition campPos{ 12.0f, -190.0f, 0.0f };
+    session.SetPlayerPosition(campPos);
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_lean_to", campPos, 6, -95, 0, "lean1").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_farm_plot", campPos, 6, -96, 0, "farm1").ok);
+    RF_EXPECT_TRUE(session.PlantCrop("farm1", 0, "crop_fiber").ok);
+    RF_EXPECT_TRUE(session.ClimbWatchtower().ok);
+    RF_EXPECT_TRUE(session.DiscoverArchive("ARC_RV_01").ok);
+    RF_EXPECT_TRUE(session.AddMapMarker("Main Shelter", campPos).ok);
+    session.SetWeather(WeatherType::Rain);
+    session.Tick(120.0f);
+
+    // Move back inside Lean-To and rest & save checkpoint
+    session.SetPlayerPosition(campPos);
+    std::string savedJson;
+    RF_EXPECT_TRUE(session.RestAndSaveCheckpoint(&savedJson).ok);
+    RF_EXPECT_FALSE(savedJson.empty());
+    RF_EXPECT_TRUE(session.HasCheckpoint());
+
+    SurvivalSession restored(reg);
+    std::string err;
+    RF_EXPECT_TRUE(CheckpointCodec::DeserializeCheckpoint(savedJson, reg, restored, &err));
+    RF_EXPECT_EQ(restored.GetAwakener().slotCount, 20);
+    RF_EXPECT_EQ(restored.GetItemCount("mat_stone"), 5);
+    RF_EXPECT_EQ(static_cast<int>(restored.GetWeather()), static_cast<int>(WeatherType::Rain));
+    RF_EXPECT_TRUE(restored.HasMilestone("M06_WATCHTOWER"));
+    RF_EXPECT_TRUE(restored.HasClimbedWatchtower());
+    RF_EXPECT_EQ(static_cast<int>(restored.GetDiscoveredArchives().size()), 1);
+    RF_EXPECT_EQ(static_cast<int>(restored.GetCartography().markers.size()), 1);
+    RF_EXPECT_EQ(static_cast<int>(restored.GetStructures().size()), 2);
+
+    // 2. Standard-mode death rolls back to checkpoint snapshot
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 5).ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_stone"), 10);
+    session.SetPlayerPosition({ 150.0f, 50.0f, 20.0f });
+    RF_EXPECT_TRUE(session.ApplyFallDamage(25.0f).ok);
+    RF_EXPECT_FALSE(session.IsGameOver());
+    RF_EXPECT_TRUE(session.GetAwakener().vitals.health > 0.0f);
+    RF_EXPECT_EQ(session.GetItemCount("mat_stone"), 5);
+    RF_EXPECT_NEAR(session.GetAwakener().position.x, campPos.x, 0.1f);
+
+    // 3. Permadeath mode locks game on fatal injury & disallows resting afterward
+    SurvivalSession pd(reg);
+    RF_EXPECT_TRUE(pd.WakeFromCryoVault(true).ok);
+    RF_EXPECT_TRUE(pd.IsPermadeath());
+    RF_EXPECT_TRUE(pd.ApplyFallDamage(25.0f).ok);
+    RF_EXPECT_TRUE(pd.IsGameOver());
+    RF_EXPECT_NEAR(pd.GetAwakener().vitals.health, 0.0f, 0.01f);
+    RF_EXPECT_FALSE(pd.RestAndSaveCheckpoint().ok);
+}
+
 RF_RUN_ALL_TESTS()

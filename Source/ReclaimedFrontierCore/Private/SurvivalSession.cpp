@@ -272,8 +272,21 @@ ActionResult SurvivalSession::TriggerDeath() {
         EmitEvent("Permadeath", "Awakener perished in Permadeath mode");
         return { true, "Permadeath game over" };
     }
-    EmitEvent("Died", "Awakener died");
-    return { true, "Died" };
+    if (!lastCheckpointJson_.empty()) {
+        const std::string snap = lastCheckpointJson_;
+        std::string err;
+        if (CheckpointCodec::DeserializeCheckpoint(snap, registry_, *this, &err)) {
+            EmitEvent("RolledBackToCheckpoint", "Rolled back to last shelter checkpoint");
+            return { true, "Rolled back to last shelter checkpoint" };
+        }
+    }
+    awakener_.position = { 0.0f, -200.0f, 0.0f };
+    awakener_.vitals.health = 70.0f;
+    awakener_.vitals.hunger = std::max(awakener_.vitals.hunger, 70.0f);
+    awakener_.vitals.thirst = std::max(awakener_.vitals.thirst, 70.0f);
+    awakener_.afflictions.clear();
+    EmitEvent("RespawnedAtVault", "Respawned at Cryo-Vault 14 without checkpoint");
+    return { true, "Respawned" };
 }
 
 ActionResult SurvivalSession::PlaceStructure(
@@ -898,6 +911,9 @@ ActionResult SurvivalSession::RemoveMapMarker(const std::string& markerId) {
 }
 
 ActionResult SurvivalSession::RestAndSaveCheckpoint(std::string* outSerializedJson) {
+    if (gameOver_) {
+        return { false, "Game over" };
+    }
     if (!IsPlayerInShelter()) {
         return { false, "Must rest inside shelter" };
     }

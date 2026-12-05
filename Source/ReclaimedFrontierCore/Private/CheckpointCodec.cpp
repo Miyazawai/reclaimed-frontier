@@ -318,17 +318,455 @@ bool CheckpointCodec::LoadDataFromDirectory(
     return true;
 }
 
-std::string CheckpointCodec::SerializeCheckpoint(const SurvivalSession&) {
-    return "";
+namespace {
+
+void WriteEscapedString(std::ostringstream& os, const std::string& s) {
+    os << '"';
+    for (unsigned char c : s) {
+        switch (c) {
+            case '"': os << "\\\""; break;
+            case '\\': os << "\\\\"; break;
+            case '\b': os << "\\b"; break;
+            case '\f': os << "\\f"; break;
+            case '\n': os << "\\n"; break;
+            case '\r': os << "\\r"; break;
+            case '\t': os << "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    os << "\\u00";
+                    const char* hex = "0123456789abcdef";
+                    os << hex[(c >> 4) & 0xF] << hex[c & 0xF];
+                } else {
+                    os << static_cast<char>(c);
+                }
+                break;
+        }
+    }
+    os << '"';
+}
+
+void WritePosition(std::ostringstream& os, WorldPosition p) {
+    os << "{\"x\":" << p.x << ",\"y\":" << p.y << ",\"z\":" << p.z << "}";
+}
+
+WorldPosition ReadPosition(const JsonValue* obj, WorldPosition def = {}) {
+    if (!obj || !obj->IsObject()) return def;
+    return {
+        static_cast<float>(obj->GetNumber("x", def.x)),
+        static_cast<float>(obj->GetNumber("y", def.y)),
+        static_cast<float>(obj->GetNumber("z", def.z))
+    };
+}
+
+void WriteSlots(std::ostringstream& os, const std::vector<InventorySlot>& slots) {
+    os << '[';
+    for (size_t i = 0; i < slots.size(); ++i) {
+        if (i > 0) os << ',';
+        const auto& s = slots[i];
+        os << "{\"occupied\":" << (s.occupied ? "true" : "false")
+           << ",\"itemId\":";
+        WriteEscapedString(os, s.stack.itemId);
+        os << ",\"count\":" << s.stack.count
+           << ",\"durability\":" << s.stack.durability
+           << ",\"damaged\":" << (s.stack.damaged ? "true" : "false")
+           << ",\"ageSec\":" << s.stack.ageSec << "}";
+    }
+    os << ']';
+}
+
+void ReadSlots(const JsonValue* arr, std::vector<InventorySlot>& out, int expectedSize) {
+    out.clear();
+    if (arr && arr->IsArray()) {
+        for (const auto& el : arr->arrVal) {
+            InventorySlot s;
+            s.occupied = el.GetBool("occupied", false);
+            s.stack.itemId = el.GetString("itemId");
+            s.stack.count = el.GetInt("count", 0);
+            s.stack.durability = el.GetInt("durability", 0);
+            s.stack.damaged = el.GetBool("damaged", false);
+            s.stack.ageSec = static_cast<float>(el.GetNumber("ageSec", 0.0));
+            out.push_back(std::move(s));
+        }
+    }
+    if (expectedSize > 0 && static_cast<int>(out.size()) < expectedSize) {
+        out.resize(static_cast<size_t>(expectedSize));
+    }
+}
+
+void WriteStringArray(std::ostringstream& os, const std::vector<std::string>& items) {
+    os << '[';
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (i > 0) os << ',';
+        WriteEscapedString(os, items[i]);
+    }
+    os << ']';
+}
+
+void ReadStringArray(const JsonValue* arr, std::vector<std::string>& out) {
+    out.clear();
+    if (!arr || !arr->IsArray()) return;
+    for (const auto& el : arr->arrVal) {
+        if (el.IsString()) out.push_back(el.strVal);
+    }
+}
+
+} // namespace
+
+std::string CheckpointCodec::SerializeCheckpoint(const SurvivalSession& session) {
+    std::ostringstream os;
+    os.precision(9);
+    os << "{";
+    os << "\"version\":1";
+    os << ",\"permadeath\":" << (session.permadeath_ ? "true" : "false");
+    os << ",\"gameOver\":" << (session.gameOver_ ? "true" : "false");
+    os << ",\"gameTimeSeconds\":" << session.gameTimeSeconds_;
+    os << ",\"weather\":" << static_cast<int>(session.weather_);
+    os << ",\"elevationMeters\":" << session.elevationMeters_;
+    os << ",\"lastAttractionRaidGameSec\":" << session.lastAttractionRaidGameSec_;
+    os << ",\"pendingAttractionRaid\":" << (session.pendingAttractionRaid_ ? "true" : "false");
+    os << ",\"attractionRaidCount\":" << session.attractionRaidCount_;
+    os << ",\"bridgeCrossed\":" << (session.bridgeCrossed_ ? "true" : "false");
+    os << ",\"watchtowerClimbed\":" << (session.watchtowerClimbed_ ? "true" : "false");
+    os << ",\"nextIdCounter\":" << session.nextIdCounter_;
+
+    const auto& aw = session.awakener_;
+    os << ",\"awakener\":{";
+    os << "\"position\":"; WritePosition(os, aw.position);
+    os << ",\"crouching\":" << (aw.crouching ? "true" : "false");
+    os << ",\"holdingLitTorch\":" << (aw.holdingLitTorch ? "true" : "false");
+    os << ",\"slotCount\":" << aw.slotCount;
+    os << ",\"slots\":"; WriteSlots(os, aw.slots);
+    os << ",\"woodSledUnlocked\":" << (aw.woodSledUnlocked ? "true" : "false");
+    os << ",\"sledSlots\":"; WriteSlots(os, aw.sledSlots);
+    os << ",\"furCoatDurability\":" << aw.furCoatDurability;
+    os << ",\"activeStewBuff\":" << static_cast<int>(aw.activeStewBuff);
+    os << ",\"stewBuffRemainingSec\":" << aw.stewBuffRemainingSec;
+
+    const auto& vt = aw.vitals;
+    os << ",\"vitals\":{"
+       << "\"health\":" << vt.health
+       << ",\"maxHealth\":" << vt.maxHealth
+       << ",\"stamina\":" << vt.stamina
+       << ",\"maxStamina\":" << vt.maxStamina
+       << ",\"hunger\":" << vt.hunger
+       << ",\"thirst\":" << vt.thirst
+       << ",\"bodyTempC\":" << vt.bodyTempC
+       << ",\"ambientTempC\":" << vt.ambientTempC
+       << ",\"staminaRegenMultiplier\":" << vt.staminaRegenMultiplier
+       << ",\"staminaCostMultiplier\":" << vt.staminaCostMultiplier
+       << ",\"wellFedActive\":" << (vt.wellFedActive ? "true" : "false")
+       << ",\"wellRestedRemainingSec\":" << vt.wellRestedRemainingSec
+       << ",\"wellRestedComfortLevel\":" << vt.wellRestedComfortLevel
+       << ",\"wellRestedColdBonusC\":" << vt.wellRestedColdBonusC
+       << ",\"wetProgressSec\":" << vt.wetProgressSec
+       << ",\"dryProgressSec\":" << vt.dryProgressSec
+       << ",\"hypothermiaProgressSec\":" << vt.hypothermiaProgressSec
+       << ",\"infectionProgressSec\":" << vt.infectionProgressSec
+       << "}";
+
+    os << ",\"afflictions\":[";
+    for (size_t i = 0; i < aw.afflictions.size(); ++i) {
+        if (i > 0) os << ',';
+        os << static_cast<int>(aw.afflictions[i]);
+    }
+    os << "]}";
+
+    os << ",\"structures\":[";
+    for (size_t i = 0; i < session.structures_.size(); ++i) {
+        if (i > 0) os << ',';
+        const auto& s = session.structures_[i];
+        os << "{\"placedId\":"; WriteEscapedString(os, s.placedId);
+        os << ",\"structureId\":"; WriteEscapedString(os, s.structureId);
+        os << ",\"position\":"; WritePosition(os, s.position);
+        os << ",\"gridX\":" << s.gridX << ",\"gridY\":" << s.gridY << ",\"gridZ\":" << s.gridZ;
+        os << ",\"durability\":" << s.durability << ",\"maxDurability\":" << s.maxDurability;
+        os << ",\"fuelRemainingSec\":" << s.fuelRemainingSec;
+        os << ",\"doorOpen\":" << (s.doorOpen ? "true" : "false");
+        os << ",\"storedRawMeatCount\":" << s.storedRawMeatCount;
+        os << ",\"farmSlots\":[";
+        for (size_t j = 0; j < s.farmSlots.size(); ++j) {
+            if (j > 0) os << ',';
+            const auto& f = s.farmSlots[j];
+            os << "{\"occupied\":" << (f.occupied ? "true" : "false")
+               << ",\"cropId\":"; WriteEscapedString(os, f.cropId);
+            os << ",\"progress\":" << f.progress
+               << ",\"readyToHarvest\":" << (f.readyToHarvest ? "true" : "false") << "}";
+        }
+        os << "]}";
+    }
+    os << "]";
+
+    os << ",\"wildlife\":[";
+    for (size_t i = 0; i < session.wildlife_.size(); ++i) {
+        if (i > 0) os << ',';
+        const auto& w = session.wildlife_[i];
+        os << "{\"entityId\":"; WriteEscapedString(os, w.entityId);
+        os << ",\"speciesId\":"; WriteEscapedString(os, w.speciesId);
+        os << ",\"position\":"; WritePosition(os, w.position);
+        os << ",\"health\":" << w.health
+           << ",\"alive\":" << (w.alive ? "true" : "false")
+           << ",\"alerted\":" << (w.alerted ? "true" : "false")
+           << ",\"fleeing\":" << (w.fleeing ? "true" : "false")
+           << ",\"wounded\":" << (w.wounded ? "true" : "false")
+           << ",\"bloodTrailActive\":" << (w.bloodTrailActive ? "true" : "false")
+           << ",\"respawnAtSec\":" << w.respawnAtSec << "}";
+    }
+    os << "]";
+
+    os << ",\"resourceNodes\":[";
+    for (size_t i = 0; i < session.resourceNodes_.size(); ++i) {
+        if (i > 0) os << ',';
+        const auto& n = session.resourceNodes_[i];
+        os << "{\"id\":"; WriteEscapedString(os, n.id);
+        os << ",\"itemId\":"; WriteEscapedString(os, n.itemId);
+        os << ",\"yieldCount\":" << n.yieldCount;
+        os << ",\"position\":"; WritePosition(os, n.position);
+        os << ",\"harvested\":" << (n.harvested ? "true" : "false")
+           << ",\"respawnAtSec\":" << n.respawnAtSec << "}";
+    }
+    os << "]";
+
+    os << ",\"relics\":[";
+    for (size_t i = 0; i < session.relics_.size(); ++i) {
+        if (i > 0) os << ',';
+        const auto& r = session.relics_[i];
+        os << "{\"id\":"; WriteEscapedString(os, r.id);
+        os << ",\"itemId\":"; WriteEscapedString(os, r.itemId);
+        os << ",\"position\":"; WritePosition(os, r.position);
+        os << ",\"collected\":" << (r.collected ? "true" : "false")
+           << ",\"requiresBridgeCrossed\":" << (r.requiresBridgeCrossed ? "true" : "false") << "}";
+    }
+    os << "]";
+
+    os << ",\"passiveJobs\":[";
+    for (size_t i = 0; i < session.passiveJobs_.size(); ++i) {
+        if (i > 0) os << ',';
+        const auto& p = session.passiveJobs_[i];
+        os << "{\"jobId\":"; WriteEscapedString(os, p.jobId);
+        os << ",\"stationPlacedId\":"; WriteEscapedString(os, p.stationPlacedId);
+        os << ",\"recipeId\":"; WriteEscapedString(os, p.recipeId);
+        os << ",\"elapsedSec\":" << p.elapsedSec
+           << ",\"durationSec\":" << p.durationSec
+           << ",\"completed\":" << (p.completed ? "true" : "false")
+           << ",\"collected\":" << (p.collected ? "true" : "false") << "}";
+    }
+    os << "]";
+
+    const auto& cart = session.cartography_;
+    os << ",\"cartography\":{"
+       << "\"gridWidth\":" << cart.gridWidth
+       << ",\"gridHeight\":" << cart.gridHeight
+       << ",\"worldExtentMeters\":" << cart.worldExtentMeters
+       << ",\"revealedTiles\":[";
+    for (size_t i = 0; i < cart.revealedTiles.size(); ++i) {
+        if (i > 0) os << ',';
+        os << (cart.revealedTiles[i] ? 1 : 0);
+    }
+    os << "],\"markers\":[";
+    for (size_t i = 0; i < cart.markers.size(); ++i) {
+        if (i > 0) os << ',';
+        os << "{\"id\":"; WriteEscapedString(os, cart.markers[i].id);
+        os << ",\"label\":"; WriteEscapedString(os, cart.markers[i].label);
+        os << ",\"position\":"; WritePosition(os, cart.markers[i].position);
+        os << "}";
+    }
+    os << "]}";
+
+    os << ",\"unlockedMilestones\":"; WriteStringArray(os, session.unlockedMilestones_);
+    os << ",\"discoveredArchives\":"; WriteStringArray(os, session.discoveredArchives_);
+    os << "}";
+    return os.str();
 }
 
 bool CheckpointCodec::DeserializeCheckpoint(
-    const std::string&,
-    const DataRegistry&,
-    SurvivalSession&,
+    const std::string& jsonText,
+    const DataRegistry& registry,
+    SurvivalSession& outSession,
     std::string* outError) {
-    if (outError) *outError = "Not implemented yet";
-    return false;
+
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, outError)) {
+        return false;
+    }
+    if (!root.IsObject() || root.GetInt("version", 0) != 1) {
+        if (outError) *outError = "Unsupported checkpoint format or version";
+        return false;
+    }
+
+    SurvivalSession next(registry);
+    next.permadeath_ = root.GetBool("permadeath", false);
+    next.gameOver_ = root.GetBool("gameOver", false);
+    next.gameTimeSeconds_ = root.GetNumber("gameTimeSeconds", 0.0);
+    next.weather_ = static_cast<WeatherType>(root.GetInt("weather", 0));
+    next.elevationMeters_ = static_cast<float>(root.GetNumber("elevationMeters", 60.0));
+    next.lastAttractionRaidGameSec_ = root.GetNumber("lastAttractionRaidGameSec", -1e9);
+    next.pendingAttractionRaid_ = root.GetBool("pendingAttractionRaid", false);
+    next.attractionRaidCount_ = root.GetInt("attractionRaidCount", 0);
+    next.bridgeCrossed_ = root.GetBool("bridgeCrossed", false);
+    next.watchtowerClimbed_ = root.GetBool("watchtowerClimbed", false);
+    next.nextIdCounter_ = root.GetInt("nextIdCounter", 1);
+    next.lastCheckpointJson_ = jsonText;
+
+    const JsonValue* awObj = root.Find("awakener");
+    if (!awObj || !awObj->IsObject()) {
+        if (outError) *outError = "Missing awakener state";
+        return false;
+    }
+    auto& aw = next.awakener_;
+    aw.position = ReadPosition(awObj->Find("position"));
+    aw.crouching = awObj->GetBool("crouching", false);
+    aw.holdingLitTorch = awObj->GetBool("holdingLitTorch", false);
+    aw.slotCount = awObj->GetInt("slotCount", registry.tuning.baseInventorySlots);
+    ReadSlots(awObj->Find("slots"), aw.slots, aw.slotCount);
+    aw.woodSledUnlocked = awObj->GetBool("woodSledUnlocked", false);
+    ReadSlots(awObj->Find("sledSlots"), aw.sledSlots, registry.tuning.woodSledSlots);
+    aw.furCoatDurability = static_cast<float>(awObj->GetNumber("furCoatDurability", 0.0));
+    aw.activeStewBuff = static_cast<StewBuffType>(awObj->GetInt("activeStewBuff", 0));
+    aw.stewBuffRemainingSec = static_cast<float>(awObj->GetNumber("stewBuffRemainingSec", 0.0));
+
+    if (const JsonValue* vtObj = awObj->Find("vitals"); vtObj && vtObj->IsObject()) {
+        auto& vt = aw.vitals;
+        vt.health = static_cast<float>(vtObj->GetNumber("health", 100.0));
+        vt.maxHealth = static_cast<float>(vtObj->GetNumber("maxHealth", 100.0));
+        vt.stamina = static_cast<float>(vtObj->GetNumber("stamina", 100.0));
+        vt.maxStamina = static_cast<float>(vtObj->GetNumber("maxStamina", 100.0));
+        vt.hunger = static_cast<float>(vtObj->GetNumber("hunger", 100.0));
+        vt.thirst = static_cast<float>(vtObj->GetNumber("thirst", 100.0));
+        vt.bodyTempC = static_cast<float>(vtObj->GetNumber("bodyTempC", 37.0));
+        vt.ambientTempC = static_cast<float>(vtObj->GetNumber("ambientTempC", 18.0));
+        vt.staminaRegenMultiplier = static_cast<float>(vtObj->GetNumber("staminaRegenMultiplier", 1.0));
+        vt.staminaCostMultiplier = static_cast<float>(vtObj->GetNumber("staminaCostMultiplier", 1.0));
+        vt.wellFedActive = vtObj->GetBool("wellFedActive", false);
+        vt.wellRestedRemainingSec = static_cast<float>(vtObj->GetNumber("wellRestedRemainingSec", 0.0));
+        vt.wellRestedComfortLevel = vtObj->GetInt("wellRestedComfortLevel", 0);
+        vt.wellRestedColdBonusC = static_cast<float>(vtObj->GetNumber("wellRestedColdBonusC", 0.0));
+        vt.wetProgressSec = static_cast<float>(vtObj->GetNumber("wetProgressSec", 0.0));
+        vt.dryProgressSec = static_cast<float>(vtObj->GetNumber("dryProgressSec", 0.0));
+        vt.hypothermiaProgressSec = static_cast<float>(vtObj->GetNumber("hypothermiaProgressSec", 0.0));
+        vt.infectionProgressSec = static_cast<float>(vtObj->GetNumber("infectionProgressSec", 0.0));
+    }
+
+    if (const JsonValue* affArr = awObj->Find("afflictions"); affArr && affArr->IsArray()) {
+        for (const auto& el : affArr->arrVal) {
+            if (el.IsNumber()) {
+                aw.afflictions.push_back(static_cast<AfflictionType>(static_cast<int>(el.numVal)));
+            }
+        }
+    }
+
+    if (const JsonValue* stArr = root.Find("structures"); stArr && stArr->IsArray()) {
+        for (const auto& el : stArr->arrVal) {
+            PlacedStructure ps;
+            ps.placedId = el.GetString("placedId");
+            ps.structureId = el.GetString("structureId");
+            ps.position = ReadPosition(el.Find("position"));
+            ps.gridX = el.GetInt("gridX", 0);
+            ps.gridY = el.GetInt("gridY", 0);
+            ps.gridZ = el.GetInt("gridZ", 0);
+            ps.durability = static_cast<float>(el.GetNumber("durability", 100.0));
+            ps.maxDurability = static_cast<float>(el.GetNumber("maxDurability", 100.0));
+            ps.fuelRemainingSec = static_cast<float>(el.GetNumber("fuelRemainingSec", 0.0));
+            ps.doorOpen = el.GetBool("doorOpen", false);
+            ps.storedRawMeatCount = el.GetInt("storedRawMeatCount", 0);
+            if (const JsonValue* fsArr = el.Find("farmSlots"); fsArr && fsArr->IsArray()) {
+                for (const auto& fel : fsArr->arrVal) {
+                    PlantedCrop pc;
+                    pc.occupied = fel.GetBool("occupied", false);
+                    pc.cropId = fel.GetString("cropId");
+                    pc.progress = static_cast<float>(fel.GetNumber("progress", 0.0));
+                    pc.readyToHarvest = fel.GetBool("readyToHarvest", false);
+                    ps.farmSlots.push_back(std::move(pc));
+                }
+            }
+            next.structures_.push_back(std::move(ps));
+        }
+    }
+
+    if (const JsonValue* wArr = root.Find("wildlife"); wArr && wArr->IsArray()) {
+        for (const auto& el : wArr->arrVal) {
+            WildlifeEntity w;
+            w.entityId = el.GetString("entityId");
+            w.speciesId = el.GetString("speciesId");
+            w.position = ReadPosition(el.Find("position"));
+            w.health = static_cast<float>(el.GetNumber("health", 10.0));
+            w.alive = el.GetBool("alive", true);
+            w.alerted = el.GetBool("alerted", false);
+            w.fleeing = el.GetBool("fleeing", false);
+            w.wounded = el.GetBool("wounded", false);
+            w.bloodTrailActive = el.GetBool("bloodTrailActive", false);
+            w.respawnAtSec = el.GetNumber("respawnAtSec", 0.0);
+            next.wildlife_.push_back(std::move(w));
+        }
+    }
+
+    if (const JsonValue* nArr = root.Find("resourceNodes"); nArr && nArr->IsArray()) {
+        for (const auto& el : nArr->arrVal) {
+            ResourceNode n;
+            n.id = el.GetString("id");
+            n.itemId = el.GetString("itemId");
+            n.yieldCount = el.GetInt("yieldCount", 1);
+            n.position = ReadPosition(el.Find("position"));
+            n.harvested = el.GetBool("harvested", false);
+            n.respawnAtSec = el.GetNumber("respawnAtSec", 0.0);
+            next.resourceNodes_.push_back(std::move(n));
+        }
+    }
+
+    if (const JsonValue* rArr = root.Find("relics"); rArr && rArr->IsArray()) {
+        for (const auto& el : rArr->arrVal) {
+            RelicNode r;
+            r.id = el.GetString("id");
+            r.itemId = el.GetString("itemId");
+            r.position = ReadPosition(el.Find("position"));
+            r.collected = el.GetBool("collected", false);
+            r.requiresBridgeCrossed = el.GetBool("requiresBridgeCrossed", false);
+            next.relics_.push_back(std::move(r));
+        }
+    }
+
+    if (const JsonValue* jArr = root.Find("passiveJobs"); jArr && jArr->IsArray()) {
+        for (const auto& el : jArr->arrVal) {
+            PassiveJob pj;
+            pj.jobId = el.GetString("jobId");
+            pj.stationPlacedId = el.GetString("stationPlacedId");
+            pj.recipeId = el.GetString("recipeId");
+            pj.elapsedSec = static_cast<float>(el.GetNumber("elapsedSec", 0.0));
+            pj.durationSec = static_cast<float>(el.GetNumber("durationSec", 0.0));
+            pj.completed = el.GetBool("completed", false);
+            pj.collected = el.GetBool("collected", false);
+            next.passiveJobs_.push_back(std::move(pj));
+        }
+    }
+
+    if (const JsonValue* cObj = root.Find("cartography"); cObj && cObj->IsObject()) {
+        auto& cart = next.cartography_;
+        cart.gridWidth = cObj->GetInt("gridWidth", 20);
+        cart.gridHeight = cObj->GetInt("gridHeight", 20);
+        cart.worldExtentMeters = static_cast<float>(cObj->GetNumber("worldExtentMeters", 1000.0));
+        if (const JsonValue* rt = cObj->Find("revealedTiles"); rt && rt->IsArray()) {
+            cart.revealedTiles.clear();
+            cart.revealedTiles.reserve(rt->arrVal.size());
+            for (const auto& el : rt->arrVal) {
+                cart.revealedTiles.push_back(el.IsNumber() && static_cast<int>(el.numVal) != 0);
+            }
+        }
+        if (const JsonValue* mk = cObj->Find("markers"); mk && mk->IsArray()) {
+            for (const auto& el : mk->arrVal) {
+                MapMarker m;
+                m.id = el.GetString("id");
+                m.label = el.GetString("label");
+                m.position = ReadPosition(el.Find("position"));
+                cart.markers.push_back(std::move(m));
+            }
+        }
+    }
+
+    ReadStringArray(root.Find("unlockedMilestones"), next.unlockedMilestones_);
+    ReadStringArray(root.Find("discoveredArchives"), next.discoveredArchives_);
+
+    outSession = std::move(next);
+    return true;
 }
 
 } // namespace ReclaimedFrontier
