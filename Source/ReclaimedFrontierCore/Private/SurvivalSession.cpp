@@ -1,4 +1,5 @@
 #include "ReclaimedFrontier/SurvivalSession.h"
+#include "ReclaimedFrontier/CheckpointCodec.h"
 
 #include <algorithm>
 #include <cmath>
@@ -277,6 +278,10 @@ ActionResult SurvivalSession::PlaceStructure(
     const StructureDef* def = registry_.FindStructure(structureId);
     if (!def) return { false, "Unknown structure: " + structureId };
 
+    if (!CheckLoadBearing(*def, gridX, gridY, gridZ)) {
+        return { false, "Insufficient structural support" };
+    }
+
     for (const auto& cost : def->costs) {
         if (GetItemCount(cost.itemId) < cost.count) {
             return { false, "Missing material: " + cost.itemId };
@@ -305,12 +310,16 @@ ActionResult SurvivalSession::PlaceStructure(
     }
 
     structures_.push_back(std::move(ps));
+    if (structureId == "bp_lean_to") {
+        UnlockMilestone("M04_LEAN_TO");
+    }
     if ((def->kind == StructureKind::Campfire ||
          def->kind == StructureKind::Hearth ||
          def->kind == StructureKind::Fireplace) &&
         (GetItemCount("tool_fire_drill") > 0 || GetItemCount("tool_torch") > 0)) {
         UnlockMilestone("M02_FIRST_FIRE");
     }
+    EmitEvent("StructurePlaced", structureId);
     return { true, "Placed" };
 }
 
@@ -514,8 +523,38 @@ ActionResult SurvivalSession::CollectPassiveOutputs(const std::string& stationPl
     if (collectedCount == 0) return { false, "No completed outputs" };
     return { true, "Collected passive outputs" };
 }
-ActionResult SurvivalSession::DismantleStructure(const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::ToggleDoor(const std::string&, bool) { return {false, "Not implemented"}; }
+ActionResult SurvivalSession::DismantleStructure(const std::string& placedId) {
+    for (size_t i = 0; i < structures_.size(); ++i) {
+        if (structures_[i].placedId != placedId) continue;
+        const StructureDef* def = registry_.FindStructure(structures_[i].structureId);
+        if (def) {
+            for (const auto& cost : def->costs) {
+                AddItem(cost.itemId, cost.count);
+            }
+        }
+        if (structures_[i].storedRawMeatCount > 0) {
+            AddItem("food_raw_meat", structures_[i].storedRawMeatCount);
+        }
+        structures_.erase(structures_.begin() + static_cast<ptrdiff_t>(i));
+        EmitEvent("StructureDismantled", placedId);
+        return { true, "Dismantled with 100% refund" };
+    }
+    return { false, "Structure not found" };
+}
+
+ActionResult SurvivalSession::ToggleDoor(const std::string& placedId, bool open) {
+    for (auto& s : structures_) {
+        if (s.placedId != placedId) continue;
+        const StructureDef* def = registry_.FindStructure(s.structureId);
+        if (!def || def->kind != StructureKind::Doorway) {
+            return { false, "Not a doorway" };
+        }
+        s.doorOpen = open;
+        return { true, open ? "Door opened" : "Door closed" };
+    }
+    return { false, "Structure not found" };
+}
+
 ActionResult SurvivalSession::RefuelFire(const std::string& placedId, float burnMinutes) {
     for (auto& s : structures_) {
         if (s.placedId == placedId) {
@@ -525,10 +564,100 @@ ActionResult SurvivalSession::RefuelFire(const std::string& placedId, float burn
     }
     return { false, "Structure not found" };
 }
-ActionResult SurvivalSession::RepairStructure(const std::string&) { return {false, "Not implemented"}; }
+
+ActionResult SurvivalSession::RepairStructure(const std::string& placedId) {
+    for (auto& s : structures_) {
+        if (s.placedId != placedId) continue;
+        if (s.durability >= s.maxDurability) {
+            return { true, "Already at full durability" };
+        }
+        const StructureDef* def = registry_.FindStructure(s.structureId);
+        if (def && !def->costs.empty()) {
+            const std::string& matId = def->costs.front().itemId;
+            if (GetItemCount(matId) < 1) {
+                return { false, "Missing repair material: " + matId };
+            }
+            ConsumeFromSlots(awakener_.slots, matId, 1);
+        }
+        s.durability = s.maxDurability;
+        EmitEvent("StructureRepaired", placedId);
+        return { true, "Structure repaired" };
+    }
+    return { false, "Structure not found" };
+}
+
 ActionResult SurvivalSession::StoreRawMeatInRack(const std::string&, int) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::PlantCrop(const std::string&, int, const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::HarvestCrop(const std::string&, int) { return {false, "Not implemented"}; }
+
+ActionResult SurvivalSession::PlantCrop(
+    const std::string& farmPlacedId,
+    int slotIndex,
+    const std::string& cropId) {
+
+    const CropDef* cropDef = registry_.FindCrop(cropId);
+    if (!cropDef) return { false, "Unknown crop: " + cropId };
+    if (GetItemCount("mat_seed_pack") < 1) return { false, "Missing mat_seed_pack" };
+
+    for (auto& s : structures_) {
+        if (s.placedId != farmPlacedId) continue;
+        const StructureDef* sdef = registry_.FindStructure(s.structureId);
+        if (!sdef || sdef->kind != StructureKind::FarmPlot) {
+            return { false, "Not a farm plot" };
+        }
+        if (slotIndex < 0 || slotIndex >= static_cast<int>(s.farmSlots.size())) {
+            return { false, "Invalid farm slot" };
+        }
+        auto& slot = s.farmSlots[static_cast<size_t>(slotIndex)];
+        if (slot.occupied) {
+            return { false, "Farm slot already occupied" };
+        }
+        ConsumeFromSlots(awakener_.slots, "mat_seed_pack", 1);
+        slot.occupied = true;
+        slot.cropId = cropId;
+        slot.progress = 0.0f;
+        slot.readyToHarvest = false;
+        UnlockMilestone("F03_FIRST_FARM");
+        EmitEvent("CropPlanted", cropId);
+        return { true, "Crop planted" };
+    }
+    return { false, "Farm plot not found" };
+}
+
+ActionResult SurvivalSession::HarvestCrop(const std::string& farmPlacedId, int slotIndex) {
+    for (auto& s : structures_) {
+        if (s.placedId != farmPlacedId) continue;
+        const StructureDef* sdef = registry_.FindStructure(s.structureId);
+        if (!sdef || sdef->kind != StructureKind::FarmPlot) {
+            return { false, "Not a farm plot" };
+        }
+        if (slotIndex < 0 || slotIndex >= static_cast<int>(s.farmSlots.size())) {
+            return { false, "Invalid farm slot" };
+        }
+        auto& slot = s.farmSlots[static_cast<size_t>(slotIndex)];
+        if (!slot.occupied || !slot.readyToHarvest) {
+            return { false, "Crop not ready" };
+        }
+        const CropDef* cropDef = registry_.FindCrop(slot.cropId);
+        if (!cropDef) return { false, "Unknown crop def" };
+        const ItemDef* yieldDef = registry_.FindItem(cropDef->yieldItem);
+        if (!yieldDef || !HasCapacityFor(awakener_.slots, *yieldDef, cropDef->yieldCount)) {
+            return { false, "Inventory slots full" };
+        }
+        TryAddStackToSlots(awakener_.slots, *yieldDef, cropDef->yieldCount);
+        if (cropDef->seedBonusMax > 0) {
+            AddItem("mat_seed_pack", cropDef->seedBonusMax);
+        }
+        if (cropDef->regrowGameDays > 0.0f) {
+            slot.progress = 0.0f;
+            slot.readyToHarvest = false;
+        } else {
+            slot = PlantedCrop{};
+        }
+        EmitEvent("CropHarvested", cropDef->id);
+        return { true, "Harvested" };
+    }
+    return { false, "Farm plot not found" };
+}
+
 ActionResult SurvivalSession::SpawnWildlife(const std::string&, WorldPosition, const std::string&) { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::AttackWildlife(const std::string&, const std::string&, float) { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::RepelWolvesWithTorch() { return {false, "Not implemented"}; }
@@ -538,7 +667,42 @@ ActionResult SurvivalSession::CollectRelic(const std::string&) { return {false, 
 ActionResult SurvivalSession::DiscoverArchive(const std::string&) { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::AddMapMarker(const std::string&, WorldPosition) { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::RemoveMapMarker(const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::RestAndSaveCheckpoint(std::string*) { return {false, "Not implemented"}; }
+
+ActionResult SurvivalSession::RestAndSaveCheckpoint(std::string* outSerializedJson) {
+    if (!IsPlayerInShelter()) {
+        return { false, "Must rest inside shelter" };
+    }
+    const int comfort = std::max(1, GetCurrentShelterComfort());
+    float durationSec = 900.0f;
+    float coldBonus = 0.0f;
+    float regenAdd = 0.10f;
+    float costMult = 1.0f;
+    switch (comfort) {
+        case 1: durationSec = 900.0f; coldBonus = 0.0f; regenAdd = 0.10f; costMult = 1.0f; break;
+        case 2: durationSec = 1200.0f; coldBonus = 3.0f; regenAdd = 0.15f; costMult = 1.0f; break;
+        case 3: durationSec = 1500.0f; coldBonus = 5.0f; regenAdd = 0.20f; costMult = 0.85f; break;
+        default: durationSec = 1800.0f; coldBonus = 6.0f; regenAdd = 0.25f; costMult = 0.75f; break;
+    }
+    awakener_.vitals.wellRestedComfortLevel = comfort;
+    awakener_.vitals.wellRestedRemainingSec = durationSec;
+    awakener_.vitals.wellRestedColdBonusC = coldBonus;
+    const float wellFedRegenMult = awakener_.vitals.wellFedActive ? (1.0f + registry_.tuning.wellFedStaminaRegenBonus) : 1.0f;
+    awakener_.vitals.staminaRegenMultiplier = wellFedRegenMult + regenAdd;
+    awakener_.vitals.staminaCostMultiplier = costMult;
+    awakener_.vitals.stamina = awakener_.vitals.maxStamina;
+    awakener_.vitals.health = std::min(100.0f, awakener_.vitals.health + 20.0f);
+
+    if (comfort >= 2) {
+        UnlockMilestone("F02_MODULAR_CABIN");
+    }
+
+    lastCheckpointJson_ = CheckpointCodec::SerializeCheckpoint(*this);
+    if (outSerializedJson) {
+        *outSerializedJson = lastCheckpointJson_;
+    }
+    EmitEvent("CheckpointSaved", std::to_string(comfort));
+    return { true, "Rested and saved checkpoint" };
+}
 
 bool SurvivalSession::IsNight() const {
     const double dayLenSec = static_cast<double>(registry_.tuning.dayLengthRealMinutes) * 60.0;
@@ -575,7 +739,10 @@ bool SurvivalSession::IsPlayerInShelter() const {
     return enclosed;
 }
 
-int SurvivalSession::GetCurrentShelterComfort() const { return 0; }
+int SurvivalSession::GetCurrentShelterComfort() const {
+    bool enclosed = false;
+    return EvaluateShelterComfort(&enclosed);
+}
 bool SurvivalSession::IsPositionInSanctuary(WorldPosition) const { return false; }
 float SurvivalSession::GetCampAttractionScore() const { return 0.0f; }
 
@@ -698,6 +865,9 @@ void SurvivalSession::UpdateVitalsAndWeather(float dt) {
     for (auto& s : structures_) {
         const StructureDef* def = registry_.FindStructure(s.structureId);
         if (!def) continue;
+        if (def->kind == StructureKind::Roof && !def->rainImmune && weather_ == WeatherType::Rain) {
+            s.durability = std::max(0.0f, s.durability - 0.005f * dt);
+        }
         if (def->kind == StructureKind::Campfire ||
             def->kind == StructureKind::Hearth ||
             def->kind == StructureKind::Fireplace) {
@@ -864,12 +1034,102 @@ void SurvivalSession::UpdateItemSpoilage(float dt) {
         }
     }
 }
-void SurvivalSession::UpdateCrops(float) {}
+void SurvivalSession::UpdateCrops(float dt) {
+    const float gameDaySec = registry_.tuning.dayLengthRealMinutes * 60.0f;
+    if (gameDaySec <= 0.0f) return;
+
+    for (auto& s : structures_) {
+        const StructureDef* def = registry_.FindStructure(s.structureId);
+        if (!def || def->kind != StructureKind::FarmPlot) continue;
+
+        bool irrigated = (weather_ == WeatherType::Rain) || (std::abs(s.position.y) <= 25.0f);
+        if (!irrigated) {
+            for (const auto& other : structures_) {
+                if (other.structureId == "bp_rain_collector" && Distance2D(s.position, other.position) <= 10.0f) {
+                    irrigated = true;
+                    break;
+                }
+            }
+        }
+        const float speed = irrigated ? 1.0f : 0.35f;
+
+        for (auto& slot : s.farmSlots) {
+            if (!slot.occupied || slot.readyToHarvest) continue;
+            const CropDef* cropDef = registry_.FindCrop(slot.cropId);
+            if (!cropDef) continue;
+            const float effectiveDays = std::max(0.1f, cropDef->growGameDays);
+            slot.progress += (dt * speed) / (effectiveDays * gameDaySec);
+            if (slot.progress >= 1.0f) {
+                slot.progress = 1.0f;
+                slot.readyToHarvest = true;
+                EmitEvent("CropReady", slot.cropId);
+            }
+        }
+    }
+}
+
 void SurvivalSession::UpdateRegrowthAndWildlife(float) {}
+
 int SurvivalSession::EvaluateShelterComfort(bool* outEnclosed) const {
     if (outEnclosed) *outEnclosed = false;
+    for (const auto& roof : structures_) {
+        const StructureDef* rdef = registry_.FindStructure(roof.structureId);
+        if (!rdef || rdef->kind != StructureKind::Roof) continue;
+        if (Distance2D(roof.position, awakener_.position) > 4.5f) continue;
+
+        bool openDoor = false;
+        int wallOrClosedDoorCount = 0;
+        bool hasWarmth = false;
+        bool hasBed = false;
+        int decorOrStorageCount = 0;
+
+        for (const auto& s : structures_) {
+            const StructureDef* sdef = registry_.FindStructure(s.structureId);
+            if (!sdef) continue;
+            if (Distance2D(s.position, roof.position) > 5.0f) continue;
+
+            if (sdef->kind == StructureKind::Doorway) {
+                if (s.doorOpen) {
+                    openDoor = true;
+                } else {
+                    ++wallOrClosedDoorCount;
+                }
+            } else if (sdef->kind == StructureKind::Wall) {
+                ++wallOrClosedDoorCount;
+            } else if (sdef->kind == StructureKind::Hearth || sdef->kind == StructureKind::Fireplace) {
+                hasWarmth = true;
+            } else if (sdef->kind == StructureKind::Bed) {
+                hasBed = true;
+            } else if (sdef->kind == StructureKind::Storage ||
+                       sdef->comfortTag == "storage" ||
+                       sdef->comfortTag == "decor") {
+                ++decorOrStorageCount;
+            }
+        }
+
+        if (!openDoor && wallOrClosedDoorCount >= 4) {
+            if (outEnclosed) *outEnclosed = true;
+            int comfort = 1;
+            if (hasWarmth) comfort = 2;
+            if (hasWarmth && hasBed) comfort = 3;
+            if (hasWarmth && hasBed && decorOrStorageCount >= 2) comfort = 4;
+            return comfort;
+        }
+    }
     return 0;
 }
-bool SurvivalSession::CheckLoadBearing(const StructureDef&, int, int, int) const { return false; }
+
+bool SurvivalSession::CheckLoadBearing(const StructureDef& def, int gx, int gy, int gz) const {
+    if (def.supportRequired <= 0) return true;
+    for (const auto& s : structures_) {
+        const StructureDef* sdef = registry_.FindStructure(s.structureId);
+        if (!sdef || sdef->supportProvided < def.supportRequired) continue;
+        const int manhattanXY = std::abs(s.gridX - gx) + std::abs(s.gridY - gy);
+        if (s.gridZ == gz - 1 && manhattanXY <= 1) {
+            return true;
+        }
+    }
+    return false;
+}
 
 } // namespace ReclaimedFrontier

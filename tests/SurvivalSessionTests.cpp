@@ -299,4 +299,139 @@ RF_TEST(Ticket03_PassiveProcessingAndLowFrustrationSpoilage) {
     RF_EXPECT_EQ(session.GetItemCount("food_jerky"), 2);
 }
 
+RF_TEST(Ticket04_DualTrackBuildingLoadBearingAndFullRefundDismantle) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 32).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 32).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 32).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_vine", 16).ok);
+
+    // Emergency Lean-To unlocks M04_LEAN_TO and shelters player, Comfort Lv 0
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_lean_to", session.GetAwakener().position, 0, 0, 0, "leanto1").ok);
+    RF_EXPECT_TRUE(session.HasMilestone("M04_LEAN_TO"));
+    RF_EXPECT_TRUE(session.IsPlayerInShelter());
+    RF_EXPECT_EQ(session.GetCurrentShelterComfort(), 0);
+
+    // Floating wall with no foundation below fails load-bearing
+    RF_EXPECT_FALSE(session.PlaceStructure("mod_wall", { 10.0f, 0.0f, 0.0f }, 5, 0, 0, "float_wall").ok);
+
+    // Foundation -> wall -> dismantle wall refunds 100% of materials
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_foundation", { 10.0f, 0.0f, 0.0f }, 5, 0, 0, "f1").ok);
+    int logsBeforeWall = session.GetItemCount("mat_log");
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_wall", { 10.0f, 0.0f, 3.0f }, 5, 0, 1, "w1").ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_log"), logsBeforeWall - 3);
+    RF_EXPECT_TRUE(session.DismantleStructure("w1").ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_log"), logsBeforeWall);
+}
+
+RF_TEST(Ticket04_EnclosedShelterComfortLevelsAndRelicTarpImmunity) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(session.EquipPack("gear_leather_pack").ok || session.AddItem("gear_leather_pack", 1).ok);
+    if (session.GetAwakener().slotCount < 30) {
+        RF_EXPECT_TRUE(session.EquipPack("gear_leather_pack").ok);
+    }
+
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 32).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 32).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 32).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_rope", 16).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_tanned_hide", 8).ok);
+    RF_EXPECT_TRUE(session.AddItem("relic_waterproof_tarp", 1).ok);
+
+    WorldPosition cabinPos{ 20.0f, 20.0f, 0.0f };
+    session.SetPlayerPosition(cabinPos);
+
+    // Build 1x1 enclosed cabin: foundation + 3 walls + closed doorway + wood roof + tarp roof comparison
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_foundation", cabinPos, 10, 10, 0, "cf").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_wall", cabinPos, 10, 10, 1, "cw1").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_wall", { 20.0f, 21.0f, 0.0f }, 10, 11, 1, "cw2").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_window_wall", { 21.0f, 20.0f, 0.0f }, 11, 10, 1, "cw3").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_doorway", { 19.0f, 20.0f, 0.0f }, 9, 10, 1, "cdoor").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_roof", cabinPos, 10, 10, 2, "croof").ok);
+
+    RF_EXPECT_TRUE(session.IsPlayerInShelter());
+    RF_EXPECT_EQ(session.GetCurrentShelterComfort(), 1);
+
+    // Open door breaks enclosure
+    RF_EXPECT_TRUE(session.ToggleDoor("cdoor", true).ok);
+    RF_EXPECT_FALSE(session.IsPlayerInShelter());
+    RF_EXPECT_TRUE(session.ToggleDoor("cdoor", false).ok);
+    RF_EXPECT_TRUE(session.IsPlayerInShelter());
+
+    // Add indoor hearth (Lv2, no chimney required) -> hide bed (Lv3) -> 2 storage racks (Lv4, no daylight required)
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_stone_hearth", cabinPos, 10, 10, 0, "chearth").ok);
+    RF_EXPECT_EQ(session.GetCurrentShelterComfort(), 2);
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_hide_bed", cabinPos, 10, 10, 0, "cbed").ok);
+    RF_EXPECT_EQ(session.GetCurrentShelterComfort(), 3);
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_storage_rack", cabinPos, 10, 10, 0, "crack1").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_storage_rack", cabinPos, 10, 10, 0, "crack2").ok);
+    RF_EXPECT_EQ(session.GetCurrentShelterComfort(), 4);
+
+    // Rest grants 30-min (1800s) Well-Rested buff and unlocks F02_MODULAR_CABIN
+    RF_EXPECT_TRUE(session.RestAndSaveCheckpoint().ok);
+    RF_EXPECT_TRUE(session.HasMilestone("F02_MODULAR_CABIN"));
+    RF_EXPECT_EQ(session.GetAwakener().vitals.wellRestedComfortLevel, 4);
+    RF_EXPECT_NEAR(session.GetAwakener().vitals.wellRestedRemainingSec, 1800.0f, 1.0f);
+    RF_EXPECT_NEAR(session.GetAwakener().vitals.staminaCostMultiplier, 0.75f, 0.01f);
+
+    // Rain wears wood roof durability, while Relic Tarp roof stays at 100%
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_foundation", { 30.0f, 20.0f, 0.0f }, 15, 10, 0, "tf").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_wall", { 30.0f, 20.0f, 0.0f }, 15, 10, 1, "tw").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("mod_tarp_roof", { 30.0f, 20.0f, 0.0f }, 15, 10, 2, "troof").ok);
+    session.SetWeather(WeatherType::Rain);
+    session.Tick(600.0f);
+    for (const auto& s : session.GetStructures()) {
+        if (s.placedId == "croof") RF_EXPECT_TRUE(s.durability < 100.0f);
+        if (s.placedId == "troof") RF_EXPECT_NEAR(s.durability, 100.0f, 0.01f);
+    }
+}
+
+RF_TEST(Ticket04_OutdoorWildernessFarmingWithDrySlowdownAndZeroWithering) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 10).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 10).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 2).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_tanned_hide", 2).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_rope", 2).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_seed_pack", 4).ok);
+
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_farm_plot", { 5.0f, -200.0f, 0.0f }, 2, 0, 0, "farm1").ok);
+    RF_EXPECT_TRUE(session.PlantCrop("farm1", 0, "crop_fiber").ok);
+    RF_EXPECT_TRUE(session.PlantCrop("farm1", 1, "crop_berry").ok);
+    RF_EXPECT_TRUE(session.HasMilestone("F03_FIRST_FARM"));
+
+    // Dry weather for 1.0 game day (2880s): grows at 35% -> ~0.35 progress, NEVER withers!
+    session.SetWeather(WeatherType::Clear);
+    session.Tick(2880.0f);
+    for (const auto& s : session.GetStructures()) {
+        if (s.placedId == "farm1") {
+            RF_EXPECT_NEAR(s.farmSlots[0].progress, 0.35f, 0.05f);
+            RF_EXPECT_FALSE(s.farmSlots[0].readyToHarvest);
+        }
+    }
+
+    // Add RainCollector nearby (100% irrigated speed) and tick 0.65 game days (~1872s) -> fiber ready, harvest yields 4 vines!
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_rain_collector", { 6.0f, -200.0f, 0.0f }, 3, 0, 0, "raincol").ok);
+    session.Tick(1900.0f);
+    RF_EXPECT_TRUE(session.HarvestCrop("farm1", 0).ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_vine"), 4);
+
+    // Berry crop matures at 2.0 days (needs ~0.99 more irrigated days after 1.01 effective days) and regrows after harvest!
+    session.Tick(3000.0f);
+    RF_EXPECT_TRUE(session.HarvestCrop("farm1", 1).ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_berry"), 4);
+    for (const auto& s : session.GetStructures()) {
+        if (s.placedId == "farm1") {
+            RF_EXPECT_TRUE(s.farmSlots[1].occupied);
+            RF_EXPECT_FALSE(s.farmSlots[1].readyToHarvest);
+        }
+    }
+}
+
 RF_RUN_ALL_TESTS()
