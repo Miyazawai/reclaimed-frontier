@@ -99,6 +99,7 @@ public:
     bool IsGameOver() const { return gameOver_; }
     bool HasCheckpoint() const { return !lastCheckpointJson_.empty(); }
     const std::string& GetLastCheckpointJson() const { return lastCheckpointJson_; }
+    int GetStateEpoch() const { return stateEpoch_; }
 
 private:
     friend class CheckpointCodec;
@@ -116,6 +117,7 @@ private:
     bool permadeath_ = false;
     bool gameOver_ = false;
     int nextIdCounter_ = 1;
+    int stateEpoch_ = 0;
     std::string lastCheckpointJson_;
 
     std::vector<PlacedStructure> structures_;

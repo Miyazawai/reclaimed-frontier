@@ -47,7 +47,6 @@ public:
         [
             SNew(SOverlay)
 
-            // Top-Left: Quest Milestone, Day/Weather/Temp, Shelter & Toast
             + SOverlay::Slot()
             .HAlign(HAlign_Left)
             .VAlign(VAlign_Top)
@@ -64,14 +63,14 @@ public:
                         SNew(STextBlock)
                         .Font(MakeUiFont(15.0f))
                         .ColorAndOpacity(FLinearColor(0.95f, 0.85f, 0.48f))
-                        .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().ObjectiveText : FText::GetEmpty(); })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().ObjectiveText : FText::GetEmpty(); })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)
                     [
                         SNew(STextBlock)
                         .Font(MakeUiFont(12.0f))
                         .ColorAndOpacity(FLinearColor(0.84f, 0.90f, 0.92f))
-                        .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().StatusLine : FText::GetEmpty(); })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().StatusLine : FText::GetEmpty(); })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)
                     [
@@ -79,12 +78,11 @@ public:
                         .Font(MakeUiFont(12.0f))
                         .ColorAndOpacity(FLinearColor(0.55f, 0.90f, 0.72f))
                         .WrapTextAt(460.0f)
-                        .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().ToastText : FText::GetEmpty(); })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().ToastText : FText::GetEmpty(); })
                     ]
                 ]
             ]
 
-            // Bottom-Left: Vitals & Afflictions
             + SOverlay::Slot()
             .HAlign(HAlign_Left)
             .VAlign(VAlign_Bottom)
@@ -101,19 +99,18 @@ public:
                         SNew(STextBlock)
                         .Font(MakeUiFont(13.0f))
                         .ColorAndOpacity(FLinearColor(0.94f, 0.95f, 0.96f))
-                        .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().VitalsText : FText::GetEmpty(); })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().VitalsText : FText::GetEmpty(); })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)
                     [
                         SNew(STextBlock)
                         .Font(MakeUiFont(12.0f))
                         .ColorAndOpacity(FLinearColor(0.98f, 0.56f, 0.42f))
-                        .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().AfflictionText : FText::GetEmpty(); })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().AfflictionText : FText::GetEmpty(); })
                     ]
                 ]
             ]
 
-            // Center Reticle & Context Prompt + Build Bar
             + SOverlay::Slot()
             .HAlign(HAlign_Center)
             .VAlign(VAlign_Center)
@@ -134,18 +131,17 @@ public:
                     SNew(STextBlock)
                     .Font(MakeUiFont(14.0f))
                     .ColorAndOpacity(FLinearColor(1.0f, 0.92f, 0.55f))
-                    .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().ContextPrompt : FText::GetEmpty(); })
+                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().ContextPrompt : FText::GetEmpty(); })
                 ]
                 + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 6.0f, 0.0f, 0.0f)
                 [
                     SNew(STextBlock)
                     .Font(MakeUiFont(11.0f))
                     .ColorAndOpacity(FLinearColor(0.75f, 0.85f, 0.90f))
-                    .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().BuildBarText : FText::GetEmpty(); })
+                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().BuildBarText : FText::GetEmpty(); })
                 ]
             ]
 
-            // Bottom-Right: Perf Telemetry & MC Slots
             + SOverlay::Slot()
             .HAlign(HAlign_Right)
             .VAlign(VAlign_Bottom)
@@ -162,19 +158,18 @@ public:
                         SNew(STextBlock)
                         .Font(MakeUiFont(12.0f))
                         .ColorAndOpacity(FLinearColor(0.55f, 0.92f, 0.65f))
-                        .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().PerfAndSlotsText : FText::GetEmpty(); })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().PerfAndSlotsText : FText::GetEmpty(); })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 0.0f)
                     [
                         SNew(STextBlock)
                         .Font(MakeUiFont(11.0f))
                         .ColorAndOpacity(FLinearColor(0.86f, 0.88f, 0.90f))
-                        .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().InventoryLineText : FText::GetEmpty(); })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().InventoryLineText : FText::GetEmpty(); })
                     ]
                 ]
             ]
 
-            // Toggleable [M] Cartography Map Modal
             + SOverlay::Slot()
             .HAlign(HAlign_Center)
             .VAlign(VAlign_Center)
@@ -183,16 +178,15 @@ public:
                 .BorderImage(WhiteBrush)
                 .BorderBackgroundColor(FLinearColor(0.08f, 0.09f, 0.07f, 0.90f))
                 .Padding(20.0f)
-                .Visibility_Lambda([this]() { return (OwnerHud && OwnerHud->GetSnapshot().bShowMap) ? EVisibility::Visible : EVisibility::Collapsed; })
+                .Visibility_Lambda([this]() { return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bShowMap) ? EVisibility::Visible : EVisibility::Collapsed; })
                 [
                     SNew(STextBlock)
                     .Font(MakeUiFont(13.0f))
                     .ColorAndOpacity(FLinearColor(0.92f, 0.88f, 0.72f))
-                    .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().MapGridText : FText::GetEmpty(); })
+                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().MapGridText : FText::GetEmpty(); })
                 ]
             ]
 
-            // Toggleable [J] Survival Journal & 8 Archives Modal
             + SOverlay::Slot()
             .HAlign(HAlign_Right)
             .VAlign(VAlign_Top)
@@ -202,20 +196,20 @@ public:
                 .BorderImage(WhiteBrush)
                 .BorderBackgroundColor(FLinearColor(0.06f, 0.07f, 0.09f, 0.88f))
                 .Padding(16.0f)
-                .Visibility_Lambda([this]() { return (OwnerHud && OwnerHud->GetSnapshot().bShowJournal) ? EVisibility::Visible : EVisibility::Collapsed; })
+                .Visibility_Lambda([this]() { return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bShowJournal) ? EVisibility::Visible : EVisibility::Collapsed; })
                 [
                     SNew(STextBlock)
                     .Font(MakeUiFont(12.0f))
                     .ColorAndOpacity(FLinearColor(0.90f, 0.92f, 0.94f))
                     .WrapTextAt(440.0f)
-                    .Text_Lambda([this]() { return OwnerHud ? OwnerHud->GetSnapshot().JournalAndArchivesText : FText::GetEmpty(); })
+                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().JournalAndArchivesText : FText::GetEmpty(); })
                 ]
             ]
         ];
     }
 
 private:
-    const AReclaimedFrontierHUD* OwnerHud = nullptr;
+    TWeakObjectPtr<const AReclaimedFrontierHUD> OwnerHud;
 };
 
 void AReclaimedFrontierHUD::BeginPlay()
@@ -280,7 +274,6 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     const auto& Aw = Session->GetAwakener();
     const auto& Vt = Aw.vitals;
 
-    // 1. Active Milestone objective
     FString ObjStr = TEXT("求生手记：南岸自由探索与北岸进发");
     for (const auto& M : Session->GetRegistry().milestones)
     {
@@ -293,12 +286,12 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     if (Session->HasMilestone("M06_WATCHTOWER"))
     {
         ObjStr = Session->HasCrossedBridge()
-            ? TEXT("自由沙盒阶段：坍塌桥已打通！探索北岸林区与锻造营地 [M地图/J手记]")
+            ? TEXT("自由沙盒阶段：坍塌桥已打通！探索北岸林区与锻造工坊 [M地图/J手记]")
             : TEXT("指引已完结 (M06)：前往正北河谷坍塌公路桥 (X=0, Y=+30m) 搭跳板跨桥探索");
     }
     Snapshot.ObjectiveText = FText::FromString(ObjStr);
 
-    const float DayLen = Session->GetRegistry().tuning.dayLengthRealMinutes * 60.0f;
+    const float DayLen = FMath::Max(60.0f, Session->GetRegistry().tuning.dayLengthRealMinutes * 60.0f);
     const int32 DayNum = static_cast<int32>(Session->GetGameTimeSeconds() / DayLen) + 1;
     const TCHAR* WName = Session->GetWeather() == ReclaimedFrontier::WeatherType::Rain ? TEXT("暴雨")
         : (Session->GetWeather() == ReclaimedFrontier::WeatherType::Fog ? TEXT("大雾")
@@ -314,7 +307,6 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
         Aw.position.y));
     Snapshot.ToastText = FText::FromString(GM->GetLastToast());
 
-    // 2. Vitals & Afflictions
     FString WellStr;
     if (Vt.wellFedActive) WellStr += TEXT(" [饱腹振奋 +20%体力]");
     if (Vt.wellRestedRemainingSec > 0.0f) WellStr += FString::Printf(TEXT(" [安睡 Lv%d]"), Vt.wellRestedComfortLevel);
@@ -333,14 +325,12 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     }
     Snapshot.AfflictionText = FText::FromString(AffStr);
 
-    // 3. Context Prompt & Build Bar
     AReclaimedFrontierCharacter* Ch = Cast<AReclaimedFrontierCharacter>(GetOwningPawn());
     Snapshot.ContextPrompt = FText::FromString(Ch ? Ch->GetContextPrompt() : TEXT(""));
     Snapshot.BuildBarText = FText::FromString(FString::Printf(
         TEXT("建造蓝图 [B切换 / G放置 / X拆解]: %s  |  [H]速制  [F]火把  [C]潜行  [R/F5]休整存档  [F6]天气  [F7]快进4h  [M]地图  [J]档案"),
         Ch ? *Ch->GetActiveBlueprintId() : TEXT("")));
 
-    // 4. Perf & Inventory
     int32 UsedSlots = 0;
     for (const auto& S : Aw.slots) if (S.occupied) ++UsedSlots;
     Snapshot.PerfAndSlotsText = FText::FromString(FString::Printf(
@@ -358,24 +348,35 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
         Session->GetItemCount("med_bandage"),
         Session->GetItemCount("relic_waterproof_tarp")));
 
-    // 5. Optional Map Overlay
     if (bShowMap)
     {
         const auto& Cart = Session->GetCartography();
-        const float Half = Cart.worldExtentMeters * 0.5f;
-        const float CellW = Cart.worldExtentMeters / Cart.gridWidth;
-        const float CellH = Cart.worldExtentMeters / Cart.gridHeight;
-        const int32 Px = FMath::Clamp(static_cast<int32>((Aw.position.x + Half) / CellW), 0, Cart.gridWidth - 1);
-        const int32 Py = FMath::Clamp(static_cast<int32>((Aw.position.y + Half) / CellH), 0, Cart.gridHeight - 1);
+        const int32 GridW = FMath::Max(1, Cart.gridWidth);
+        const int32 GridH = FMath::Max(1, Cart.gridHeight);
+        const float Extent = FMath::Max(1.0f, Cart.worldExtentMeters);
+        const float Half = Extent * 0.5f;
+        const float CellW = Extent / GridW;
+        const float CellH = Extent / GridH;
+        const int32 Px = FMath::Clamp(static_cast<int32>((Aw.position.x + Half) / CellW), 0, GridW - 1);
+        const int32 Py = FMath::Clamp(static_cast<int32>((Aw.position.y + Half) / CellH), 0, GridH - 1);
 
-        FString GridStr = TEXT("手绘河谷测绘全图 [20x20 网格，按 K 标记，M 关闭]\n(@=觉醒者 W=瞭望塔 B=断桥 +=已测绘 .=迷雾)\n");
-        for (int32 y = Cart.gridHeight - 1; y >= 0; --y)
+        TSet<int32> MarkerCells;
+        for (const auto& M : Cart.markers)
         {
-            for (int32 x = 0; x < Cart.gridWidth; ++x)
+            const int32 Mx = FMath::Clamp(static_cast<int32>((M.position.x + Half) / CellW), 0, GridW - 1);
+            const int32 My = FMath::Clamp(static_cast<int32>((M.position.y + Half) / CellH), 0, GridH - 1);
+            MarkerCells.Add(My * GridW + Mx);
+        }
+
+        FString GridStr = TEXT("手绘河谷测绘全图 [20x20 网格，按 K 标记/移除，M 关闭]\n(@=苏醒者 *=路标 W=瞭望塔 B=断桥 +=已测绘 .=未探明区域)\n");
+        for (int32 y = GridH - 1; y >= 0; --y)
+        {
+            for (int32 x = 0; x < GridW; ++x)
             {
-                const int32 Idx = y * Cart.gridWidth + x;
+                const int32 Idx = y * GridW + x;
                 const bool bRev = (Idx >= 0 && Idx < static_cast<int32>(Cart.revealedTiles.size())) && Cart.revealedTiles[static_cast<size_t>(Idx)];
                 if (x == Px && y == Py) GridStr += TEXT("@ ");
+                else if (MarkerCells.Contains(Idx)) GridStr += TEXT("* ");
                 else if (x == 6 && y == 8) GridStr += TEXT("W ");
                 else if (x == 10 && y == 10) GridStr += TEXT("B ");
                 else GridStr += bRev ? TEXT("+ ") : TEXT(". ");
@@ -389,7 +390,6 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
         Snapshot.MapGridText = FText::FromString(GridStr);
     }
 
-    // 6. Optional Journal & Archives Overlay
     if (bShowJournal)
     {
         FString JStr = TEXT("=== 求生手记里程碑 ===\n");

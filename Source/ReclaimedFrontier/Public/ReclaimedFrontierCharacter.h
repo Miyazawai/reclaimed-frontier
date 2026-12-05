@@ -24,11 +24,38 @@ public:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void Landed(const FHitResult& Hit) override;
 
+    void SyncVisualStateToSession();
+
     const FString& GetContextPrompt() const { return ContextPrompt; }
     const FString& GetActiveBlueprintId() const { return BuildBlueprints.IsValidIndex(BuildIndex) ? BuildBlueprints[BuildIndex] : FallbackBp; }
     int32 GetActiveBlueprintIndex() const { return BuildIndex; }
 
 private:
+    enum class EInteractKind : uint8
+    {
+        None = 0,
+        Watchtower,
+        BridgeGap,
+        BridgeRelic,
+        Archive,
+        FarmPlot,
+        PassiveStation,
+        Doorway,
+        ResourceNode,
+        Wildlife,
+        CreekWater,
+        ForageFallback
+    };
+
+    struct FInteractCandidate
+    {
+        EInteractKind Kind = EInteractKind::None;
+        FString TargetId;
+        FString PromptText;
+        FString ExtraLabel;
+        float DistM = 0.0f;
+    };
+
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UCameraComponent> FirstPersonCamera;
 
@@ -58,6 +85,7 @@ private:
 
     void InitAmbientAudio();
     void UpdateAmbientAudioAndContext(float DeltaSeconds);
+    FInteractCandidate FindNearestInteractable() const;
 
     void MoveForward(float Value);
     void MoveRight(float Value);

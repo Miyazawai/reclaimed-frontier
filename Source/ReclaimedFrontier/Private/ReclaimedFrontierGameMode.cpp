@@ -1,6 +1,7 @@
 #include "ReclaimedFrontierGameMode.h"
 
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -31,8 +32,8 @@ void AReclaimedFrontierGameMode::BeginPlay()
 
     Session = MakeUnique<ReclaimedFrontier::SurvivalSession>(Registry);
     Session->WakeFromCryoVault(false);
+    LastKnownEpoch = Session->GetStateEpoch();
 
-    // Seed initial starter supplies & ambient valley wildlife for immediate playable loop
     Session->AddItem("mat_stick", 6);
     Session->AddItem("mat_stone", 4);
     Session->AddItem("mat_vine", 4);
@@ -56,7 +57,6 @@ void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     if (!Session) return;
 
-    // 10 Hz domain simulation throttling for minimal CPU overhead
     SimAccumulator += DeltaSeconds;
     constexpr float FixedStepSec = 0.1f;
     if (SimAccumulator >= FixedStepSec)
@@ -67,6 +67,7 @@ void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
             Session->Tick(FixedStepSec);
             SimAccumulator -= FixedStepSec;
         }
+        SyncPawnIfEpochChanged();
         if (ValleyWorld)
         {
             ValleyWorld->UpdateFromSession(*Session);
@@ -75,8 +76,24 @@ void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
     }
 }
 
+void AReclaimedFrontierGameMode::SyncPawnIfEpochChanged()
+{
+    if (!Session) return;
+    if (Session->GetStateEpoch() == LastKnownEpoch) return;
+
+    LastKnownEpoch = Session->GetStateEpoch();
+    if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+    {
+        if (AReclaimedFrontierCharacter* Ch = Cast<AReclaimedFrontierCharacter>(PC->GetPawn()))
+        {
+            Ch->SyncVisualStateToSession();
+        }
+    }
+}
+
 void AReclaimedFrontierGameMode::SyncWorldImmediate()
 {
+    SyncPawnIfEpochChanged();
     if (Session && ValleyWorld)
     {
         ValleyWorld->UpdateFromSession(*Session);
@@ -96,7 +113,11 @@ bool AReclaimedFrontierGameMode::SaveCheckpointToDisk()
 
     const FString SavePath = FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json");
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(SavePath), true);
-    FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(OutJson.c_str()), *SavePath);
+    if (!FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(OutJson.c_str()), *SavePath))
+    {
+        LastToast = TEXT("写入本地存档文件失败，请检查磁盘权限");
+        return false;
+    }
     LastToast = TEXT("休整完成，已保存至庇护所检查点 (latest.json)");
     return true;
 }
@@ -116,19 +137,13 @@ bool AReclaimedFrontierGameMode::LoadCheckpointFromDisk()
     ReclaimedFrontier::SurvivalSession Loaded(Registry);
     if (!ReclaimedFrontier::CheckpointCodec::DeserializeCheckpoint(TCHAR_TO_UTF8(*JsonContent), Registry, Loaded, &Err))
     {
-        LastToast = TEXT("读档校验失败");
+        LastToast = FString::Printf(TEXT("读档校验失败：%s"), UTF8_TO_TCHAR(Err.c_str()));
         return false;
     }
 
     *Session = MoveTemp(Loaded);
+    LastKnownEpoch = -1; // Force SyncWorldImmediate -> SyncPawnIfEpochChanged
     SyncWorldImmediate();
-    if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-    {
-        if (APawn* Pawn = PC->GetPawn())
-        {
-            Pawn->SetActorLocation(ARiverValleyWorld::MetersToUE(Session->GetAwakener().position) + FVector(0.0f, 0.0f, 95.0f));
-        }
-    }
     LastToast = TEXT("已恢复至上次庇护所休整存档");
     return true;
 }
@@ -136,9 +151,8 @@ bool AReclaimedFrontierGameMode::LoadCheckpointFromDisk()
 void AReclaimedFrontierGameMode::CycleWeather()
 {
     if (!Session) return;
-    int32 Next = (static_cast<int32>(Session->GetWeather()) + 1) % 4;
-    const auto W = static_cast<ReclaimedFrontier::WeatherType>(Next);
-    Session->SetWeather(W);
+    const int32 Next = (static_cast<int32>(Session->GetWeather()) + 1) % 4;
+    Session->SetWeather(static_cast<ReclaimedFrontier::WeatherType>(Next));
     SyncWorldImmediate();
 
     const TCHAR* Names[4] = { TEXT("晴朗"), TEXT("阴雨 (露天1分钟浸湿)"), TEXT("河谷大雾"), TEXT("冷锋寒潮") };
@@ -148,7 +162,6 @@ void AReclaimedFrontierGameMode::CycleWeather()
 void AReclaimedFrontierGameMode::AdvanceHours(float Hours)
 {
     if (!Session) return;
-    // Scale to 48 real min = 24 in-game hours => 1 game hour = 120s
     Session->Tick(Hours * 120.0f);
     SyncWorldImmediate();
     LastToast = FString::Printf(TEXT("快进 %.1f 河谷时辰"), Hours);

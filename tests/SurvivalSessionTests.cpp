@@ -666,6 +666,60 @@ RF_TEST(Ticket07_CheckpointRoundTripDeathRollbackAndPermadeath) {
     RF_EXPECT_TRUE(pd.IsGameOver());
     RF_EXPECT_NEAR(pd.GetAwakener().vitals.health, 0.0f, 0.01f);
     RF_EXPECT_FALSE(pd.RestAndSaveCheckpoint().ok);
+
+    // Locked Permadeath save cannot be reopened via CheckpointCodec
+    const std::string lockedPd = CheckpointCodec::SerializeCheckpoint(pd);
+    SurvivalSession reopened(reg);
+    RF_EXPECT_FALSE(CheckpointCodec::DeserializeCheckpoint(lockedPd, reg, reopened, &err));
+}
+
+RF_TEST(Ticket08_ReviewP0FixesFishTrapClayKilnAndNightWatch) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+
+    // 1. fac_clay_kiln -> tool_clay_pot -> stew_ginger_meat
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 20).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_clay", 14).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 4).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_raw_meat", 2).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_ginger", 1).ok);
+    RF_EXPECT_TRUE(session.AddItem("food_clean_water", 1).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_charcoal", 4).ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_clay_kiln", { 2.0f, -200.0f, 0.0f }, 1, -100, 0, "ckiln").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_stone_hearth", { 3.0f, -200.0f, 0.0f }, 2, -100, 0, "hearth1").ok);
+    RF_EXPECT_TRUE(session.StartPassiveJob("ckiln", "rcp_clay_pot").ok);
+    session.Tick(1500.0f);
+    RF_EXPECT_TRUE(session.CollectPassiveOutputs("ckiln").ok);
+    RF_EXPECT_TRUE(session.RefuelFire("hearth1", 16.0f).ok);
+    RF_EXPECT_TRUE(session.CraftRecipe("rcp_stew_ginger").ok);
+    RF_EXPECT_EQ(session.GetItemCount("stew_ginger_meat"), 1);
+
+    // 2. Fish trap passive capture over 0.5 game days (1440s)
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 10).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_vine", 6).ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_fish_trap", { 0.0f, 0.0f, 0.0f }, 0, 0, 0, "trap1").ok);
+    session.Tick(1500.0f);
+    RF_EXPECT_TRUE(session.CollectPassiveOutputs("trap1").ok);
+    RF_EXPECT_TRUE(session.GetItemCount("mat_raw_meat") >= 2);
+
+    // 3. Dismantle refuses safely without losing structure when all 12 slots are full of tools
+    SurvivalSession fullBagSession(reg);
+    RF_EXPECT_TRUE(fullBagSession.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(fullBagSession.AddItem("mat_stone", 5).ok);
+    RF_EXPECT_TRUE(fullBagSession.AddItem("mat_stick", 6).ok);
+    RF_EXPECT_TRUE(fullBagSession.PlaceStructure("bp_campfire", { 0.0f, -200.0f, 0.0f }, 0, -100, 0, "fullcamp").ok);
+    for (int i = 0; i < 12; ++i) {
+        RF_EXPECT_TRUE(fullBagSession.AddItem("tool_stone_axe", 1).ok);
+    }
+    RF_EXPECT_FALSE(fullBagSession.DismantleStructure("fullcamp").ok);
+    RF_EXPECT_EQ(static_cast<int>(fullBagSession.GetStructures().size()), 1);
+
+    // 4. Wolf torch repel unlocks F04_NIGHT_WATCH
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_wolf", { 6.0f, -195.0f, 0.0f }, "nw_wolf").ok);
+    session.SetHoldingLitTorch(true);
+    RF_EXPECT_TRUE(session.RepelWolvesWithTorch().ok);
+    RF_EXPECT_TRUE(session.HasMilestone("F04_NIGHT_WATCH"));
 }
 
 RF_RUN_ALL_TESTS()

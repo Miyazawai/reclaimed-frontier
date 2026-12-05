@@ -140,6 +140,29 @@ private:
                     case 'n': out.push_back('\n'); break;
                     case 'r': out.push_back('\r'); break;
                     case 't': out.push_back('\t'); break;
+                    case 'u': {
+                        if (pos_ + 4 > src_.size()) { err_ = "Invalid unicode escape"; return false; }
+                        unsigned int code = 0;
+                        for (int k = 0; k < 4; ++k) {
+                            char h = src_[pos_++];
+                            code <<= 4;
+                            if (h >= '0' && h <= '9') code |= static_cast<unsigned int>(h - '0');
+                            else if (h >= 'a' && h <= 'f') code |= static_cast<unsigned int>(h - 'a' + 10);
+                            else if (h >= 'A' && h <= 'F') code |= static_cast<unsigned int>(h - 'A' + 10);
+                            else { err_ = "Invalid hex in unicode escape"; return false; }
+                        }
+                        if (code < 0x80) {
+                            out.push_back(static_cast<char>(code));
+                        } else if (code < 0x800) {
+                            out.push_back(static_cast<char>(0xC0 | (code >> 6)));
+                            out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+                        } else {
+                            out.push_back(static_cast<char>(0xE0 | (code >> 12)));
+                            out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+                            out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+                        }
+                        break;
+                    }
                     default: out.push_back(esc); break;
                 }
             } else {
@@ -156,17 +179,25 @@ private:
         while (pos_ < src_.size() && std::isdigit(static_cast<unsigned char>(src_[pos_]))) ++pos_;
         if (pos_ < src_.size() && src_[pos_] == '.') {
             ++pos_;
+            if (pos_ >= src_.size() || !std::isdigit(static_cast<unsigned char>(src_[pos_]))) {
+                err_ = "Invalid fractional number";
+                return false;
+            }
             while (pos_ < src_.size() && std::isdigit(static_cast<unsigned char>(src_[pos_]))) ++pos_;
         }
         if (pos_ < src_.size() && (src_[pos_] == 'e' || src_[pos_] == 'E')) {
             ++pos_;
             if (pos_ < src_.size() && (src_[pos_] == '+' || src_[pos_] == '-')) ++pos_;
+            if (pos_ >= src_.size() || !std::isdigit(static_cast<unsigned char>(src_[pos_]))) {
+                err_ = "Invalid exponent in number";
+                return false;
+            }
             while (pos_ < src_.size() && std::isdigit(static_cast<unsigned char>(src_[pos_]))) ++pos_;
         }
         std::string slice = src_.substr(start, pos_ - start);
         char* endPtr = nullptr;
         double val = std::strtod(slice.c_str(), &endPtr);
-        if (endPtr == slice.c_str()) {
+        if (endPtr != slice.c_str() + slice.size()) {
             err_ = "Invalid number";
             return false;
         }
@@ -238,21 +269,5 @@ private:
         return false;
     }
 };
-
-inline std::string EscapeJsonString(const std::string& s) {
-    std::string out = "\"";
-    for (char c : s) {
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            default: out.push_back(c); break;
-        }
-    }
-    out.push_back('"');
-    return out;
-}
 
 } // namespace ReclaimedFrontier::Detail

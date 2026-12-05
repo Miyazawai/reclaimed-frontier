@@ -28,6 +28,7 @@ public:
     void CycleWeather();
     void AdvanceHours(float Hours);
     void SyncWorldImmediate();
+    void SyncPawnIfEpochChanged();
 
     const FString& GetLastToast() const { return LastToast; }
     void SetLastToast(const FString& Msg) { LastToast = Msg; }
@@ -42,5 +43,6 @@ private:
 
     float SimAccumulator = 0.0f;
     float LatestTickMs = 0.0f;
+    int32 LastKnownEpoch = -1;
     FString LastToast;
 };

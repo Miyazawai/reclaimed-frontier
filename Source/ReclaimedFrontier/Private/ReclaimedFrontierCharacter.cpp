@@ -53,12 +53,21 @@ AReclaimedFrontierCharacter::AReclaimedFrontierCharacter()
         TEXT("bp_campfire"),
         TEXT("bp_lean_to"),
         TEXT("bp_drying_rack"),
+        TEXT("bp_fish_trap"),
         TEXT("bp_farm_plot"),
+        TEXT("bp_rain_collector"),
         TEXT("mod_foundation"),
         TEXT("mod_wall"),
+        TEXT("mod_window_wall"),
         TEXT("mod_doorway"),
         TEXT("mod_roof"),
         TEXT("mod_tarp_roof"),
+        TEXT("mod_spike_fence"),
+        TEXT("fac_workbench"),
+        TEXT("fac_charcoal_kiln"),
+        TEXT("fac_clay_kiln"),
+        TEXT("fac_smelter"),
+        TEXT("fac_forge"),
         TEXT("fac_stone_hearth"),
         TEXT("fac_hide_bed"),
         TEXT("fac_storage_rack")
@@ -69,9 +78,17 @@ AReclaimedFrontierCharacter::AReclaimedFrontierCharacter()
         TEXT("rcp_fire_drill"),
         TEXT("rcp_torch"),
         TEXT("rcp_stone_axe"),
+        TEXT("rcp_cook_meat"),
+        TEXT("rcp_roast_tuber"),
         TEXT("rcp_bandage"),
+        TEXT("rcp_splint"),
         TEXT("rcp_grass_pack"),
-        TEXT("rcp_wood_spear")
+        TEXT("rcp_wood_spear"),
+        TEXT("rcp_simple_bow"),
+        TEXT("rcp_bone_arrow"),
+        TEXT("rcp_leather_pack"),
+        TEXT("rcp_iron_crowbar"),
+        TEXT("rcp_stew_ginger")
     };
 }
 
@@ -102,7 +119,7 @@ void AReclaimedFrontierCharacter::InitAmbientAudio()
     if (!AmbientWave) return;
 
     constexpr int32 SampleRate = 16000;
-    constexpr int32 NumSamples = SampleRate / 2; // 0.5 sec gentle wind noise loop
+    constexpr int32 NumSamples = SampleRate / 2;
     AmbientWave->SetSampleRate(SampleRate);
     AmbientWave->NumChannels = 1;
     AmbientWave->Duration = INDEFINITELY_LOOPING_DURATION;
@@ -128,11 +145,23 @@ void AReclaimedFrontierCharacter::InitAmbientAudio()
     AmbientAudioComp->Play();
 }
 
+void AReclaimedFrontierCharacter::SyncVisualStateToSession()
+{
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->GetSession()) return;
+    const auto& Aw = GM->GetSession()->GetAwakener();
+
+    const FVector TargetLoc = ARiverValleyWorld::MetersToUE(Aw.position) + FVector(0.0f, 0.0f, 95.0f);
+    SetActorLocation(TargetLoc, false, nullptr, ETeleportType::TeleportPhysics);
+    TorchLight->SetVisibility(Aw.holdingLitTorch);
+    if (Aw.crouching && !bIsCrouched) Crouch();
+    else if (!Aw.crouching && bIsCrouched) UnCrouch();
+}
+
 void AReclaimedFrontierCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
-    // Track peak falling height for fracture / fall injury checks
     if (GetCharacterMovement() && GetCharacterMovement()->IsFalling())
     {
         if (!bWasFalling)
@@ -166,13 +195,134 @@ void AReclaimedFrontierCharacter::Landed(const FHitResult& Hit)
             if (AReclaimedFrontierGameMode* GM = GetRFGameMode(); GM && GM->GetSession())
             {
                 GM->GetSession()->ApplyFallDamage(FallMeters);
-                if (FallMeters >= 4.0f)
+                GM->SyncPawnIfEpochChanged();
+                if (FallMeters >= 4.0f && !GM->GetSession()->IsGameOver())
                 {
-                    GM->SetLastToast(TEXT("高处跌落骨折！按 5 使用木夹板固定"));
+                    GM->SetLastToast(TEXT("高处跌落骨折！按 H 制作木夹板 / 按 5 使用固定"));
                 }
             }
         }
     }
+}
+
+AReclaimedFrontierCharacter::FInteractCandidate AReclaimedFrontierCharacter::FindNearestInteractable() const
+{
+    FInteractCandidate Out;
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->GetSession()) return Out;
+
+    const auto* Session = GM->GetSession();
+    const FVector Loc = GetActorLocation();
+
+    if (!Session->HasClimbedWatchtower() &&
+        FVector::Dist2D(Loc, ARiverValleyWorld::GetWatchtowerTopPosCm()) < 550.0f &&
+        Loc.Z > ARiverValleyWorld::GetWatchtowerTopPosCm().Z - 250.0f)
+    {
+        Out.Kind = EInteractKind::Watchtower;
+        Out.PromptText = TEXT("[E] 登顶瞭望塔眺望测绘（解锁北岸路线 & 结束新手引导 M06）");
+        return Out;
+    }
+
+    if (!Session->HasCrossedBridge() && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeGapPosCm()) < 900.0f)
+    {
+        Out.Kind = EInteractKind::BridgeGap;
+        Out.PromptText = TEXT("[E] 搭建木跳板跨越坍塌公路桥");
+        return Out;
+    }
+
+    if (Session->HasCrossedBridge())
+    {
+        bool bRelicCollected = false;
+        for (const auto& R : Session->GetRelics())
+        {
+            if (R.id == "relic_bridge_tarp") bRelicCollected = R.collected;
+        }
+        if (!bRelicCollected && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeRelicPosCm()) < 600.0f)
+        {
+            Out.Kind = EInteractKind::BridgeRelic;
+            Out.PromptText = TEXT("[E] 拾取旧世防水篷布残件 (relic_waterproof_tarp)");
+            return Out;
+        }
+    }
+
+    if (ARiverValleyWorld* WorldRef = GM->GetValleyWorld())
+    {
+        for (const FArchiveBeaconVisual& Arc : WorldRef->GetArchiveBeacons())
+        {
+            if (FVector::Dist(Loc, Arc.WorldPosCm) < 550.0f)
+            {
+                Out.Kind = EInteractKind::Archive;
+                Out.TargetId = Arc.Id;
+                Out.ExtraLabel = Arc.LocationLabel;
+                Out.PromptText = FString::Printf(TEXT("[E] 查看遗留线索：%s"), *Arc.LocationLabel);
+                return Out;
+            }
+        }
+    }
+
+    for (const auto& Str : Session->GetStructures())
+    {
+        if (FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(Str.position)) >= 450.0f) continue;
+
+        if (Str.structureId == "bp_farm_plot")
+        {
+            Out.Kind = EInteractKind::FarmPlot;
+            Out.TargetId = UTF8_TO_TCHAR(Str.placedId.c_str());
+            Out.PromptText = TEXT("[E] 播种或收获露天田垄作物");
+            return Out;
+        }
+        if (Str.structureId == "bp_fish_trap" || Str.structureId == "bp_rain_collector" ||
+            Str.structureId == "bp_drying_rack" || Str.structureId == "bp_tanning_rack")
+        {
+            Out.Kind = EInteractKind::PassiveStation;
+            Out.TargetId = UTF8_TO_TCHAR(Str.placedId.c_str());
+            Out.PromptText = FString::Printf(TEXT("[E] 收集/挂放加工产物 (%s)"), UTF8_TO_TCHAR(Str.structureId.c_str()));
+            return Out;
+        }
+        if (Str.structureId == "mod_doorway")
+        {
+            Out.Kind = EInteractKind::Doorway;
+            Out.TargetId = UTF8_TO_TCHAR(Str.placedId.c_str());
+            Out.PromptText = Str.doorOpen ? TEXT("[E] 关闭木门") : TEXT("[E] 打开木门");
+            return Out;
+        }
+    }
+
+    for (const auto& Node : Session->GetResourceNodes())
+    {
+        if (!Node.harvested && FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(Node.position)) < 500.0f)
+        {
+            Out.Kind = EInteractKind::ResourceNode;
+            Out.TargetId = UTF8_TO_TCHAR(Node.id.c_str());
+            Out.PromptText = FString::Printf(TEXT("[E] 采集资源：%s (+%d)"), UTF8_TO_TCHAR(Node.itemId.c_str()), Node.yieldCount);
+            return Out;
+        }
+    }
+
+    const bool bHasLoadedBow = Session->GetItemCount("wpn_simple_bow") > 0 && Session->GetItemCount("ammo_bone_arrow") > 0;
+    const float MaxHuntMeters = bHasLoadedBow ? 45.0f : 5.0f;
+    for (const auto& Wild : Session->GetWildlife())
+    {
+        const float DistM = FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(Wild.position)) / 100.0f;
+        if (Wild.alive && DistM <= MaxHuntMeters)
+        {
+            Out.Kind = EInteractKind::Wildlife;
+            Out.TargetId = UTF8_TO_TCHAR(Wild.entityId.c_str());
+            Out.DistM = DistM;
+            Out.PromptText = FString::Printf(TEXT("[E] 狩猎：%s (按 C 可蹲伏潜行)"), UTF8_TO_TCHAR(Wild.speciesId.c_str()));
+            return Out;
+        }
+    }
+
+    if (FMath::Abs(Loc.Y) < 1800.0f && Loc.Z < 100.0f)
+    {
+        Out.Kind = EInteractKind::CreekWater;
+        Out.PromptText = TEXT("[E] 饮用浅溪水（警告：生水可能引起感染）");
+        return Out;
+    }
+
+    Out.Kind = EInteractKind::ForageFallback;
+    return Out;
 }
 
 void AReclaimedFrontierCharacter::UpdateAmbientAudioAndContext(float)
@@ -180,12 +330,13 @@ void AReclaimedFrontierCharacter::UpdateAmbientAudioAndContext(float)
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (!GM || !GM->GetSession()) return;
 
+    GM->SyncPawnIfEpochChanged();
     ReclaimedFrontier::SurvivalSession* Session = GM->GetSession();
     const FVector Loc = GetActorLocation();
     Session->SetPlayerPosition(ARiverValleyWorld::UEToMeters(Loc));
-    Session->SetElevationMeters(Loc.Z / 100.0f + 58.0f);
+    Session->SetCrouching(bIsCrouched);
+    Session->SetElevationMeters(static_cast<float>(Loc.Z / 100.0) + 58.0f);
 
-    // Smooth indoor vs outdoor acoustic low-pass filter (P0 sensory polish)
     if (AmbientWave && AmbientAudioComp && AmbientAudioComp->IsPlaying())
     {
         if (AmbientWave->GetAvailableAudioByteCount() < AmbientPcmLoop.Num())
@@ -196,68 +347,7 @@ void AReclaimedFrontierCharacter::UpdateAmbientAudioAndContext(float)
         AmbientAudioComp->SetLowPassFilterFrequency(bSheltered ? 650.0f : 18000.0f);
     }
 
-    // Update contextual [E] prompt
-    ContextPrompt.Reset();
-    ARiverValleyWorld* WorldRef = GM->GetValleyWorld();
-    if (!Session->HasClimbedWatchtower() && FVector::Dist2D(Loc, ARiverValleyWorld::GetWatchtowerTopPosCm()) < 550.0f && Loc.Z > ARiverValleyWorld::GetWatchtowerTopPosCm().Z - 250.0f)
-    {
-        ContextPrompt = TEXT("[E] 登顶瞭望塔眺望测绘（解锁北岸路线 & 结束新手引导 M06）");
-        return;
-    }
-    if (!Session->HasCrossedBridge() && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeGapPosCm()) < 900.0f)
-    {
-        ContextPrompt = TEXT("[E] 搭建木跳板跨越坍塌公路桥");
-        return;
-    }
-    if (Session->HasCrossedBridge())
-    {
-        bool bRelicCollected = false;
-        for (const auto& R : Session->GetRelics())
-        {
-            if (R.id == "relic_bridge_tarp") bRelicCollected = R.collected;
-        }
-        if (!bRelicCollected && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeRelicPosCm()) < 600.0f)
-        {
-            ContextPrompt = TEXT("[E] 拾取旧世防水篷布残件 (relic_waterproof_tarp)");
-            return;
-        }
-    }
-
-    if (WorldRef)
-    {
-        for (const FArchiveBeaconVisual& Arc : WorldRef->GetArchiveBeacons())
-        {
-            if (FVector::Dist(Loc, Arc.WorldPosCm) < 550.0f)
-            {
-                ContextPrompt = FString::Printf(TEXT("[E] 查看遗留线索：%s"), *Arc.LocationLabel);
-                return;
-            }
-        }
-    }
-
-    for (const auto& Node : Session->GetResourceNodes())
-    {
-        if (!Node.harvested && FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(Node.position)) < 500.0f)
-        {
-            ContextPrompt = FString::Printf(TEXT("[E] 采集资源：%s (+%d)"), UTF8_TO_TCHAR(Node.itemId.c_str()), Node.yieldCount);
-            return;
-        }
-    }
-
-    for (const auto& Wild : Session->GetWildlife())
-    {
-        const float MaxRangeCm = Session->GetItemCount("wpn_simple_bow") > 0 ? 4500.0f : 500.0f;
-        if (Wild.alive && FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(Wild.position)) < MaxRangeCm)
-        {
-            ContextPrompt = FString::Printf(TEXT("[E] 狩猎：%s (按 C 可蹲伏潜行)"), UTF8_TO_TCHAR(Wild.speciesId.c_str()));
-            return;
-        }
-    }
-
-    if (FMath::Abs(Loc.Y) < 1800.0f && Loc.Z < 100.0f)
-    {
-        ContextPrompt = TEXT("[E] 饮用浅溪水（警告：生水可能引起感染）");
-    }
+    ContextPrompt = FindNearestInteractable().PromptText;
 }
 
 void AReclaimedFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -347,11 +437,12 @@ void AReclaimedFrontierCharacter::StopSprint()
 
 void AReclaimedFrontierCharacter::ToggleCrouchAction()
 {
-    if (bIsCrouched) UnCrouch(); else Crouch();
+    const bool bTargetCrouch = !bIsCrouched;
+    if (bTargetCrouch) Crouch(); else UnCrouch();
     if (AReclaimedFrontierGameMode* GM = GetRFGameMode(); GM && GM->GetSession())
     {
-        GM->GetSession()->SetCrouching(bIsCrouched);
-        GM->SetLastToast(bIsCrouched ? TEXT("潜行蹲伏：可安静靠近梅花鹿而不被惊走") : TEXT("恢复站立姿态"));
+        GM->GetSession()->SetCrouching(bTargetCrouch);
+        GM->SetLastToast(bTargetCrouch ? TEXT("潜行蹲伏：可安静靠近梅花鹿而不被惊走") : TEXT("恢复站立姿态"));
     }
 }
 
@@ -387,93 +478,128 @@ void AReclaimedFrontierCharacter::InteractAction()
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (!GM || !GM->GetSession()) return;
     auto* Session = GM->GetSession();
-    const FVector Loc = GetActorLocation();
 
-    if (!Session->HasClimbedWatchtower() && FVector::Dist2D(Loc, ARiverValleyWorld::GetWatchtowerTopPosCm()) < 550.0f && Loc.Z > ARiverValleyWorld::GetWatchtowerTopPosCm().Z - 250.0f)
+    const FInteractCandidate Cand = FindNearestInteractable();
+    switch (Cand.Kind)
     {
-        Session->ClimbWatchtower();
-        GM->SyncWorldImmediate();
-        GM->SetLastToast(TEXT("登顶林地瞭望塔！整片河谷地图已绘入草图，新手指引圆满完成，去跨过断桥探索北岸吧！"));
-        return;
-    }
-    if (!Session->HasCrossedBridge() && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeGapPosCm()) < 900.0f)
-    {
-        Session->CrossCollapsedBridge();
-        GM->SyncWorldImmediate();
-        GM->SetLastToast(TEXT("木跳板已架设！坍塌公路桥通道打通，北端尽头有旧世防水篷布！"));
-        return;
-    }
-    if (Session->HasCrossedBridge() && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeRelicPosCm()) < 600.0f)
-    {
-        if (Session->CollectRelic("relic_bridge_tarp").ok)
-        {
+        case EInteractKind::Watchtower:
+            Session->ClimbWatchtower();
             GM->SyncWorldImmediate();
-            GM->SetLastToast(TEXT("获得旧世残骸：防水篷布残件！现可切换到 [mod_tarp_roof] 建造永久免维修防水屋顶"));
+            GM->SetLastToast(TEXT("登顶林地瞭望塔！整片河谷地图已绘入草图，新手指引圆满完成，去跨过断桥探索北岸吧！"));
             return;
-        }
-    }
 
-    if (ARiverValleyWorld* WorldRef = GM->GetValleyWorld())
-    {
-        for (const FArchiveBeaconVisual& Arc : WorldRef->GetArchiveBeacons())
-        {
-            if (FVector::Dist(Loc, Arc.WorldPosCm) < 550.0f)
+        case EInteractKind::BridgeGap:
+            Session->CrossCollapsedBridge();
+            GM->SyncWorldImmediate();
+            GM->SetLastToast(TEXT("木跳板已架设！坍塌公路桥通道打通，北端尽头有旧世防水篷布！"));
+            return;
+
+        case EInteractKind::BridgeRelic:
+            if (Session->CollectRelic("relic_bridge_tarp").ok)
             {
-                const std::string ArcIdStr = TCHAR_TO_UTF8(*Arc.Id);
-                Session->DiscoverArchive(ArcIdStr);
-                FString ArcText = TEXT("档案内容已记录到手记 [J]");
-                for (const auto& Def : Session->GetRegistry().archives)
-                {
-                    if (Def.id == ArcIdStr)
-                    {
-                        ArcText = UTF8_TO_TCHAR(Def.text.c_str());
-                        break;
-                    }
-                }
-                GM->SetLastToast(FString::Printf(TEXT("【%s】%s"), *Arc.LocationLabel, *ArcText));
-                return;
+                GM->SyncWorldImmediate();
+                GM->SetLastToast(TEXT("获得旧世残骸：防水篷布残件！现可切换到 [mod_tarp_roof] 建造永久免维修防水屋顶"));
             }
-        }
-    }
+            return;
 
-    for (const auto& Node : Session->GetResourceNodes())
-    {
-        if (!Node.harvested && FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(Node.position)) < 500.0f)
+        case EInteractKind::Archive:
         {
-            const auto Res = Session->GatherWorldNode(Node.id);
-            GM->SyncWorldImmediate();
-            GM->SetLastToast(Res.ok ? FString::Printf(TEXT("已采集 +%d %s"), Node.yieldCount, UTF8_TO_TCHAR(Node.itemId.c_str())) : UTF8_TO_TCHAR(Res.reason.c_str()));
+            const std::string ArcIdStr = TCHAR_TO_UTF8(*Cand.TargetId);
+            Session->DiscoverArchive(ArcIdStr);
+            FString ArcText = TEXT("档案内容已记录到手记 [J]");
+            for (const auto& Def : Session->GetRegistry().archives)
+            {
+                if (Def.id == ArcIdStr)
+                {
+                    ArcText = UTF8_TO_TCHAR(Def.text.c_str());
+                    break;
+                }
+            }
+            GM->SetLastToast(FString::Printf(TEXT("【%s】%s"), *Cand.ExtraLabel, *ArcText));
             return;
         }
-    }
 
-    for (const auto& Wild : Session->GetWildlife())
-    {
-        const float DistM = FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(Wild.position)) / 100.0f;
-        const std::string Weapon = Session->GetItemCount("wpn_simple_bow") > 0 ? "wpn_simple_bow"
-            : (Session->GetItemCount("wpn_wood_spear") > 0 ? "wpn_wood_spear" : "");
-        if (Wild.alive && DistM <= 45.0f)
+        case EInteractKind::FarmPlot:
         {
-            const auto Res = Session->AttackWildlife(Wild.entityId, Weapon, DistM);
-            GM->SyncWorldImmediate();
-            GM->SetLastToast(Res.ok ? FString::Printf(TEXT("狩猎命中 %s：%s"), UTF8_TO_TCHAR(Wild.speciesId.c_str()), UTF8_TO_TCHAR(Res.reason.c_str()))
-                : FString::Printf(TEXT("狩猎提示：%s"), UTF8_TO_TCHAR(Res.reason.c_str())));
+            const std::string FarmId = TCHAR_TO_UTF8(*Cand.TargetId);
+            if (Session->HarvestCrop(FarmId, 0).ok)
+            {
+                GM->SetLastToast(TEXT("已收获露天田垄作物！"));
+            }
+            else if (Session->PlantCrop(FarmId, 0, "crop_fiber").ok)
+            {
+                GM->SetLastToast(TEXT("已在田垄第 1 格播下纤维草种子"));
+            }
+            else
+            {
+                GM->SetLastToast(TEXT("田垄生长中（无枯萎惩罚），如需种植请准备种子包"));
+            }
             return;
         }
-    }
 
-    if (FMath::Abs(Loc.Y) < 1800.0f && Loc.Z < 100.0f)
-    {
-        Session->DrinkRawWater();
-        GM->SetLastToast(TEXT("饮用了溪水（解渴 +25，但引发轻度感染：按 4 用草药绷带或 6 喝草药热茶清除）"));
-        return;
-    }
+        case EInteractKind::PassiveStation:
+        {
+            const std::string StId = TCHAR_TO_UTF8(*Cand.TargetId);
+            if (Session->CollectPassiveOutputs(StId).ok)
+            {
+                GM->SetLastToast(TEXT("已收取被动加工产物！"));
+            }
+            else if (Session->StartPassiveJob(StId, "rcp_make_jerky").ok || Session->StartPassiveJob(StId, "rcp_tan_hide").ok)
+            {
+                GM->SetLastToast(TEXT("已放入风干/晒皮架，等待 0.5~1 游戏日自动熟成"));
+            }
+            else
+            {
+                GM->SetLastToast(TEXT("加工装置运行中（或暂无对应生肉/生皮原料）"));
+            }
+            return;
+        }
 
-    // Fallback quick forage around South/North forest so player never gets stuck for sticks/stones/vines
-    Session->GatherResource("mat_stick", 2, false);
-    Session->GatherResource("mat_stone", 2, false);
-    Session->GatherResource("mat_vine", 2, false);
-    GM->SetLastToast(TEXT("在林地灌木与碎石堆拾取：树枝+2 石块+2 藤蔓+2"));
+        case EInteractKind::Doorway:
+        {
+            const std::string DoorId = TCHAR_TO_UTF8(*Cand.TargetId);
+            bool bNowOpen = true;
+            for (const auto& S : Session->GetStructures())
+            {
+                if (S.placedId == DoorId) { bNowOpen = !S.doorOpen; break; }
+            }
+            Session->ToggleDoor(DoorId, bNowOpen);
+            GM->SyncWorldImmediate();
+            GM->SetLastToast(bNowOpen ? TEXT("木门已打开（可自由穿行）") : TEXT("木门已关闭（恢复密闭庇护所保暖）"));
+            return;
+        }
+
+        case EInteractKind::ResourceNode:
+        {
+            const auto Res = Session->GatherWorldNode(TCHAR_TO_UTF8(*Cand.TargetId));
+            GM->SyncWorldImmediate();
+            GM->SetLastToast(Res.ok ? TEXT("采集资源成功") : UTF8_TO_TCHAR(Res.reason.c_str()));
+            return;
+        }
+
+        case EInteractKind::Wildlife:
+        {
+            const bool bHasBow = Session->GetItemCount("wpn_simple_bow") > 0 && Session->GetItemCount("ammo_bone_arrow") > 0;
+            const std::string Weapon = bHasBow ? "wpn_simple_bow"
+                : (Session->GetItemCount("wpn_wood_spear") > 0 ? "wpn_wood_spear" : "");
+            const auto Res = Session->AttackWildlife(TCHAR_TO_UTF8(*Cand.TargetId), Weapon, Cand.DistM);
+            GM->SyncWorldImmediate();
+            GM->SetLastToast(Res.ok ? TEXT("狩猎命中！") : UTF8_TO_TCHAR(Res.reason.c_str()));
+            return;
+        }
+
+        case EInteractKind::CreekWater:
+            Session->DrinkRawWater();
+            GM->SetLastToast(TEXT("饮用了溪水（解渴 +25，但引发轻度感染：按 4 用草药绷带或 6 喝草药热茶清除）"));
+            return;
+
+        default:
+            Session->GatherResource("mat_stick", 2, false);
+            Session->GatherResource("mat_stone", 2, false);
+            Session->GatherResource("mat_vine", 2, false);
+            GM->SetLastToast(TEXT("在林地灌木与碎石堆拾取：树枝+2 石块+2 藤蔓+2"));
+            return;
+    }
 }
 
 void AReclaimedFrontierCharacter::CycleBlueprintAction()
@@ -494,14 +620,20 @@ void AReclaimedFrontierCharacter::PlaceStructureAction()
     const FString& BpId = GetActiveBlueprintId();
     const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
     const FVector PlaceLocCm = GetActorLocation() + Forward * 260.0f;
+    const float RawXm = static_cast<float>(PlaceLocCm.X / 100.0);
+    const float RawYm = static_cast<float>(PlaceLocCm.Y / 100.0);
+    const int GridX = FMath::RoundToInt(RawXm / 2.0f);
+    const int GridY = FMath::RoundToInt(RawYm / 2.0f);
+    const bool bWall = (BpId == TEXT("mod_wall") || BpId == TEXT("mod_window_wall") || BpId == TEXT("mod_doorway"));
+    const bool bRoof = (BpId == TEXT("mod_roof") || BpId == TEXT("mod_tarp_roof"));
+    const int GridZ = bWall ? 1 : (bRoof ? 2 : 0);
+    const float SnappedXm = GridX * 2.0f;
+    const float SnappedYm = GridY * 2.0f;
     const ReclaimedFrontier::WorldPosition PosM = {
-        PlaceLocCm.X / 100.0f,
-        PlaceLocCm.Y / 100.0f,
-        ARiverValleyWorld::GetValleyHeightMeters(PlaceLocCm.X / 100.0f, PlaceLocCm.Y / 100.0f)
+        SnappedXm,
+        SnappedYm,
+        ARiverValleyWorld::GetValleyHeightMeters(SnappedXm, SnappedYm)
     };
-    const int GridX = FMath::RoundToInt(PosM.x / 2.0f);
-    const int GridY = FMath::RoundToInt(PosM.y / 2.0f);
-    const int GridZ = (BpId == TEXT("mod_wall") || BpId == TEXT("mod_doorway")) ? 1 : (BpId == TEXT("mod_roof") || BpId == TEXT("mod_tarp_roof") ? 2 : 0);
 
     const auto Res = GM->GetSession()->PlaceStructure(TCHAR_TO_UTF8(*BpId), PosM, GridX, GridY, GridZ);
     GM->SyncWorldImmediate();
@@ -549,7 +681,7 @@ void AReclaimedFrontierCharacter::QuickCraftAction()
     CraftIndex = (CraftIndex + 1) % QuickCraftOrder.Num();
 
     GM->SetLastToast(Res.ok
-        ? FString::Printf(TEXT("随身制作完成：%s（下个循环项：%s）"), *RecipeId, *QuickCraftOrder[CraftIndex])
+        ? FString::Printf(TEXT("制作完成：%s（下个循环项：%s）"), *RecipeId, *QuickCraftOrder[CraftIndex])
         : FString::Printf(TEXT("尝试制作 %s：%s（再按 H 切换下一配方或 E 采集）"), *RecipeId, UTF8_TO_TCHAR(Res.reason.c_str())));
 }
 
@@ -581,9 +713,22 @@ void AReclaimedFrontierCharacter::DropMarkerAction()
 {
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (!GM || !GM->GetSession()) return;
+    auto* Session = GM->GetSession();
     const auto PosM = ARiverValleyWorld::UEToMeters(GetActorLocation());
-    GM->GetSession()->AddMapMarker("路标", PosM);
-    GM->SetLastToast(FString::Printf(TEXT("已在测绘地图标记坐标 (%.0f, %.0f)"), PosM.x, PosM.y));
+
+    for (const auto& M : Session->GetCartography().markers)
+    {
+        const float DistSq = (M.position.x - PosM.x) * (M.position.x - PosM.x) + (M.position.y - PosM.y) * (M.position.y - PosM.y);
+        if (DistSq <= 225.0f)
+        {
+            Session->RemoveMapMarker(M.id);
+            GM->SetLastToast(TEXT("已移除附近的地图自定义路标"));
+            return;
+        }
+    }
+
+    Session->AddMapMarker("路标", PosM);
+    GM->SetLastToast(FString::Printf(TEXT("已在测绘地图标记坐标 (%.0f, %.0f) [同点再按K取消]"), PosM.x, PosM.y));
 }
 
 void AReclaimedFrontierCharacter::QuickConsumeItem(const char* ItemId, const TCHAR* Label)

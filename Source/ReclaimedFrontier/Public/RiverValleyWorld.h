@@ -48,6 +48,9 @@ public:
 
     void UpdateFromSession(const ReclaimedFrontier::SurvivalSession& Session);
     const TArray<FArchiveBeaconVisual>& GetArchiveBeacons() const { return ArchiveBeacons; }
+    int32 GetPineTreeInstanceCount() const;
+    int32 GetBoulderInstanceCount() const;
+    const UStaticMeshComponent* GetBridgePlankWalkway() const { return BridgePlankWalkway; }
     static FVector GetWatchtowerTopPosCm();
     static FVector GetBridgeGapPosCm();
     static FVector GetBridgeRelicPosCm();
@@ -117,16 +120,27 @@ private:
     TObjectPtr<UMaterialInterface> BaseShapeMat;
 
     UPROPERTY()
+    TMap<uint32, TObjectPtr<UMaterialInstanceDynamic>> CachedTintMaterials;
+
+    UPROPERTY()
     TArray<FArchiveBeaconVisual> ArchiveBeacons;
 
+    UPROPERTY()
     TMap<FString, TObjectPtr<UStaticMeshComponent>> NodeVisuals;
+
+    UPROPERTY()
     TMap<FString, TObjectPtr<UStaticMeshComponent>> WildlifeVisuals;
+
+    UPROPERTY()
     TMap<FString, TObjectPtr<UStaticMeshComponent>> StructureVisuals;
+
+    UPROPERTY()
     TMap<FString, TObjectPtr<UPointLightComponent>> FireLights;
 
-    UMaterialInstanceDynamic* CreateTintMaterial(const FLinearColor& Color);
+    TMap<FString, FString> StructureDescriptors;
+
+    UMaterialInstanceDynamic* GetOrCreateTintMaterial(const FLinearColor& Color);
     UStaticMeshComponent* SpawnBoxPart(
-        const FString& Name,
         const FVector& LocationCm,
         const FVector& ScaleUnits,
         const FRotator& Rotation,

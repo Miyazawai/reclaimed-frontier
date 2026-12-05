@@ -597,6 +597,10 @@ bool CheckpointCodec::DeserializeCheckpoint(
     SurvivalSession next(registry);
     next.permadeath_ = root.GetBool("permadeath", false);
     next.gameOver_ = root.GetBool("gameOver", false);
+    if (next.permadeath_ && next.gameOver_) {
+        if (outError) *outError = "Permadeath save is permanently locked";
+        return false;
+    }
     next.gameTimeSeconds_ = root.GetNumber("gameTimeSeconds", 0.0);
     next.weather_ = static_cast<WeatherType>(root.GetInt("weather", 0));
     next.elevationMeters_ = static_cast<float>(root.GetNumber("elevationMeters", 60.0));
@@ -741,9 +745,9 @@ bool CheckpointCodec::DeserializeCheckpoint(
 
     if (const JsonValue* cObj = root.Find("cartography"); cObj && cObj->IsObject()) {
         auto& cart = next.cartography_;
-        cart.gridWidth = cObj->GetInt("gridWidth", 20);
-        cart.gridHeight = cObj->GetInt("gridHeight", 20);
-        cart.worldExtentMeters = static_cast<float>(cObj->GetNumber("worldExtentMeters", 1000.0));
+        cart.gridWidth = std::max(1, cObj->GetInt("gridWidth", 20));
+        cart.gridHeight = std::max(1, cObj->GetInt("gridHeight", 20));
+        cart.worldExtentMeters = std::max(1.0f, static_cast<float>(cObj->GetNumber("worldExtentMeters", 1000.0)));
         if (const JsonValue* rt = cObj->Find("revealedTiles"); rt && rt->IsArray()) {
             cart.revealedTiles.clear();
             cart.revealedTiles.reserve(rt->arrVal.size());
@@ -751,6 +755,7 @@ bool CheckpointCodec::DeserializeCheckpoint(
                 cart.revealedTiles.push_back(el.IsNumber() && static_cast<int>(el.numVal) != 0);
             }
         }
+        cart.revealedTiles.resize(static_cast<size_t>(cart.gridWidth) * static_cast<size_t>(cart.gridHeight), false);
         if (const JsonValue* mk = cObj->Find("markers"); mk && mk->IsArray()) {
             for (const auto& el : mk->arrVal) {
                 MapMarker m;
@@ -764,6 +769,7 @@ bool CheckpointCodec::DeserializeCheckpoint(
 
     ReadStringArray(root.Find("unlockedMilestones"), next.unlockedMilestones_);
     ReadStringArray(root.Find("discoveredArchives"), next.discoveredArchives_);
+    next.stateEpoch_ = outSession.stateEpoch_ + 1;
 
     outSession = std::move(next);
     return true;

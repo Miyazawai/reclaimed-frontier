@@ -1,4 +1,7 @@
 #include "CoreMinimal.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
@@ -37,7 +40,6 @@ bool FReclaimedFrontierVerticalSliceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Place campfire (M02_FIRST_FIRE)"), Session.PlaceStructure("bp_campfire", { 1.0f, -200.0f, 2.0f }, 0, -100, 0, "fire").ok);
     TestTrue(TEXT("Has M02_FIRST_FIRE"), Session.HasMilestone("M02_FIRST_FIRE"));
 
-    // Soak in rain for 65s, then place LeanTo & refuel fire to dry in 15s (M03_FIRST_RAIN + M04_LEAN_TO)
     Session.SetWeather(ReclaimedFrontier::WeatherType::Rain);
     Session.Tick(65.0f);
     TestTrue(TEXT("Wet affliction after 1m rain"), Session.HasAffliction(ReclaimedFrontier::AfflictionType::Wet));
@@ -58,16 +60,49 @@ bool FReclaimedFrontierVerticalSliceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Climb Watchtower (M06_WATCHTOWER)"), Session.ClimbWatchtower().ok);
     TestTrue(TEXT("Has M06_WATCHTOWER"), Session.HasMilestone("M06_WATCHTOWER"));
 
-    TestTrue(TEXT("Cross Collapsed Bridge"), Session.CrossCollapsedBridge().ok);
-    TestTrue(TEXT("Collect Relic Tarp"), Session.CollectRelic("relic_bridge_tarp").ok);
-    TestEqual(TEXT("Has relic_waterproof_tarp"), Session.GetItemCount("relic_waterproof_tarp"), 1);
-
+    // Save checkpoint, advance away & test death rollback epoch update
     std::string SavedJson;
     TestTrue(TEXT("Rest and save checkpoint in shelter"), Session.RestAndSaveCheckpoint(&SavedJson).ok);
-    ReclaimedFrontier::SurvivalSession Restored(Registry);
-    TestTrue(TEXT("Deserialize checkpoint round-trip"),
-        ReclaimedFrontier::CheckpointCodec::DeserializeCheckpoint(SavedJson, Registry, Restored, &Err));
-    TestTrue(TEXT("Restored retains M06_WATCHTOWER"), Restored.HasMilestone("M06_WATCHTOWER"));
+    const int PreDeathEpoch = Session.GetStateEpoch();
+    Session.SetPlayerPosition({ 99.0f, 99.0f, 5.0f });
+    TestTrue(TEXT("Trigger fall death rollback"), Session.ApplyFallDamage(25.0f).ok);
+    TestTrue(TEXT("Death rollback increments state epoch"), Session.GetStateEpoch() > PreDeathEpoch);
+    TestTrue(TEXT("Restored back near CryoVault"), FMath::IsNearlyEqual(Session.GetAwakener().position.x, 1.0f, 1.5f));
+
+    // Spawn ARiverValleyWorld in current UWorld to verify HISM forest & bridge plank collision
+    UWorld* TestWorld = (GEngine && GEngine->GetWorldContexts().Num() > 0) ? GEngine->GetWorldContexts()[0].World() : nullptr;
+    TestNotNull(TEXT("Loaded game UWorld exists"), TestWorld);
+    if (TestWorld)
+    {
+        ARiverValleyWorld* Valley = TestWorld->SpawnActor<ARiverValleyWorld>(ARiverValleyWorld::StaticClass());
+        TestNotNull(TEXT("Spawned ARiverValleyWorld actor"), Valley);
+        if (Valley)
+        {
+            TestTrue(TEXT("HISM pine forest populated (>500)"), Valley->GetPineTreeInstanceCount() > 500);
+            TestTrue(TEXT("HISM boulders populated (>100)"), Valley->GetBoulderInstanceCount() > 100);
+            Valley->UpdateFromSession(Session);
+            const UStaticMeshComponent* Plank = Valley->GetBridgePlankWalkway();
+            TestNotNull(TEXT("Bridge plank walkway exists"), Plank);
+            if (Plank)
+            {
+                TestEqual(TEXT("Bridge plank disabled before crossing"), Plank->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+            }
+            TestTrue(TEXT("Cross Collapsed Bridge"), Session.CrossCollapsedBridge().ok);
+            Valley->UpdateFromSession(Session);
+            if (Plank)
+            {
+                TestEqual(TEXT("Bridge plank blocks pawn after crossing"), Plank->GetCollisionResponseToChannel(ECC_Pawn), ECR_Block);
+            }
+            Valley->Destroy();
+        }
+    }
+    else
+    {
+        TestTrue(TEXT("Cross Collapsed Bridge"), Session.CrossCollapsedBridge().ok);
+    }
+
+    TestTrue(TEXT("Collect Relic Tarp"), Session.CollectRelic("relic_bridge_tarp").ok);
+    TestEqual(TEXT("Has relic_waterproof_tarp"), Session.GetItemCount("relic_waterproof_tarp"), 1);
 
     // Performance check: 100 ticks at 10Hz must average < 1.0 ms
     const double StartSec = FPlatformTime::Seconds();

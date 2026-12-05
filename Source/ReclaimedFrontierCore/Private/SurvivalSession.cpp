@@ -33,7 +33,7 @@ bool TryAddStackToSlots(
         }
     }
 
-    int freeSlotsNeeded = (remaining + def.maxStack - 1) / std::max(1, def.maxStack);
+    int freeSlotsNeeded = (remaining + std::max(1, def.maxStack) - 1) / std::max(1, def.maxStack);
     int freeSlots = 0;
     for (const auto& s : slots) {
         if (!s.occupied) ++freeSlots;
@@ -99,6 +99,36 @@ bool ConsumeFromSlots(std::vector<InventorySlot>& slots, const std::string& item
     return true;
 }
 
+bool TransferStackToSlots(std::vector<InventorySlot>& dst, const ItemDef& def, const ItemStack& srcStack, int moveCount) {
+    if (moveCount <= 0) return true;
+    if (def.maxStack > 1) {
+        return TryAddStackToSlots(dst, def, moveCount, srcStack.durability);
+    }
+    for (auto& s : dst) {
+        if (!s.occupied) {
+            s.occupied = true;
+            s.stack = srcStack;
+            s.stack.count = moveCount;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool MoveItemsPreservingMeta(std::vector<InventorySlot>& src, std::vector<InventorySlot>& dst, const ItemDef& def, int count) {
+    int remaining = count;
+    for (auto& s : src) {
+        if (!s.occupied || s.stack.itemId != def.id) continue;
+        int take = std::min(remaining, s.stack.count);
+        if (!TransferStackToSlots(dst, def, s.stack, take)) return false;
+        s.stack.count -= take;
+        remaining -= take;
+        if (s.stack.count <= 0) s = InventorySlot{};
+        if (remaining == 0) return true;
+    }
+    return remaining == 0;
+}
+
 } // namespace
 
 SurvivalSession::SurvivalSession(DataRegistry registry)
@@ -116,6 +146,7 @@ ActionResult SurvivalSession::WakeFromCryoVault(bool permadeath) {
     attractionRaidCount_ = 0;
     lastAttractionRaidGameSec_ = -1e9;
     nextIdCounter_ = 1;
+    ++stateEpoch_;
     lastCheckpointJson_.clear();
 
     structures_.clear();
@@ -162,8 +193,10 @@ void SurvivalSession::Tick(float deltaSeconds) {
     if (gameOver_ || deltaSeconds <= 0.0f) return;
 
     // Step in manageable sub-chunks so 1-min soak / 15-sec dry / fire transitions stay accurate
+    const int startEpoch = stateEpoch_;
+    const bool hadCheckpoint = !lastCheckpointJson_.empty();
     float remaining = deltaSeconds;
-    while (remaining > 0.0f && !gameOver_) {
+    while (remaining > 0.0f && !gameOver_ && !(hadCheckpoint && stateEpoch_ != startEpoch)) {
         float dt = std::min(remaining, 5.0f);
         gameTimeSeconds_ += static_cast<double>(dt);
         UpdateVitalsAndWeather(dt);
@@ -276,10 +309,12 @@ ActionResult SurvivalSession::TriggerDeath() {
         const std::string snap = lastCheckpointJson_;
         std::string err;
         if (CheckpointCodec::DeserializeCheckpoint(snap, registry_, *this, &err)) {
+            ++stateEpoch_;
             EmitEvent("RolledBackToCheckpoint", "Rolled back to last shelter checkpoint");
             return { true, "Rolled back to last shelter checkpoint" };
         }
     }
+    ++stateEpoch_;
     awakener_.position = { 0.0f, -200.0f, 0.0f };
     awakener_.vitals.health = 70.0f;
     awakener_.vitals.hunger = std::max(awakener_.vitals.hunger, 70.0f);
@@ -346,6 +381,11 @@ ActionResult SurvivalSession::PlaceStructure(
 }
 
 ActionResult SurvivalSession::GatherResource(const std::string& itemId, int count, bool useAxe) {
+    const ItemDef* def = registry_.FindItem(itemId);
+    if (!def || count <= 0) return { false, "Unknown item or invalid count" };
+    if (!HasCapacityFor(awakener_.slots, *def, count)) {
+        return { false, "Inventory slots full" };
+    }
     if (useAxe) {
         int axeSlot = -1;
         for (int i = 0; i < awakener_.slotCount; ++i) {
@@ -417,8 +457,7 @@ ActionResult SurvivalSession::StoreInSled(const std::string& itemId, int count) 
     if (!def || count <= 0) return { false, "Invalid item or count" };
     if (GetItemCount(itemId) < count) return { false, "Not enough items in inventory" };
     if (!HasCapacityFor(awakener_.sledSlots, *def, count)) return { false, "Wood sled full" };
-    ConsumeFromSlots(awakener_.slots, itemId, count);
-    TryAddStackToSlots(awakener_.sledSlots, *def, count);
+    MoveItemsPreservingMeta(awakener_.slots, awakener_.sledSlots, *def, count);
     return { true, "Stored in sled" };
 }
 
@@ -432,8 +471,7 @@ ActionResult SurvivalSession::RetrieveFromSled(const std::string& itemId, int co
     }
     if (inSled < count) return { false, "Not enough items in sled" };
     if (!HasCapacityFor(awakener_.slots, *def, count)) return { false, "Inventory slots full" };
-    ConsumeFromSlots(awakener_.sledSlots, itemId, count);
-    TryAddStackToSlots(awakener_.slots, *def, count);
+    MoveItemsPreservingMeta(awakener_.sledSlots, awakener_.slots, *def, count);
     return { true, "Retrieved from sled" };
 }
 
@@ -451,21 +489,15 @@ ActionResult SurvivalSession::CraftRecipe(const std::string& recipeId) {
             return { false, "Missing ingredient: " + ing.itemId };
         }
     }
+    std::vector<InventorySlot> previewSlots = awakener_.slots;
     for (const auto& ing : rcp->ingredients) {
-        ConsumeFromSlots(awakener_.slots, ing.itemId, ing.count);
+        ConsumeFromSlots(previewSlots, ing.itemId, ing.count);
     }
-
-    if (!HasCapacityFor(awakener_.slots, *outDef, rcp->outputCount)) {
-        // Restore ingredients on full inventory
-        for (const auto& ing : rcp->ingredients) {
-            if (const ItemDef* idf = registry_.FindItem(ing.itemId)) {
-                TryAddStackToSlots(awakener_.slots, *idf, ing.count);
-            }
-        }
+    if (!HasCapacityFor(previewSlots, *outDef, rcp->outputCount)) {
         return { false, "Inventory slots full" };
     }
-
-    TryAddStackToSlots(awakener_.slots, *outDef, rcp->outputCount);
+    TryAddStackToSlots(previewSlots, *outDef, rcp->outputCount);
+    awakener_.slots = std::move(previewSlots);
     if (recipeId == "rcp_fire_drill" && HasLitFireNearPlayer(8.0f)) {
         UnlockMilestone("M02_FIRST_FIRE");
     }
@@ -547,6 +579,19 @@ ActionResult SurvivalSession::StartPassiveJob(const std::string& stationPlacedId
 
 ActionResult SurvivalSession::CollectPassiveOutputs(const std::string& stationPlacedId) {
     int collectedCount = 0;
+    for (auto& s : structures_) {
+        if (s.placedId == stationPlacedId && s.storedRawMeatCount > 0 &&
+            (s.structureId == "bp_fish_trap" || s.structureId == "bp_rain_collector")) {
+            const std::string itemId = (s.structureId == "bp_rain_collector") ? "food_clean_water" : "mat_raw_meat";
+            const ItemDef* def = registry_.FindItem(itemId);
+            if (!def || !HasCapacityFor(awakener_.slots, *def, s.storedRawMeatCount)) {
+                return { false, "Inventory slots full" };
+            }
+            TryAddStackToSlots(awakener_.slots, *def, s.storedRawMeatCount);
+            collectedCount += s.storedRawMeatCount;
+            s.storedRawMeatCount = 0;
+        }
+    }
     for (auto& job : passiveJobs_) {
         if (job.stationPlacedId == stationPlacedId && job.completed && !job.collected) {
             const RecipeDef* rcp = registry_.FindRecipe(job.recipeId);
@@ -567,16 +612,30 @@ ActionResult SurvivalSession::CollectPassiveOutputs(const std::string& stationPl
 ActionResult SurvivalSession::DismantleStructure(const std::string& placedId) {
     for (size_t i = 0; i < structures_.size(); ++i) {
         if (structures_[i].placedId != placedId) continue;
+        std::vector<InventorySlot> previewSlots = awakener_.slots;
         const StructureDef* def = registry_.FindStructure(structures_[i].structureId);
         if (def) {
             for (const auto& cost : def->costs) {
-                AddItem(cost.itemId, cost.count);
+                const ItemDef* cdef = registry_.FindItem(cost.itemId);
+                if (!cdef || !HasCapacityFor(previewSlots, *cdef, cost.count)) {
+                    return { false, "Inventory slots full for 100% refund" };
+                }
+                TryAddStackToSlots(previewSlots, *cdef, cost.count);
             }
         }
-        if (structures_[i].storedRawMeatCount > 0) {
-            AddItem("mat_raw_meat", structures_[i].storedRawMeatCount);
+        if (structures_[i].storedRawMeatCount > 0 && structures_[i].structureId != "bp_rain_collector") {
+            const ItemDef* mdef = registry_.FindItem("mat_raw_meat");
+            if (!mdef || !HasCapacityFor(previewSlots, *mdef, structures_[i].storedRawMeatCount)) {
+                return { false, "Inventory slots full for stored meat refund" };
+            }
+            TryAddStackToSlots(previewSlots, *mdef, structures_[i].storedRawMeatCount);
         }
+        awakener_.slots = std::move(previewSlots);
         structures_.erase(structures_.begin() + static_cast<ptrdiff_t>(i));
+        passiveJobs_.erase(
+            std::remove_if(passiveJobs_.begin(), passiveJobs_.end(),
+                [&](const PassiveJob& j) { return j.stationPlacedId == placedId; }),
+            passiveJobs_.end());
         EmitEvent("StructureDismantled", placedId);
         return { true, "Dismantled with 100% refund" };
     }
@@ -634,15 +693,15 @@ ActionResult SurvivalSession::StoreRawMeatInRack(const std::string& rackPlacedId
     }
     for (auto& s : structures_) {
         if (s.placedId != rackPlacedId) continue;
-        if (s.structureId != "bp_drying_rack") {
-            return { false, "Not a drying rack" };
+        if (s.structureId != "bp_drying_rack" && s.structureId != "fac_storage_rack") {
+            return { false, "Not a drying rack or storage rack" };
         }
         ConsumeFromSlots(awakener_.slots, "mat_raw_meat", count);
         s.storedRawMeatCount += count;
         EmitEvent("StoredRawMeat", rackPlacedId);
         return { true, "Stored raw meat on rack" };
     }
-    return { false, "Drying rack not found" };
+    return { false, "Rack not found" };
 }
 
 ActionResult SurvivalSession::PlantCrop(
@@ -696,13 +755,19 @@ ActionResult SurvivalSession::HarvestCrop(const std::string& farmPlacedId, int s
         const CropDef* cropDef = registry_.FindCrop(slot.cropId);
         if (!cropDef) return { false, "Unknown crop def" };
         const ItemDef* yieldDef = registry_.FindItem(cropDef->yieldItem);
-        if (!yieldDef || !HasCapacityFor(awakener_.slots, *yieldDef, cropDef->yieldCount)) {
+        std::vector<InventorySlot> previewSlots = awakener_.slots;
+        if (!yieldDef || !HasCapacityFor(previewSlots, *yieldDef, cropDef->yieldCount)) {
             return { false, "Inventory slots full" };
         }
-        TryAddStackToSlots(awakener_.slots, *yieldDef, cropDef->yieldCount);
+        TryAddStackToSlots(previewSlots, *yieldDef, cropDef->yieldCount);
         if (cropDef->seedBonusMax > 0) {
-            AddItem("mat_seed_pack", cropDef->seedBonusMax);
+            if (const ItemDef* seedDef = registry_.FindItem("mat_seed_pack")) {
+                if (HasCapacityFor(previewSlots, *seedDef, cropDef->seedBonusMax)) {
+                    TryAddStackToSlots(previewSlots, *seedDef, cropDef->seedBonusMax);
+                }
+            }
         }
+        awakener_.slots = std::move(previewSlots);
         if (cropDef->regrowGameDays > 0.0f) {
             slot.progress = 0.0f;
             slot.readyToHarvest = false;
@@ -798,6 +863,7 @@ ActionResult SurvivalSession::AttackWildlife(
                     packmate.alerted = false;
                 }
             }
+            UnlockMilestone("F04_NIGHT_WATCH");
         }
         return { true, "Target killed and looted" };
     }
@@ -807,6 +873,9 @@ ActionResult SurvivalSession::AttackWildlife(
     target->alerted = true;
     if (!def->hostile) {
         target->fleeing = true;
+    } else if (target->speciesId == "wild_wolf" && target->health <= 25.0f) {
+        target->fleeing = true;
+        UnlockMilestone("F04_NIGHT_WATCH");
     }
     EmitEvent("WildlifeWounded", target->speciesId);
     return { true, "Target wounded" };
@@ -822,15 +891,21 @@ ActionResult SurvivalSession::RepelWolvesWithTorch() {
         const WildlifeDef* def = registry_.FindWildlife(w.speciesId);
         if (!def || !def->fearsTorch) continue;
         if (Distance2D(w.position, awakener_.position) <= 25.0f) {
+            float dx = w.position.x - awakener_.position.x;
+            float dy = w.position.y - awakener_.position.y;
+            float len = std::sqrt(dx * dx + dy * dy);
+            if (len < 0.01f) { dx = 1.0f; dy = 0.0f; len = 1.0f; }
             w.fleeing = true;
             w.alerted = false;
-            w.position.x += 25.0f;
+            w.position.x += (dx / len) * 25.0f;
+            w.position.y += (dy / len) * 25.0f;
             ++repelled;
         }
     }
     if (repelled == 0) {
         return { false, "No wolves in repel range" };
     }
+    UnlockMilestone("F04_NIGHT_WATCH");
     EmitEvent("WolvesRepelled", std::to_string(repelled));
     return { true, "Wolves repelled" };
 }
@@ -917,16 +992,17 @@ ActionResult SurvivalSession::RestAndSaveCheckpoint(std::string* outSerializedJs
     if (!IsPlayerInShelter()) {
         return { false, "Must rest inside shelter" };
     }
-    const int comfort = std::max(1, GetCurrentShelterComfort());
-    float durationSec = 900.0f;
+    const int comfort = GetCurrentShelterComfort();
+    float durationSec = 0.0f;
     float coldBonus = 0.0f;
-    float regenAdd = 0.10f;
+    float regenAdd = 0.0f;
     float costMult = 1.0f;
     switch (comfort) {
+        case 0: break;
         case 1: durationSec = 900.0f; coldBonus = 0.0f; regenAdd = 0.10f; costMult = 1.0f; break;
-        case 2: durationSec = 1200.0f; coldBonus = 3.0f; regenAdd = 0.15f; costMult = 1.0f; break;
-        case 3: durationSec = 1500.0f; coldBonus = 5.0f; regenAdd = 0.20f; costMult = 0.85f; break;
-        default: durationSec = 1800.0f; coldBonus = 6.0f; regenAdd = 0.25f; costMult = 0.75f; break;
+        case 2: durationSec = 1200.0f; coldBonus = 2.0f; regenAdd = 0.15f; costMult = 1.0f; break;
+        case 3: durationSec = 1500.0f; coldBonus = 3.0f; regenAdd = 0.20f; costMult = 0.85f; break;
+        default: durationSec = 1800.0f; coldBonus = 5.0f; regenAdd = 0.25f; costMult = 0.75f; break;
     }
     awakener_.vitals.wellRestedComfortLevel = comfort;
     awakener_.vitals.wellRestedRemainingSec = durationSec;
@@ -951,6 +1027,7 @@ ActionResult SurvivalSession::RestAndSaveCheckpoint(std::string* outSerializedJs
 
 bool SurvivalSession::IsNight() const {
     const double dayLenSec = static_cast<double>(registry_.tuning.dayLengthRealMinutes) * 60.0;
+    if (dayLenSec <= 0.0) return false;
     const double dayPhase = std::fmod(gameTimeSeconds_, dayLenSec) / dayLenSec;
     return dayPhase >= static_cast<double>(registry_.tuning.dayRatio);
 }
@@ -1012,8 +1089,11 @@ float SurvivalSession::GetCampAttractionScore() const {
     for (const auto& s : structures_) {
         if (s.structureId == "bp_drying_rack") {
             score += static_cast<float>(s.storedRawMeatCount) * 12.0f;
-        } else if (s.structureId == "bp_campfire" && s.fuelRemainingSec > 0.0f) {
-            score += 8.0f;
+        } else if ((s.structureId == "bp_campfire" || s.structureId == "fac_stone_hearth" || s.structureId == "fac_fireplace") &&
+                   s.fuelRemainingSec > 0.0f) {
+            score -= 20.0f;
+        } else if (s.structureId == "mod_spike_fence" || (s.structureId == "mod_doorway" && !s.doorOpen)) {
+            score -= 25.0f;
         }
     }
     for (const auto& w : wildlife_) {
@@ -1021,7 +1101,7 @@ float SurvivalSession::GetCampAttractionScore() const {
             score += 15.0f;
         }
     }
-    return score;
+    return std::max(0.0f, score);
 }
 
 int SurvivalSession::GetItemCount(const std::string& itemId) const {
@@ -1056,7 +1136,11 @@ void SurvivalSession::EmitEvent(const std::string& code, const std::string& deta
 }
 
 void SurvivalSession::RevealCartographyAround(WorldPosition pos, int tileRadius) {
-    if (cartography_.gridWidth <= 0 || cartography_.gridHeight <= 0) return;
+    if (cartography_.gridWidth <= 0 || cartography_.gridHeight <= 0 || cartography_.worldExtentMeters <= 0.0f) return;
+    const size_t totalTiles = static_cast<size_t>(cartography_.gridWidth) * static_cast<size_t>(cartography_.gridHeight);
+    if (cartography_.revealedTiles.size() != totalTiles) {
+        cartography_.revealedTiles.resize(totalTiles, false);
+    }
     const float half = cartography_.worldExtentMeters * 0.5f;
     const float cellW = cartography_.worldExtentMeters / static_cast<float>(cartography_.gridWidth);
     const float cellH = cartography_.worldExtentMeters / static_cast<float>(cartography_.gridHeight);
@@ -1172,8 +1256,8 @@ void SurvivalSession::UpdateVitalsAndWeather(float dt) {
     }
 
     // 2. Hunger & thirst drain (100 -> 0 over configured minutes)
-    const float hungerDrainPerSec = 100.0f / (registry_.tuning.hungerFullToWarnMinutes * 60.0f);
-    const float thirstDrainPerSec = 100.0f / (registry_.tuning.thirstFullToWarnMinutes * 60.0f);
+    const float hungerDrainPerSec = 100.0f / std::max(60.0f, registry_.tuning.hungerFullToWarnMinutes * 60.0f);
+    const float thirstDrainPerSec = 100.0f / std::max(60.0f, registry_.tuning.thirstFullToWarnMinutes * 60.0f);
     awakener_.vitals.hunger = std::max(0.0f, awakener_.vitals.hunger - hungerDrainPerSec * dt);
     awakener_.vitals.thirst = std::max(0.0f, awakener_.vitals.thirst - thirstDrainPerSec * dt);
 
@@ -1297,10 +1381,27 @@ void SurvivalSession::UpdatePassiveJobs(float dt) {
             }
         }
     }
+    const float halfDaySec = std::max(60.0f, registry_.tuning.dayLengthRealMinutes * 30.0f);
+    for (auto& s : structures_) {
+        if (s.structureId == "bp_fish_trap" && s.storedRawMeatCount < 4) {
+            s.fuelRemainingSec += dt;
+            if (s.fuelRemainingSec >= halfDaySec) {
+                s.fuelRemainingSec -= halfDaySec;
+                ++s.storedRawMeatCount;
+                EmitEvent("FishTrapCaught", s.placedId);
+            }
+        } else if (s.structureId == "bp_rain_collector" && weather_ == WeatherType::Rain && s.storedRawMeatCount < 4) {
+            s.fuelRemainingSec += dt;
+            if (s.fuelRemainingSec >= 180.0f) {
+                s.fuelRemainingSec -= 180.0f;
+                ++s.storedRawMeatCount;
+            }
+        }
+    }
 }
 
 void SurvivalSession::UpdateItemSpoilage(float dt) {
-    const float gameDaySec = registry_.tuning.dayLengthRealMinutes * 60.0f;
+    const float gameDaySec = std::max(60.0f, registry_.tuning.dayLengthRealMinutes * 60.0f);
     for (auto& s : awakener_.slots) {
         if (!s.occupied) continue;
         const ItemDef* def = registry_.FindItem(s.stack.itemId);
@@ -1382,8 +1483,20 @@ void SurvivalSession::UpdateRegrowthAndWildlife(float dt) {
                 w.fleeing = true;
                 EmitEvent("DeerSpooked", w.entityId);
             }
-        } else if (w.speciesId == "wild_wolf" && w.fleeing) {
-            w.position.x += 2.0f * dt;
+        } else if (w.speciesId == "wild_wolf") {
+            if (!w.fleeing && HasLitFireNearPlayer(12.0f) && Distance2D(w.position, awakener_.position) <= 12.0f) {
+                w.fleeing = true;
+                w.alerted = false;
+                UnlockMilestone("F04_NIGHT_WATCH");
+            }
+            if (w.fleeing) {
+                float dx = w.position.x - awakener_.position.x;
+                float dy = w.position.y - awakener_.position.y;
+                float len = std::sqrt(dx * dx + dy * dy);
+                if (len < 0.01f) { dx = 1.0f; dy = 0.0f; len = 1.0f; }
+                w.position.x += (dx / len) * 2.0f * dt;
+                w.position.y += (dy / len) * 2.0f * dt;
+            }
         }
     }
 
@@ -1431,8 +1544,10 @@ int SurvivalSession::EvaluateShelterComfort(bool* outEnclosed) const {
             } else if (sdef->kind == StructureKind::Bed) {
                 hasBed = true;
             } else if (sdef->kind == StructureKind::Storage ||
-                       sdef->comfortTag == "storage" ||
-                       sdef->comfortTag == "decor") {
+                       sdef->comfortTag == "Decor" ||
+                       sdef->comfortTag == "decor" ||
+                       sdef->comfortTag == "Storage" ||
+                       sdef->comfortTag == "storage") {
                 ++decorOrStorageCount;
             }
         }

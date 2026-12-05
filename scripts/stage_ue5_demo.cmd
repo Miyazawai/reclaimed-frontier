@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 if not exist "D:\ReclaimedFrontier" (
-    mklink /J "D:\ReclaimedFrontier" "D:\program\??"
+    mklink /J "D:\ReclaimedFrontier" "%~dp0.."
 )
 set ROOT=D:\ReclaimedFrontier
 set STUB=%ROOT%\.scratch\CookStage
