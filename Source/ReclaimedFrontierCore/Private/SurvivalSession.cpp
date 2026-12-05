@@ -305,20 +305,215 @@ ActionResult SurvivalSession::PlaceStructure(
     }
 
     structures_.push_back(std::move(ps));
+    if ((def->kind == StructureKind::Campfire ||
+         def->kind == StructureKind::Hearth ||
+         def->kind == StructureKind::Fireplace) &&
+        (GetItemCount("tool_fire_drill") > 0 || GetItemCount("tool_torch") > 0)) {
+        UnlockMilestone("M02_FIRST_FIRE");
+    }
     return { true, "Placed" };
 }
 
-ActionResult SurvivalSession::GatherResource(const std::string&, int, bool) { return {false, "Not implemented"}; }
+ActionResult SurvivalSession::GatherResource(const std::string& itemId, int count, bool useAxe) {
+    if (useAxe) {
+        int axeSlot = -1;
+        for (int i = 0; i < awakener_.slotCount; ++i) {
+            const auto& s = awakener_.slots[i];
+            if (s.occupied && !s.stack.damaged &&
+                (s.stack.itemId == "tool_stone_axe" ||
+                 s.stack.itemId == "tool_iron_axe" ||
+                 s.stack.itemId == "tool_alloy_saw_axe")) {
+                axeSlot = i;
+                break;
+            }
+        }
+        if (axeSlot < 0) return { false, "No usable axe" };
+        UseToolDurability(axeSlot, 2);
+    }
+    return AddItem(itemId, count);
+}
+
 ActionResult SurvivalSession::GatherWorldNode(const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::EquipPack(const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::UnlockWoodSled() { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::StoreInSled(const std::string&, int) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::RetrieveFromSled(const std::string&, int) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::CraftRecipe(const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::QuickRepairItem(int) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::UseToolDurability(int, int) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::StartPassiveJob(const std::string&, const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::CollectPassiveOutputs(const std::string&) { return {false, "Not implemented"}; }
+
+ActionResult SurvivalSession::EquipPack(const std::string& itemId) {
+    int targetSlots = 0;
+    if (itemId == "gear_grass_pack") targetSlots = registry_.tuning.grassPackSlots;
+    else if (itemId == "gear_leather_pack") targetSlots = registry_.tuning.leatherPackSlots;
+    else return { false, "Not a backpack item" };
+
+    if (!ConsumeFromSlots(awakener_.slots, itemId, 1)) {
+        return { false, "Backpack not in inventory" };
+    }
+    if (targetSlots > awakener_.slotCount) {
+        awakener_.slotCount = targetSlots;
+        awakener_.slots.resize(static_cast<size_t>(targetSlots));
+    }
+    EmitEvent("PackEquipped", itemId);
+    return { true, "Pack equipped" };
+}
+
+ActionResult SurvivalSession::UnlockWoodSled() {
+    awakener_.woodSledUnlocked = true;
+    if (static_cast<int>(awakener_.sledSlots.size()) < registry_.tuning.woodSledSlots) {
+        awakener_.sledSlots.resize(static_cast<size_t>(registry_.tuning.woodSledSlots));
+    }
+    EmitEvent("WoodSledUnlocked", "18 cargo slots unlocked");
+    return { true, "Wood sled unlocked" };
+}
+
+ActionResult SurvivalSession::StoreInSled(const std::string& itemId, int count) {
+    if (!awakener_.woodSledUnlocked) return { false, "Wood sled not unlocked" };
+    const ItemDef* def = registry_.FindItem(itemId);
+    if (!def || count <= 0) return { false, "Invalid item or count" };
+    if (GetItemCount(itemId) < count) return { false, "Not enough items in inventory" };
+    if (!HasCapacityFor(awakener_.sledSlots, *def, count)) return { false, "Wood sled full" };
+    ConsumeFromSlots(awakener_.slots, itemId, count);
+    TryAddStackToSlots(awakener_.sledSlots, *def, count);
+    return { true, "Stored in sled" };
+}
+
+ActionResult SurvivalSession::RetrieveFromSled(const std::string& itemId, int count) {
+    if (!awakener_.woodSledUnlocked) return { false, "Wood sled not unlocked" };
+    const ItemDef* def = registry_.FindItem(itemId);
+    if (!def || count <= 0) return { false, "Invalid item or count" };
+    int inSled = 0;
+    for (const auto& s : awakener_.sledSlots) {
+        if (s.occupied && s.stack.itemId == itemId) inSled += s.stack.count;
+    }
+    if (inSled < count) return { false, "Not enough items in sled" };
+    if (!HasCapacityFor(awakener_.slots, *def, count)) return { false, "Inventory slots full" };
+    ConsumeFromSlots(awakener_.sledSlots, itemId, count);
+    TryAddStackToSlots(awakener_.slots, *def, count);
+    return { true, "Retrieved from sled" };
+}
+
+ActionResult SurvivalSession::CraftRecipe(const std::string& recipeId) {
+    const RecipeDef* rcp = registry_.FindRecipe(recipeId);
+    if (!rcp) return { false, "Unknown recipe: " + recipeId };
+    if (rcp->passive) return { false, "Passive recipe requires StartPassiveJob" };
+    if (!HasStationAvailable(rcp->station)) return { false, "Required crafting station unavailable" };
+
+    const ItemDef* outDef = registry_.FindItem(rcp->outputItem);
+    if (!outDef) return { false, "Unknown output item" };
+
+    for (const auto& ing : rcp->ingredients) {
+        if (GetItemCount(ing.itemId) < ing.count) {
+            return { false, "Missing ingredient: " + ing.itemId };
+        }
+    }
+    for (const auto& ing : rcp->ingredients) {
+        ConsumeFromSlots(awakener_.slots, ing.itemId, ing.count);
+    }
+
+    if (!HasCapacityFor(awakener_.slots, *outDef, rcp->outputCount)) {
+        // Restore ingredients on full inventory
+        for (const auto& ing : rcp->ingredients) {
+            if (const ItemDef* idf = registry_.FindItem(ing.itemId)) {
+                TryAddStackToSlots(awakener_.slots, *idf, ing.count);
+            }
+        }
+        return { false, "Inventory slots full" };
+    }
+
+    TryAddStackToSlots(awakener_.slots, *outDef, rcp->outputCount);
+    if (recipeId == "rcp_fire_drill" && HasLitFireNearPlayer(8.0f)) {
+        UnlockMilestone("M02_FIRST_FIRE");
+    }
+    EmitEvent("Crafted", recipeId);
+    return { true, "Crafted" };
+}
+
+ActionResult SurvivalSession::QuickRepairItem(int slotIndex) {
+    if (slotIndex < 0 || slotIndex >= awakener_.slotCount) return { false, "Invalid slot" };
+    auto& slot = awakener_.slots[static_cast<size_t>(slotIndex)];
+    if (!slot.occupied) return { false, "Empty slot" };
+    const ItemDef* def = registry_.FindItem(slot.stack.itemId);
+    if (!def || def->maxDurability <= 0 || def->repairMat.empty() || def->repairCount <= 0) {
+        return { false, "Item not repairable" };
+    }
+    if (GetItemCount(def->repairMat) < def->repairCount) {
+        return { false, "Missing repair material: " + def->repairMat };
+    }
+    ConsumeFromSlots(awakener_.slots, def->repairMat, def->repairCount);
+    int restore = std::max(1, def->maxDurability / 2);
+    slot.stack.durability = std::min(def->maxDurability, slot.stack.durability + restore);
+    slot.stack.damaged = false;
+    EmitEvent("RepairedItem", slot.stack.itemId);
+    return { true, "Repaired" };
+}
+
+ActionResult SurvivalSession::UseToolDurability(int slotIndex, int amount) {
+    if (slotIndex < 0 || slotIndex >= awakener_.slotCount || amount < 0) return { false, "Invalid slot" };
+    auto& slot = awakener_.slots[static_cast<size_t>(slotIndex)];
+    if (!slot.occupied) return { false, "Empty slot" };
+    const ItemDef* def = registry_.FindItem(slot.stack.itemId);
+    if (!def || def->maxDurability <= 0) return { false, "No durability" };
+
+    slot.stack.durability = std::max(0, slot.stack.durability - amount);
+    if (slot.stack.durability == 0) {
+        slot.stack.damaged = true;
+        if (def->relicGear) {
+            EmitEvent("RelicGearDamaged", slot.stack.itemId);
+        }
+    }
+    return { true, "Durability updated" };
+}
+
+ActionResult SurvivalSession::StartPassiveJob(const std::string& stationPlacedId, const std::string& recipeId) {
+    const RecipeDef* rcp = registry_.FindRecipe(recipeId);
+    if (!rcp || !rcp->passive) return { false, "Invalid passive recipe" };
+
+    const PlacedStructure* stationPtr = nullptr;
+    for (const auto& s : structures_) {
+        if (s.placedId == stationPlacedId) { stationPtr = &s; break; }
+    }
+    if (!stationPtr) return { false, "Station not found" };
+
+    bool stationMatches =
+        (rcp->station == CraftingStation::TanningRack && stationPtr->structureId == "bp_tanning_rack") ||
+        (rcp->station == CraftingStation::DryingRack && stationPtr->structureId == "bp_drying_rack") ||
+        (rcp->station == CraftingStation::CharcoalKiln && stationPtr->structureId == "fac_charcoal_kiln") ||
+        (rcp->station == CraftingStation::ClayKiln && stationPtr->structureId == "fac_clay_kiln") ||
+        (rcp->station == CraftingStation::Smelter && stationPtr->structureId == "fac_smelter");
+    if (!stationMatches) return { false, "Station mismatch for recipe" };
+
+    for (const auto& ing : rcp->ingredients) {
+        if (GetItemCount(ing.itemId) < ing.count) {
+            return { false, "Missing ingredient: " + ing.itemId };
+        }
+    }
+    for (const auto& ing : rcp->ingredients) {
+        ConsumeFromSlots(awakener_.slots, ing.itemId, ing.count);
+    }
+
+    PassiveJob job;
+    job.jobId = "job_" + std::to_string(nextIdCounter_++);
+    job.stationPlacedId = stationPlacedId;
+    job.recipeId = recipeId;
+    job.durationSec = rcp->durationSec;
+    passiveJobs_.push_back(std::move(job));
+    return { true, "Passive job started" };
+}
+
+ActionResult SurvivalSession::CollectPassiveOutputs(const std::string& stationPlacedId) {
+    int collectedCount = 0;
+    for (auto& job : passiveJobs_) {
+        if (job.stationPlacedId == stationPlacedId && job.completed && !job.collected) {
+            const RecipeDef* rcp = registry_.FindRecipe(job.recipeId);
+            if (!rcp) continue;
+            const ItemDef* outDef = registry_.FindItem(rcp->outputItem);
+            if (!outDef) continue;
+            if (!HasCapacityFor(awakener_.slots, *outDef, rcp->outputCount)) {
+                return { false, "Inventory slots full" };
+            }
+            TryAddStackToSlots(awakener_.slots, *outDef, rcp->outputCount);
+            job.collected = true;
+            ++collectedCount;
+        }
+    }
+    if (collectedCount == 0) return { false, "No completed outputs" };
+    return { true, "Collected passive outputs" };
+}
 ActionResult SurvivalSession::DismantleStructure(const std::string&) { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::ToggleDoor(const std::string&, bool) { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::RefuelFire(const std::string& placedId, float burnMinutes) {
@@ -450,7 +645,38 @@ bool SurvivalSession::HasLitFireNearPlayer(float radiusMeters) const {
     return false;
 }
 
-bool SurvivalSession::HasStationAvailable(CraftingStation) const { return false; }
+bool SurvivalSession::HasStationAvailable(CraftingStation station) const {
+    if (station == CraftingStation::Hand) return true;
+    if (station == CraftingStation::Campfire) return HasLitFireNearPlayer(8.0f);
+    if (station == CraftingStation::Hearth) {
+        if (GetItemCount("tool_clay_pot") <= 0) return false;
+        for (const auto& s : structures_) {
+            if ((s.structureId == "fac_stone_hearth" || s.structureId == "fac_fireplace") &&
+                s.fuelRemainingSec > 0.0f &&
+                Distance2D(s.position, awakener_.position) <= 8.0f) {
+                return true;
+            }
+        }
+        return false;
+    }
+    std::string reqStructure;
+    switch (station) {
+        case CraftingStation::Workbench: reqStructure = "fac_workbench"; break;
+        case CraftingStation::TanningRack: reqStructure = "bp_tanning_rack"; break;
+        case CraftingStation::DryingRack: reqStructure = "bp_drying_rack"; break;
+        case CraftingStation::CharcoalKiln: reqStructure = "fac_charcoal_kiln"; break;
+        case CraftingStation::ClayKiln: reqStructure = "fac_clay_kiln"; break;
+        case CraftingStation::Smelter: reqStructure = "fac_smelter"; break;
+        case CraftingStation::Forge: reqStructure = "fac_forge"; break;
+        default: break;
+    }
+    for (const auto& s : structures_) {
+        if (s.structureId == reqStructure && Distance2D(s.position, awakener_.position) <= 10.0f) {
+            return true;
+        }
+    }
+    return false;
+}
 
 void SurvivalSession::AddAffliction(AfflictionType type) {
     if (!HasAffliction(type)) {
@@ -612,8 +838,32 @@ void SurvivalSession::UpdateVitalsAndWeather(float dt) {
     }
 }
 
-void SurvivalSession::UpdatePassiveJobs(float) {}
-void SurvivalSession::UpdateItemSpoilage(float) {}
+void SurvivalSession::UpdatePassiveJobs(float dt) {
+    for (auto& job : passiveJobs_) {
+        if (!job.completed) {
+            job.elapsedSec += dt;
+            if (job.elapsedSec >= job.durationSec) {
+                job.elapsedSec = job.durationSec;
+                job.completed = true;
+                EmitEvent("PassiveJobCompleted", job.recipeId);
+            }
+        }
+    }
+}
+
+void SurvivalSession::UpdateItemSpoilage(float dt) {
+    const float gameDaySec = registry_.tuning.dayLengthRealMinutes * 60.0f;
+    for (auto& s : awakener_.slots) {
+        if (!s.occupied) continue;
+        const ItemDef* def = registry_.FindItem(s.stack.itemId);
+        if (!def || def->spoilGameDays <= 0.0f) continue;
+        s.stack.ageSec += dt;
+        if (s.stack.ageSec >= def->spoilGameDays * gameDaySec) {
+            EmitEvent("ItemSpoiled", s.stack.itemId);
+            s = InventorySlot{};
+        }
+    }
+}
 void SurvivalSession::UpdateCrops(float) {}
 void SurvivalSession::UpdateRegrowthAndWildlife(float) {}
 int SurvivalSession::EvaluateShelterComfort(bool* outEnclosed) const {

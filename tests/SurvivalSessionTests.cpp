@@ -165,4 +165,138 @@ RF_TEST(Ticket02_BleedingFractureInfectionRemediesAndFireRainShield) {
     }
 }
 
+RF_TEST(Ticket03_McSlotsPackExpansionAndHaulerSled) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+
+    // 12 slots * 8 logs/slot = 96 logs (no kg weight rejection)
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 96).ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_log"), 96);
+    // 97th log fails because all 12 slots are full
+    RF_EXPECT_FALSE(session.AddItem("mat_log", 1).ok);
+
+    // Equip grass pack (20 slots) & leather pack (30 slots)
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(session.AddItem("gear_grass_pack", 1).ok);
+    RF_EXPECT_TRUE(session.EquipPack("gear_grass_pack").ok);
+    RF_EXPECT_EQ(session.GetAwakener().slotCount, 20);
+
+    RF_EXPECT_TRUE(session.AddItem("gear_leather_pack", 1).ok);
+    RF_EXPECT_TRUE(session.EquipPack("gear_leather_pack").ok);
+    RF_EXPECT_EQ(session.GetAwakener().slotCount, 30);
+
+    // Unlock Wood Sled (18 slots) and transfer logs back and forth
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 16).ok);
+    RF_EXPECT_TRUE(session.UnlockWoodSled().ok);
+    RF_EXPECT_TRUE(session.StoreInSled("mat_log", 16).ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_log"), 0);
+    RF_EXPECT_TRUE(session.RetrieveFromSled("mat_log", 8).ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_log"), 8);
+}
+
+RF_TEST(Ticket03_FourTierCraftingIronworkingChainAndRelicRepair) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+
+    // Tier 1 crafting + campfire cooking unlocks M02_FIRST_FIRE & M05_FIRST_MEAL
+    RF_EXPECT_TRUE(session.GatherResource("mat_vine", 6).ok);
+    RF_EXPECT_TRUE(session.GatherResource("mat_stick", 11).ok);
+    RF_EXPECT_TRUE(session.GatherResource("mat_stone", 8).ok);
+    RF_EXPECT_TRUE(session.CraftRecipe("rcp_rope").ok);
+    RF_EXPECT_TRUE(session.CraftRecipe("rcp_stone_axe").ok);
+    RF_EXPECT_TRUE(session.CraftRecipe("rcp_fire_drill").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_campfire", session.GetAwakener().position, 0, 0, 0, "camp").ok);
+    RF_EXPECT_TRUE(session.HasMilestone("M02_FIRST_FIRE"));
+
+    RF_EXPECT_TRUE(session.AddItem("mat_raw_meat", 1).ok);
+    RF_EXPECT_TRUE(session.CraftRecipe("rcp_cook_meat").ok);
+    RF_EXPECT_TRUE(session.ConsumeItem("food_cooked_meat").ok);
+    RF_EXPECT_TRUE(session.HasMilestone("M05_FIRST_MEAL"));
+
+    // Tier 3 complete ironworking chain: CharcoalKiln -> Smelter(iron_ore + charcoal) -> Iron Ingot -> Forge(crowbar)
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 40).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 8).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_clay", 10).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_iron_ore", 8).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 6).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_rope", 2).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_tanned_hide", 4).ok);
+
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_charcoal_kiln", { 2.0f, -200.0f, 0.0f }, 1, 0, 0, "kiln").ok);
+    RF_EXPECT_TRUE(session.StartPassiveJob("kiln", "rcp_charcoal").ok);
+    session.Tick(750.0f);
+    RF_EXPECT_TRUE(session.CollectPassiveOutputs("kiln").ok);
+    RF_EXPECT_TRUE(session.StartPassiveJob("kiln", "rcp_charcoal").ok);
+    session.Tick(750.0f);
+    RF_EXPECT_TRUE(session.CollectPassiveOutputs("kiln").ok);
+    RF_EXPECT_EQ(session.GetItemCount("proc_charcoal"), 8);
+
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_smelter", { 4.0f, -200.0f, 0.0f }, 2, 0, 0, "smelter").ok);
+    for (int i = 0; i < 4; ++i) {
+        RF_EXPECT_TRUE(session.StartPassiveJob("smelter", "rcp_iron_ingot").ok);
+        session.Tick(750.0f);
+        RF_EXPECT_TRUE(session.CollectPassiveOutputs("smelter").ok);
+    }
+    RF_EXPECT_EQ(session.GetItemCount("proc_iron_ingot"), 4);
+
+    RF_EXPECT_TRUE(session.PlaceStructure("fac_forge", { 6.0f, -200.0f, 0.0f }, 3, 0, 0, "forge").ok);
+    RF_EXPECT_TRUE(session.CraftRecipe("rcp_iron_crowbar").ok);
+    RF_EXPECT_EQ(session.GetItemCount("tool_iron_crowbar"), 1);
+
+    // Relic-Forged Gear at 0 durability enters Damaged state (never vanishes!) and repairs cleanly
+    RF_EXPECT_TRUE(session.AddItem("tool_alloy_saw_axe", 1).ok);
+    int relicSlot = -1;
+    for (int i = 0; i < session.GetAwakener().slotCount; ++i) {
+        if (session.GetAwakener().slots[i].occupied &&
+            session.GetAwakener().slots[i].stack.itemId == "tool_alloy_saw_axe") {
+            relicSlot = i;
+            break;
+        }
+    }
+    RF_EXPECT_TRUE(relicSlot >= 0);
+    RF_EXPECT_TRUE(session.UseToolDurability(relicSlot, 100).ok);
+    RF_EXPECT_EQ(session.GetItemCount("tool_alloy_saw_axe"), 1);
+    RF_EXPECT_TRUE(session.GetAwakener().slots[relicSlot].stack.damaged);
+    RF_EXPECT_TRUE(session.QuickRepairItem(relicSlot).ok);
+    RF_EXPECT_FALSE(session.GetAwakener().slots[relicSlot].stack.damaged);
+    RF_EXPECT_TRUE(session.GetAwakener().slots[relicSlot].stack.durability > 0);
+}
+
+RF_TEST(Ticket03_PassiveProcessingAndLowFrustrationSpoilage) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 20).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_rope", 10).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_hide", 1).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_raw_meat", 4).ok);
+    RF_EXPECT_TRUE(session.AddItem("food_cooked_meat", 1).ok);
+
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_tanning_rack", { 1.0f, -200.0f, 0.0f }, 1, 0, 0, "tan").ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_drying_rack", { 2.0f, -200.0f, 0.0f }, 2, 0, 0, "dry").ok);
+    RF_EXPECT_TRUE(session.StartPassiveJob("tan", "rcp_tan_hide").ok);
+    RF_EXPECT_TRUE(session.StartPassiveJob("dry", "rcp_make_jerky").ok);
+
+    // 0.5 game day = 1440s -> tanned hide done; raw meat (2 left in bag) not yet spoiled
+    session.Tick(1500.0f);
+    RF_EXPECT_TRUE(session.CollectPassiveOutputs("tan").ok);
+    RF_EXPECT_EQ(session.GetItemCount("proc_tanned_hide"), 1);
+    RF_EXPECT_EQ(session.GetItemCount("mat_raw_meat"), 2);
+
+    // Another 3000s (total 4500s > 1.5 game days = 4320s): raw meat spoils, jerky finishes & NEVER spoils
+    session.Tick(3000.0f);
+    RF_EXPECT_TRUE(session.CollectPassiveOutputs("dry").ok);
+    RF_EXPECT_EQ(session.GetItemCount("food_jerky"), 2);
+    RF_EXPECT_EQ(session.GetItemCount("mat_raw_meat"), 0);
+    RF_EXPECT_EQ(session.GetItemCount("food_cooked_meat"), 1);
+
+    // Tick past 4 game days total: cooked meat spoils (>3d = 8640s), jerky still stays!
+    session.Tick(5000.0f);
+    RF_EXPECT_EQ(session.GetItemCount("food_cooked_meat"), 0);
+    RF_EXPECT_EQ(session.GetItemCount("food_jerky"), 2);
+}
+
 RF_RUN_ALL_TESTS()
