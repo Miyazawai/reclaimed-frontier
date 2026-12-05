@@ -1,0 +1,30 @@
+# Build & CMake
+build/
+out/
+.vs/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.pdb
+*.obj
+*.exe
+*.dll
+*.lib
+
+# Unreal Engine 5
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.VC.db
+*.opensdf
+*.opendb
+*.sdf
+*.suo
+*.log
+
+# Local scratch & OS
+.scratch/
+.DS_Store
+Thumbs.db
