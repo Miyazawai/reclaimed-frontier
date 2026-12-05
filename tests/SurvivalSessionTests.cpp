@@ -434,4 +434,111 @@ RF_TEST(Ticket04_OutdoorWildernessFarmingWithDrySlowdownAndZeroWithering) {
     }
 }
 
+RF_TEST(Ticket05_DeerStealthHuntingAndWolfTorchRepel) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(session.AddItem("wpn_simple_bow", 1).ok);
+    RF_EXPECT_TRUE(session.AddItem("ammo_bone_arrow", 5).ok);
+    RF_EXPECT_TRUE(session.AddItem("tool_torch", 1).ok);
+
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_deer", { 50.0f, -150.0f, 0.0f }, "deer1").ok);
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_deer", { 80.0f, -150.0f, 0.0f }, "deer2").ok);
+
+    // Standing approach within 14m alerts deer1 (distance+posture stealth, no wind-scent check)
+    session.SetCrouching(false);
+    session.SetPlayerPosition({ 36.0f, -150.0f, 0.0f });
+    session.Tick(1.0f);
+    for (const auto& w : session.GetWildlife()) {
+        if (w.entityId == "deer1") {
+            RF_EXPECT_TRUE(w.alerted);
+            RF_EXPECT_TRUE(w.fleeing);
+        }
+    }
+
+    // Crouch approach to 12m keeps deer2 unalerted; first bow shot wounds & leaves blood trail, second kills
+    session.SetCrouching(true);
+    session.SetPlayerPosition({ 68.0f, -150.0f, 0.0f });
+    session.Tick(1.0f);
+    for (const auto& w : session.GetWildlife()) {
+        if (w.entityId == "deer2") {
+            RF_EXPECT_FALSE(w.alerted);
+            RF_EXPECT_FALSE(w.fleeing);
+        }
+    }
+    RF_EXPECT_TRUE(session.AttackWildlife("deer2", "wpn_simple_bow", 12.0f).ok);
+    for (const auto& w : session.GetWildlife()) {
+        if (w.entityId == "deer2") {
+            RF_EXPECT_TRUE(w.alive);
+            RF_EXPECT_TRUE(w.wounded);
+            RF_EXPECT_TRUE(w.bloodTrailActive);
+            RF_EXPECT_TRUE(w.fleeing);
+        }
+    }
+    RF_EXPECT_TRUE(session.AttackWildlife("deer2", "wpn_simple_bow", 20.0f).ok);
+    for (const auto& w : session.GetWildlife()) {
+        if (w.entityId == "deer2") {
+            RF_EXPECT_FALSE(w.alive);
+        }
+    }
+    RF_EXPECT_EQ(session.GetItemCount("mat_raw_meat"), 4);
+    RF_EXPECT_EQ(session.GetItemCount("mat_hide"), 2);
+    RF_EXPECT_EQ(session.GetItemCount("mat_bone"), 2);
+
+    // Wolf pack repelled by lit torch
+    session.SetPlayerPosition({ 0.0f, -200.0f, 0.0f });
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_wolf", { 8.0f, -200.0f, 0.0f }, "wolf1").ok);
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_wolf", { 12.0f, -200.0f, 0.0f }, "wolf2").ok);
+    session.SetHoldingLitTorch(true);
+    RF_EXPECT_TRUE(session.RepelWolvesWithTorch().ok);
+    for (const auto& w : session.GetWildlife()) {
+        if (w.speciesId == "wild_wolf") {
+            RF_EXPECT_TRUE(w.fleeing);
+        }
+    }
+}
+
+RF_TEST(Ticket05_AttractionRaidAndShelterSanctuaryRegrowth) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_FALSE(session.GetResourceNodes().empty());
+
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 2).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 12).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_vine", 6).ok);
+    RF_EXPECT_TRUE(session.AddItem("proc_rope", 2).ok);
+
+    // Place lean-to at (10, -200) -> 25m Sanctuary covers node_camp_pine, does NOT cover node_wild_berry at (100, -200)
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_lean_to", { 10.0f, -200.0f, 0.0f }, 5, -100, 0, "camp_lean").ok);
+    RF_EXPECT_TRUE(session.IsPositionInSanctuary({ 10.0f, -200.0f, 0.0f }));
+    RF_EXPECT_FALSE(session.IsPositionInSanctuary({ 100.0f, -200.0f, 0.0f }));
+
+    RF_EXPECT_TRUE(session.GatherWorldNode("node_camp_pine").ok);
+    RF_EXPECT_TRUE(session.GatherWorldNode("node_wild_berry").ok);
+
+    // Advance 3.5 game days (10080s): wild berry regrows, sanctuary pine stays depleted
+    session.Tick(10080.0f);
+    for (const auto& n : session.GetResourceNodes()) {
+        if (n.id == "node_camp_pine") RF_EXPECT_TRUE(n.harvested);
+        if (n.id == "node_wild_berry") RF_EXPECT_FALSE(n.harvested);
+    }
+
+    // Bring fresh hunt meat to drying rack outdoors -> high attraction triggers nocturnal probe once per 2-day cooldown
+    RF_EXPECT_TRUE(session.AddItem("mat_raw_meat", 6).ok);
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_drying_rack", { 11.0f, -200.0f, 0.0f }, 6, -100, 0, "rack1").ok);
+    RF_EXPECT_TRUE(session.StoreRawMeatInRack("rack1", 4).ok);
+    RF_EXPECT_TRUE(session.GetCampAttractionScore() >= 40.0f);
+
+    // Advance from 3.5 days (phase 0.50) +600s -> phase 0.71 (Night window >= 0.6667)
+    session.Tick(600.0f);
+    RF_EXPECT_TRUE(session.IsNight());
+    RF_EXPECT_TRUE(session.HasPendingAttractionRaid());
+    RF_EXPECT_EQ(session.GetAttractionRaidCount(), 1);
+
+    // Advance 1.0 more game day (2880s): still under 2.0-day cooldown, raid count stays 1!
+    session.Tick(2880.0f);
+    RF_EXPECT_EQ(session.GetAttractionRaidCount(), 1);
+}
+
 RF_RUN_ALL_TESTS()

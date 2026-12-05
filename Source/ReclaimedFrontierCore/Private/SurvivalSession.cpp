@@ -145,6 +145,12 @@ ActionResult SurvivalSession::WakeFromCryoVault(bool permadeath) {
 
     relics_.push_back({ "relic_bridge_tarp", "relic_waterproof_tarp", { 0.0f, 180.0f, 0.0f }, false, true });
 
+    resourceNodes_.push_back({ "node_south_stick", "mat_stick", 3, { 5.0f, -200.0f, 0.0f }, false, 0.0 });
+    resourceNodes_.push_back({ "node_camp_pine", "mat_log", 4, { 10.0f, -200.0f, 0.0f }, false, 0.0 });
+    resourceNodes_.push_back({ "node_wild_berry", "mat_berry", 3, { 100.0f, -200.0f, 0.0f }, false, 0.0 });
+    resourceNodes_.push_back({ "node_wild_herb", "mat_herb", 3, { -85.0f, -150.0f, 0.0f }, false, 0.0 });
+    resourceNodes_.push_back({ "node_wild_ore", "mat_iron_ore", 3, { 120.0f, 220.0f, 20.0f }, false, 0.0 });
+
     RevealCartographyAround(awakener_.position, 2);
     UnlockMilestone("M01_WAKE");
     EmitEvent("WokeFromCryoVault", "Cryo-Vault 14 hatch opened on South Bank");
@@ -342,7 +348,26 @@ ActionResult SurvivalSession::GatherResource(const std::string& itemId, int coun
     return AddItem(itemId, count);
 }
 
-ActionResult SurvivalSession::GatherWorldNode(const std::string&) { return {false, "Not implemented"}; }
+ActionResult SurvivalSession::GatherWorldNode(const std::string& nodeId) {
+    for (auto& node : resourceNodes_) {
+        if (node.id != nodeId) continue;
+        if (node.harvested) {
+            return { false, "Node depleted" };
+        }
+        ActionResult addRes = AddItem(node.itemId, node.yieldCount);
+        if (!addRes.ok) {
+            return addRes;
+        }
+        node.harvested = true;
+        const double dayLenSec = static_cast<double>(registry_.tuning.dayLengthRealMinutes) * 60.0;
+        node.respawnAtSec = IsPositionInSanctuary(node.position)
+            ? -1.0
+            : (gameTimeSeconds_ + 3.0 * dayLenSec);
+        EmitEvent("NodeGathered", nodeId);
+        return { true, "Gathered world node" };
+    }
+    return { false, "Resource node not found" };
+}
 
 ActionResult SurvivalSession::EquipPack(const std::string& itemId) {
     int targetSlots = 0;
@@ -533,7 +558,7 @@ ActionResult SurvivalSession::DismantleStructure(const std::string& placedId) {
             }
         }
         if (structures_[i].storedRawMeatCount > 0) {
-            AddItem("food_raw_meat", structures_[i].storedRawMeatCount);
+            AddItem("mat_raw_meat", structures_[i].storedRawMeatCount);
         }
         structures_.erase(structures_.begin() + static_cast<ptrdiff_t>(i));
         EmitEvent("StructureDismantled", placedId);
@@ -586,7 +611,23 @@ ActionResult SurvivalSession::RepairStructure(const std::string& placedId) {
     return { false, "Structure not found" };
 }
 
-ActionResult SurvivalSession::StoreRawMeatInRack(const std::string&, int) { return {false, "Not implemented"}; }
+ActionResult SurvivalSession::StoreRawMeatInRack(const std::string& rackPlacedId, int count) {
+    if (count <= 0) return { false, "Count must be positive" };
+    if (GetItemCount("mat_raw_meat") < count) {
+        return { false, "Not enough mat_raw_meat" };
+    }
+    for (auto& s : structures_) {
+        if (s.placedId != rackPlacedId) continue;
+        if (s.structureId != "bp_drying_rack") {
+            return { false, "Not a drying rack" };
+        }
+        ConsumeFromSlots(awakener_.slots, "mat_raw_meat", count);
+        s.storedRawMeatCount += count;
+        EmitEvent("StoredRawMeat", rackPlacedId);
+        return { true, "Stored raw meat on rack" };
+    }
+    return { false, "Drying rack not found" };
+}
 
 ActionResult SurvivalSession::PlantCrop(
     const std::string& farmPlacedId,
@@ -658,9 +699,125 @@ ActionResult SurvivalSession::HarvestCrop(const std::string& farmPlacedId, int s
     return { false, "Farm plot not found" };
 }
 
-ActionResult SurvivalSession::SpawnWildlife(const std::string&, WorldPosition, const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::AttackWildlife(const std::string&, const std::string&, float) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::RepelWolvesWithTorch() { return {false, "Not implemented"}; }
+ActionResult SurvivalSession::SpawnWildlife(
+    const std::string& speciesId,
+    WorldPosition pos,
+    const std::string& customId) {
+
+    const WildlifeDef* def = registry_.FindWildlife(speciesId);
+    if (!def) return { false, "Unknown species: " + speciesId };
+
+    WildlifeEntity entity;
+    entity.entityId = customId.empty() ? ("wild_" + std::to_string(nextIdCounter_++)) : customId;
+    entity.speciesId = speciesId;
+    entity.position = pos;
+    entity.health = def->maxHealth;
+    entity.alive = true;
+    wildlife_.push_back(std::move(entity));
+    return { true, "Spawned wildlife" };
+}
+
+ActionResult SurvivalSession::AttackWildlife(
+    const std::string& entityId,
+    const std::string& weaponItemId,
+    float distanceMeters) {
+
+    WildlifeEntity* target = nullptr;
+    for (auto& w : wildlife_) {
+        if (w.entityId == entityId) { target = &w; break; }
+    }
+    if (!target || !target->alive) {
+        return { false, "Target not alive" };
+    }
+    const WildlifeDef* def = registry_.FindWildlife(target->speciesId);
+    if (!def) return { false, "Unknown species def" };
+
+    float damage = 10.0f;
+    float maxRange = 3.0f;
+    if (!weaponItemId.empty()) {
+        if (GetItemCount(weaponItemId) < 1) {
+            return { false, "Missing weapon: " + weaponItemId };
+        }
+        if (weaponItemId == "wpn_simple_bow") {
+            if (GetItemCount("ammo_bone_arrow") < 1) {
+                return { false, "Missing ammo_bone_arrow" };
+            }
+            ConsumeFromSlots(awakener_.slots, "ammo_bone_arrow", 1);
+            damage = 35.0f;
+            maxRange = 60.0f;
+        } else if (weaponItemId == "wpn_wood_spear") {
+            damage = 25.0f;
+            maxRange = 5.0f;
+        } else if (weaponItemId == "tool_iron_axe" || weaponItemId == "tool_stone_axe") {
+            damage = 22.0f;
+            maxRange = 4.0f;
+        } else if (weaponItemId == "tool_alloy_saw_axe") {
+            damage = 45.0f;
+            maxRange = 4.0f;
+        }
+    }
+    if (distanceMeters > maxRange) {
+        return { false, "Out of weapon range" };
+    }
+
+    target->health = std::max(0.0f, target->health - damage);
+    if (target->health <= 0.0f) {
+        target->alive = false;
+        target->fleeing = false;
+        target->bloodTrailActive = false;
+        const double dayLenSec = static_cast<double>(registry_.tuning.dayLengthRealMinutes) * 60.0;
+        target->respawnAtSec = IsPositionInSanctuary(target->position)
+            ? -1.0
+            : (gameTimeSeconds_ + static_cast<double>(def->respawnGameDays) * dayLenSec);
+        for (const auto& drop : def->drops) {
+            AddItem(drop.itemId, drop.count);
+        }
+        EmitEvent("WildlifeKilled", target->speciesId);
+        if (target->speciesId == "wild_wolf") {
+            const WorldPosition deadPos = target->position;
+            for (auto& packmate : wildlife_) {
+                if (packmate.alive && packmate.speciesId == "wild_wolf" &&
+                    Distance2D(packmate.position, deadPos) <= 25.0f) {
+                    packmate.fleeing = true;
+                    packmate.alerted = false;
+                }
+            }
+        }
+        return { true, "Target killed and looted" };
+    }
+
+    target->wounded = true;
+    target->bloodTrailActive = true;
+    target->alerted = true;
+    if (!def->hostile) {
+        target->fleeing = true;
+    }
+    EmitEvent("WildlifeWounded", target->speciesId);
+    return { true, "Target wounded" };
+}
+
+ActionResult SurvivalSession::RepelWolvesWithTorch() {
+    if (!awakener_.holdingLitTorch && !HasLitFireNearPlayer(8.0f)) {
+        return { false, "Requires lit torch or nearby fire" };
+    }
+    int repelled = 0;
+    for (auto& w : wildlife_) {
+        if (!w.alive) continue;
+        const WildlifeDef* def = registry_.FindWildlife(w.speciesId);
+        if (!def || !def->fearsTorch) continue;
+        if (Distance2D(w.position, awakener_.position) <= 25.0f) {
+            w.fleeing = true;
+            w.alerted = false;
+            w.position.x += 25.0f;
+            ++repelled;
+        }
+    }
+    if (repelled == 0) {
+        return { false, "No wolves in repel range" };
+    }
+    EmitEvent("WolvesRepelled", std::to_string(repelled));
+    return { true, "Wolves repelled" };
+}
 ActionResult SurvivalSession::ClimbWatchtower() { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::CrossCollapsedBridge() { return {false, "Not implemented"}; }
 ActionResult SurvivalSession::CollectRelic(const std::string&) { return {false, "Not implemented"}; }
@@ -743,8 +900,41 @@ int SurvivalSession::GetCurrentShelterComfort() const {
     bool enclosed = false;
     return EvaluateShelterComfort(&enclosed);
 }
-bool SurvivalSession::IsPositionInSanctuary(WorldPosition) const { return false; }
-float SurvivalSession::GetCampAttractionScore() const { return 0.0f; }
+bool SurvivalSession::IsPositionInSanctuary(WorldPosition pos) const {
+    const float radius = registry_.tuning.shelterSanctuaryRadiusMeters;
+    for (const auto& s : structures_) {
+        const StructureDef* def = registry_.FindStructure(s.structureId);
+        if (!def) continue;
+        if ((def->kind == StructureKind::Campfire ||
+             def->kind == StructureKind::LeanTo ||
+             def->kind == StructureKind::Foundation ||
+             def->kind == StructureKind::Hearth ||
+             def->kind == StructureKind::Fireplace ||
+             def->kind == StructureKind::Bed) &&
+            Distance2D(s.position, pos) <= radius) {
+            return true;
+        }
+    }
+    return false;
+}
+
+float SurvivalSession::GetCampAttractionScore() const {
+    float score = 0.0f;
+    score += static_cast<float>(GetItemCount("mat_raw_meat")) * 10.0f;
+    for (const auto& s : structures_) {
+        if (s.structureId == "bp_drying_rack") {
+            score += static_cast<float>(s.storedRawMeatCount) * 12.0f;
+        } else if (s.structureId == "bp_campfire" && s.fuelRemainingSec > 0.0f) {
+            score += 8.0f;
+        }
+    }
+    for (const auto& w : wildlife_) {
+        if (w.alive && w.bloodTrailActive && Distance2D(w.position, awakener_.position) <= 40.0f) {
+            score += 15.0f;
+        }
+    }
+    return score;
+}
 
 int SurvivalSession::GetItemCount(const std::string& itemId) const {
     int sum = 0;
@@ -1068,7 +1258,59 @@ void SurvivalSession::UpdateCrops(float dt) {
     }
 }
 
-void SurvivalSession::UpdateRegrowthAndWildlife(float) {}
+void SurvivalSession::UpdateRegrowthAndWildlife(float dt) {
+    const double dayLenSec = static_cast<double>(registry_.tuning.dayLengthRealMinutes) * 60.0;
+
+    // 1. Resource node regrowth strictly outside Shelter Sanctuary (25m)
+    for (auto& node : resourceNodes_) {
+        if (node.harvested && node.respawnAtSec > 0.0 && gameTimeSeconds_ >= node.respawnAtSec) {
+            if (!IsPositionInSanctuary(node.position)) {
+                node.harvested = false;
+                node.respawnAtSec = 0.0;
+                EmitEvent("NodeRegrown", node.id);
+            }
+        }
+    }
+
+    // 2. Wildlife stealth awareness (deer uses distance + crouch only; no wind-scent check) & respawn
+    for (auto& w : wildlife_) {
+        if (!w.alive) {
+            if (w.respawnAtSec > 0.0 && gameTimeSeconds_ >= w.respawnAtSec && !IsPositionInSanctuary(w.position)) {
+                const WildlifeDef* def = registry_.FindWildlife(w.speciesId);
+                w.alive = true;
+                w.alerted = false;
+                w.fleeing = false;
+                w.wounded = false;
+                w.bloodTrailActive = false;
+                w.health = def ? def->maxHealth : 20.0f;
+                w.respawnAtSec = 0.0;
+            }
+            continue;
+        }
+        if (w.speciesId == "wild_deer" && !w.fleeing) {
+            const float alertRadius = awakener_.crouching ? 8.0f : 18.0f;
+            if (Distance2D(w.position, awakener_.position) < alertRadius) {
+                w.alerted = true;
+                w.fleeing = true;
+                EmitEvent("DeerSpooked", w.entityId);
+            }
+        } else if (w.speciesId == "wild_wolf" && w.fleeing) {
+            w.position.x += 2.0f * dt;
+        }
+    }
+
+    // 3. Nocturnal Attraction Probe ("诱因试探") with 2-game-day cooldown
+    const double cooldownSec = static_cast<double>(registry_.tuning.attractionRaidCooldownGameDays) * dayLenSec;
+    if (IsNight() &&
+        GetCampAttractionScore() >= registry_.tuning.attractionRaidThreshold &&
+        (gameTimeSeconds_ - lastAttractionRaidGameSec_) >= cooldownSec) {
+        pendingAttractionRaid_ = true;
+        lastAttractionRaidGameSec_ = gameTimeSeconds_;
+        ++attractionRaidCount_;
+        SpawnWildlife("wild_wolf", { awakener_.position.x + 28.0f, awakener_.position.y, awakener_.position.z });
+        EmitEvent("AttractionRaidTriggered", std::to_string(attractionRaidCount_));
+    }
+}
 
 int SurvivalSession::EvaluateShelterComfort(bool* outEnclosed) const {
     if (outEnclosed) *outEnclosed = false;
