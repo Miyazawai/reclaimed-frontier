@@ -1,0 +1,8 @@
+{
+  "species": [
+    { "id": "wild_fish", "name": "溪鱼", "maxHealth": 10.0, "hostile": false, "fearsTorch": false, "respawnGameDays": 1.0, "drops": [ { "item": "mat_raw_meat", "count": 1 } ] },
+    { "id": "wild_rabbit", "name": "野兔", "maxHealth": 15.0, "hostile": false, "fearsTorch": false, "respawnGameDays": 1.5, "drops": [ { "item": "mat_raw_meat", "count": 1 }, { "item": "mat_hide", "count": 1 } ] },
+    { "id": "wild_deer", "name": "梅花鹿", "maxHealth": 60.0, "hostile": false, "fearsTorch": false, "respawnGameDays": 2.5, "drops": [ { "item": "mat_raw_meat", "count": 4 }, { "item": "mat_hide", "count": 2 }, { "item": "mat_bone", "count": 2 } ] },
+    { "id": "wild_wolf", "name": "灰狼", "maxHealth": 55.0, "hostile": true, "fearsTorch": true, "respawnGameDays": 3.0, "drops": [ { "item": "mat_raw_meat", "count": 2 }, { "item": "mat_hide", "count": 1 }, { "item": "mat_bone", "count": 1 } ] }
+  ]
+}

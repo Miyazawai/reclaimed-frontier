@@ -1,0 +1,20 @@
+{
+  "DayLengthRealMinutes": 48.0,
+  "DayRatio": 0.6666667,
+  "HungerFullToWarnMinutes": 72.0,
+  "ThirstFullToWarnMinutes": 48.0,
+  "WellFedThreshold": 0.70,
+  "WellFedMaxStaminaBonus": 0.20,
+  "WellFedStaminaRegenBonus": 0.25,
+  "RainSoakMinutes": 1.0,
+  "WetColdHypothermiaMinutes": 10.0,
+  "FireDrySeconds": 15.0,
+  "BaseInventorySlots": 12,
+  "GrassPackSlots": 20,
+  "LeatherPackSlots": 30,
+  "WoodSledSlots": 18,
+  "FireFullBurnMinutes": 16.0,
+  "ShelterSanctuaryRadiusMeters": 25.0,
+  "AttractionRaidThreshold": 40.0,
+  "AttractionRaidCooldownGameDays": 2.0
+}

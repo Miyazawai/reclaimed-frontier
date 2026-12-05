@@ -1,0 +1,49 @@
+{
+  "items": [
+    { "id": "mat_log", "name": "原木", "category": "RawMaterial", "maxStack": 8, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_stick", "name": "树枝", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_stone", "name": "石块/燧石", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_vine", "name": "藤蔓/纤维", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_herb", "name": "草药", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_berry", "name": "浆果/菌菇", "category": "Food", "maxStack": 32, "spoilGameDays": 2.0, "maxDurability": 0, "tier": 1, "relicGear": false, "hungerGain": 10.0, "thirstGain": 5.0 },
+    { "id": "mat_raw_meat", "name": "生肉", "category": "RawMaterial", "maxStack": 16, "spoilGameDays": 1.5, "maxDurability": 0, "tier": 1, "relicGear": false, "attractsPredators": true },
+    { "id": "mat_hide", "name": "生兽皮", "category": "RawMaterial", "maxStack": 16, "spoilGameDays": 3.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_bone", "name": "兽骨", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_seed_pack", "name": "野生种子/块茎", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "mat_ginger", "name": "暖身姜椒", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 2, "relicGear": false },
+    { "id": "mat_clay", "name": "黏土", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 3, "relicGear": false },
+    { "id": "mat_iron_ore", "name": "铁矿", "category": "RawMaterial", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 3, "relicGear": false },
+
+    { "id": "proc_rope", "name": "草绳", "category": "Processed", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "proc_tanned_hide", "name": "鞣制兽皮", "category": "Processed", "maxStack": 16, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 2, "relicGear": false },
+    { "id": "proc_charcoal", "name": "木炭", "category": "Processed", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 3, "relicGear": false },
+    { "id": "proc_iron_ingot", "name": "铁锭", "category": "Processed", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 3, "relicGear": false },
+
+    { "id": "food_cooked_meat", "name": "烤肉", "category": "Food", "maxStack": 16, "spoilGameDays": 3.0, "maxDurability": 0, "tier": 1, "relicGear": false, "hungerGain": 40.0, "thirstGain": 0.0 },
+    { "id": "food_jerky", "name": "熏肉干", "category": "Food", "maxStack": 16, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 2, "relicGear": false, "hungerGain": 30.0, "thirstGain": 0.0 },
+    { "id": "food_clean_water", "name": "洁净饮水", "category": "Drink", "maxStack": 4, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false, "hungerGain": 0.0, "thirstGain": 45.0 },
+    { "id": "food_tuber_roast", "name": "烤块茎", "category": "Food", "maxStack": 16, "spoilGameDays": 3.0, "maxDurability": 0, "tier": 1, "relicGear": false, "hungerGain": 35.0, "thirstGain": 0.0 },
+    { "id": "stew_ginger_meat", "name": "热姜肉汤", "category": "Stew", "maxStack": 4, "spoilGameDays": 1.5, "maxDurability": 0, "tier": 3, "relicGear": false, "hungerGain": 45.0, "thirstGain": 25.0, "stewBuff": "ColdResist", "stewDurationSec": 1200.0 },
+    { "id": "stew_herb_tea", "name": "草药热茶", "category": "Stew", "maxStack": 4, "spoilGameDays": 1.5, "maxDurability": 0, "tier": 3, "relicGear": false, "hungerGain": 0.0, "thirstGain": 40.0, "stewBuff": "CureAccelerate", "stewDurationSec": 900.0 },
+
+    { "id": "med_bandage", "name": "草药绷带", "category": "Medical", "maxStack": 16, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "med_splint", "name": "木夹板", "category": "Medical", "maxStack": 4, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+
+    { "id": "tool_stone_axe", "name": "石斧", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 60, "tier": 1, "relicGear": false, "repairMat": "mat_stone", "repairCount": 1 },
+    { "id": "tool_fire_drill", "name": "钻木火具", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 25, "tier": 1, "relicGear": false, "repairMat": "mat_stick", "repairCount": 1 },
+    { "id": "tool_torch", "name": "火把", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 480, "tier": 1, "relicGear": false, "repairMat": "mat_vine", "repairCount": 1 },
+    { "id": "wpn_wood_spear", "name": "木矛", "category": "Weapon", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 40, "tier": 1, "relicGear": false, "repairMat": "mat_stick", "repairCount": 1 },
+    { "id": "wpn_simple_bow", "name": "简易弓", "category": "Weapon", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 80, "tier": 2, "relicGear": false, "repairMat": "proc_rope", "repairCount": 1 },
+    { "id": "ammo_bone_arrow", "name": "骨箭", "category": "Ammo", "maxStack": 32, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 2, "relicGear": false },
+    { "id": "gear_grass_pack", "name": "草编背包", "category": "Gear", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 1, "relicGear": false },
+    { "id": "gear_leather_pack", "name": "兽皮背包", "category": "Gear", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 2, "relicGear": false },
+    { "id": "gear_fur_coat", "name": "鞣制防寒衣", "category": "Gear", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 120, "tier": 2, "relicGear": false, "repairMat": "proc_tanned_hide", "repairCount": 1 },
+    { "id": "gear_waterskin", "name": "兽皮水袋", "category": "Gear", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 3, "tier": 2, "relicGear": false },
+    { "id": "tool_clay_pot", "name": "陶锅", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 100, "tier": 3, "relicGear": false, "repairMat": "mat_clay", "repairCount": 1 },
+    { "id": "tool_iron_crowbar", "name": "铁撬棍", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 120, "tier": 3, "relicGear": false, "repairMat": "proc_iron_ingot", "repairCount": 1 },
+    { "id": "tool_iron_axe", "name": "铁斧", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 160, "tier": 3, "relicGear": false, "repairMat": "proc_iron_ingot", "repairCount": 1 },
+    { "id": "tool_iron_pick", "name": "铁镐", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 160, "tier": 3, "relicGear": false, "repairMat": "proc_iron_ingot", "repairCount": 1 },
+    { "id": "relic_waterproof_tarp", "name": "旧世防水篷布残件", "category": "Relic", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 0, "tier": 4, "relicGear": false },
+    { "id": "tool_alloy_saw_axe", "name": "高碳合金锯斧", "category": "Tool", "maxStack": 1, "spoilGameDays": 0.0, "maxDurability": 100, "tier": 4, "relicGear": true, "repairMat": "mat_stone", "repairCount": 2 }
+  ]
+}

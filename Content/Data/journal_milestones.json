@@ -1,0 +1,14 @@
+{
+  "milestones": [
+    { "id": "M01_WAKE", "phase": "Onboarding", "title": "破舱苏醒", "note": "舱盖锈得差点没推开。爬出来愣了半天，想象里的焦土和辐射全没有，风吹过来一股松树味。手还是冰的，先找点顺手的家伙。" },
+    { "id": "M02_FIRST_FIRE", "phase": "Onboarding", "title": "第一缕烟火", "note": "手掌磨得发烫，烟呛得眼泪直流，总算把干苔藓吹着了。蹲在火边烤手的时候突然觉得，人能活着全靠这点热乎气。" },
+    { "id": "M03_FIRST_RAIN", "phase": "Onboarding", "title": "顶住第一场雨", "note": "这山谷的雨根本不打招呼，一分钟就把衣服浇透了。好在火堆还在，凑过去十几秒冒出一身白气。下次天一阴我就得往回跑。" },
+    { "id": "M04_LEAN_TO", "phase": "Onboarding", "title": "临时落脚处", "note": "歪歪扭扭架起个斜棚，丑是丑了点，好歹头顶不漏雨。钻进去躺下，今晚总算能合会儿眼了。" },
+    { "id": "M05_FIRST_MEAL", "phase": "Onboarding", "title": "荒野的第一餐", "note": "没盐，外皮还有点焦，但咬下去那口热油差点把我香哭。吃完浑身松快多了，腿也不发软了。" },
+    { "id": "M06_WATCHTOWER", "phase": "Onboarding", "title": "登塔测绘", "note": "爬上瞭望塔喘了好几口粗气，整片河谷一下看全了。北岸那座被大树顶断的公路桥挺显眼，桥后面连着好大一片深林。接下来往哪走，全看我自己了。" },
+    { "id": "F01_BRIDGE_RELIC", "phase": "FreeExploration", "title": "跨越断桥", "note": "砍了根木头当跳板，过断口时腿都在抖。桥头翻出块叠得整整齐齐的旧帆布和一张泛黄的便签，摸起来居然还没脆，拿回去盖屋顶正好。" },
+    { "id": "F02_MODULAR_CABIN", "phase": "FreeExploration", "title": "第一间真正的木屋", "note": "门一关，外头那阵风声闷了下去。火塘里的木头劈啪响，床铺上垫了鞣好的兽皮，晚上翻身终于不硌背了。" },
+    { "id": "F03_FIRST_FARM", "phase": "FreeExploration", "title": "第一垄田地", "note": "在门前翻了几垄地，把顺手挖来的草药和块茎埋了进去。省得以后跑半座山找菜吃，等下场雨就看它们冒不冒芽。" },
+    { "id": "F04_NIGHT_WATCH", "phase": "FreeExploration", "title": "守夜之火", "note": "几双绿眼睛在林子边晃了半天，我抄起火把一晃，领头那只低吼了两声就带着退了。以后生肉绝不随便扔地上，真够吓人的。" }
+  ]
+}

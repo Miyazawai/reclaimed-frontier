@@ -1,0 +1,9 @@
+{
+  "crops": [
+    { "id": "crop_fiber", "name": "韧皮纤维草", "growGameDays": 1.0, "regrowGameDays": 0.0, "yieldItem": "mat_vine", "yieldCount": 4, "seedBonusMin": 1, "seedBonusMax": 2 },
+    { "id": "crop_herb", "name": "河谷草药", "growGameDays": 1.5, "regrowGameDays": 0.0, "yieldItem": "mat_herb", "yieldCount": 3, "seedBonusMin": 1, "seedBonusMax": 2 },
+    { "id": "crop_berry", "name": "野生浆果丛", "growGameDays": 2.0, "regrowGameDays": 1.5, "yieldItem": "mat_berry", "yieldCount": 4, "seedBonusMin": 0, "seedBonusMax": 1 },
+    { "id": "crop_tuber", "name": "淀粉块茎", "growGameDays": 2.0, "regrowGameDays": 0.0, "yieldItem": "mat_seed_pack", "yieldCount": 3, "seedBonusMin": 1, "seedBonusMax": 1 },
+    { "id": "crop_ginger", "name": "暖身姜椒", "growGameDays": 2.5, "regrowGameDays": 0.0, "yieldItem": "mat_ginger", "yieldCount": 2, "seedBonusMin": 1, "seedBonusMax": 2 }
+  ]
+}
