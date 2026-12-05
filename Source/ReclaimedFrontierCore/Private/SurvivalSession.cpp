@@ -177,7 +177,10 @@ void SurvivalSession::Tick(float deltaSeconds) {
 
 void SurvivalSession::SetWeather(WeatherType weather) { weather_ = weather; }
 void SurvivalSession::SetElevationMeters(float meters) { elevationMeters_ = meters; }
-void SurvivalSession::SetPlayerPosition(WorldPosition pos) { awakener_.position = pos; }
+void SurvivalSession::SetPlayerPosition(WorldPosition pos) {
+    awakener_.position = pos;
+    RevealCartographyAround(pos, 1);
+}
 void SurvivalSession::SetCrouching(bool crouching) { awakener_.crouching = crouching; }
 void SurvivalSession::SetHoldingLitTorch(bool lit) { awakener_.holdingLitTorch = lit; }
 
@@ -818,12 +821,81 @@ ActionResult SurvivalSession::RepelWolvesWithTorch() {
     EmitEvent("WolvesRepelled", std::to_string(repelled));
     return { true, "Wolves repelled" };
 }
-ActionResult SurvivalSession::ClimbWatchtower() { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::CrossCollapsedBridge() { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::CollectRelic(const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::DiscoverArchive(const std::string&) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::AddMapMarker(const std::string&, WorldPosition) { return {false, "Not implemented"}; }
-ActionResult SurvivalSession::RemoveMapMarker(const std::string&) { return {false, "Not implemented"}; }
+ActionResult SurvivalSession::ClimbWatchtower() {
+    watchtowerClimbed_ = true;
+    RevealCartographyAround({ -160.0f, -60.0f, 40.0f }, 6);
+    UnlockMilestone("M06_WATCHTOWER");
+    EmitEvent("WatchtowerClimbed", "Panoramic South & River cartography revealed");
+    return { true, "Climbed watchtower and sketched panorama" };
+}
+
+ActionResult SurvivalSession::CrossCollapsedBridge() {
+    bridgeCrossed_ = true;
+    RevealCartographyAround({ 0.0f, 180.0f, 0.0f }, 3);
+    EmitEvent("BridgeCrossed", "Collapsed highway bridge crossed to North Bank");
+    return { true, "Crossed collapsed highway bridge" };
+}
+
+ActionResult SurvivalSession::CollectRelic(const std::string& relicId) {
+    for (auto& relic : relics_) {
+        if (relic.id != relicId) continue;
+        if (relic.collected) {
+            return { false, "Relic already collected" };
+        }
+        if (relic.requiresBridgeCrossed && !bridgeCrossed_) {
+            return { false, "Bridge crossing required before collecting this relic" };
+        }
+        ActionResult addRes = AddItem(relic.itemId, 1);
+        if (!addRes.ok) return addRes;
+        relic.collected = true;
+        if (relicId == "relic_bridge_tarp") {
+            UnlockMilestone("F01_BRIDGE_RELIC");
+        }
+        EmitEvent("RelicCollected", relic.itemId);
+        return { true, "Collected relic" };
+    }
+    return { false, "Relic not found" };
+}
+
+ActionResult SurvivalSession::DiscoverArchive(const std::string& archiveId) {
+    bool foundInRegistry = false;
+    for (const auto& entry : registry_.archives) {
+        if (entry.id == archiveId) {
+            foundInRegistry = true;
+            break;
+        }
+    }
+    if (!foundInRegistry) {
+        return { false, "Unknown archive entry: " + archiveId };
+    }
+    if (std::find(discoveredArchives_.begin(), discoveredArchives_.end(), archiveId) ==
+        discoveredArchives_.end()) {
+        discoveredArchives_.push_back(archiveId);
+        EmitEvent("ArchiveDiscovered", archiveId);
+    }
+    return { true, "Archive recorded" };
+}
+
+ActionResult SurvivalSession::AddMapMarker(const std::string& label, WorldPosition pos) {
+    if (label.empty()) return { false, "Marker label cannot be empty" };
+    MapMarker marker;
+    marker.id = "mkr_" + std::to_string(nextIdCounter_++);
+    marker.label = label;
+    marker.position = pos;
+    cartography_.markers.push_back(std::move(marker));
+    EmitEvent("MapMarkerAdded", label);
+    return { true, "Map marker added" };
+}
+
+ActionResult SurvivalSession::RemoveMapMarker(const std::string& markerId) {
+    for (size_t i = 0; i < cartography_.markers.size(); ++i) {
+        if (cartography_.markers[i].id == markerId) {
+            cartography_.markers.erase(cartography_.markers.begin() + static_cast<ptrdiff_t>(i));
+            return { true, "Map marker removed" };
+        }
+    }
+    return { false, "Map marker not found" };
+}
 
 ActionResult SurvivalSession::RestAndSaveCheckpoint(std::string* outSerializedJson) {
     if (!IsPlayerInShelter()) {

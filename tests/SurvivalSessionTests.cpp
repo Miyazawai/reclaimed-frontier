@@ -541,4 +541,65 @@ RF_TEST(Ticket05_AttractionRaidAndShelterSanctuaryRegrowth) {
     RF_EXPECT_EQ(session.GetAttractionRaidCount(), 1);
 }
 
+RF_TEST(Ticket06_WatchtowerCartographyCustomMarkersAndBridgeRelic) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+
+    auto countRevealed = [&]() {
+        int count = 0;
+        for (bool b : session.GetCartography().revealedTiles) {
+            if (b) ++count;
+        }
+        return count;
+    };
+
+    const int initialRevealed = countRevealed();
+    RF_EXPECT_TRUE(initialRevealed > 0);
+
+    // Exploring reveals new cartography tiles around Awakener
+    session.SetPlayerPosition({ 180.0f, -120.0f, 5.0f });
+    const int afterExploreRevealed = countRevealed();
+    RF_EXPECT_TRUE(afterExploreRevealed > initialRevealed);
+
+    // Watchtower climb reveals panoramic tiles & completes South Bank onboarding M06_WATCHTOWER
+    RF_EXPECT_FALSE(session.HasClimbedWatchtower());
+    RF_EXPECT_TRUE(session.ClimbWatchtower().ok);
+    RF_EXPECT_TRUE(session.HasClimbedWatchtower());
+    RF_EXPECT_TRUE(session.HasMilestone("M06_WATCHTOWER"));
+    RF_EXPECT_TRUE(countRevealed() > afterExploreRevealed);
+
+    // Relic on north end of Collapsed Highway Bridge requires crossing first, and can only be collected once
+    RF_EXPECT_FALSE(session.HasCrossedBridge());
+    RF_EXPECT_FALSE(session.CollectRelic("relic_bridge_tarp").ok);
+    RF_EXPECT_TRUE(session.CrossCollapsedBridge().ok);
+    RF_EXPECT_TRUE(session.HasCrossedBridge());
+    RF_EXPECT_TRUE(session.CollectRelic("relic_bridge_tarp").ok);
+    RF_EXPECT_EQ(session.GetItemCount("relic_waterproof_tarp"), 1);
+    RF_EXPECT_TRUE(session.HasMilestone("F01_BRIDGE_RELIC"));
+    RF_EXPECT_FALSE(session.CollectRelic("relic_bridge_tarp").ok);
+    RF_EXPECT_EQ(session.GetItemCount("relic_waterproof_tarp"), 1);
+
+    // Discover all 8 River Valley archives without duplication
+    const char* arcIds[8] = {
+        "ARC_RV_01", "ARC_RV_02", "ARC_RV_03", "ARC_RV_04",
+        "ARC_RV_05", "ARC_RV_06", "ARC_RV_07", "ARC_RV_08"
+    };
+    for (const char* id : arcIds) {
+        RF_EXPECT_TRUE(session.DiscoverArchive(id).ok);
+    }
+    RF_EXPECT_TRUE(session.DiscoverArchive("ARC_RV_01").ok);
+    RF_EXPECT_EQ(static_cast<int>(session.GetDiscoveredArchives().size()), 8);
+    RF_EXPECT_FALSE(session.DiscoverArchive("ARC_DOES_NOT_EXIST").ok);
+
+    // Custom Map Markers
+    RF_EXPECT_TRUE(session.AddMapMarker("South Camp", { 10.0f, -200.0f, 0.0f }).ok);
+    RF_EXPECT_EQ(static_cast<int>(session.GetCartography().markers.size()), 1);
+    RF_EXPECT_EQ(session.GetCartography().markers[0].label, std::string("South Camp"));
+    const std::string markerId = session.GetCartography().markers[0].id;
+    RF_EXPECT_TRUE(session.RemoveMapMarker(markerId).ok);
+    RF_EXPECT_TRUE(session.GetCartography().markers.empty());
+    RF_EXPECT_FALSE(session.RemoveMapMarker(markerId).ok);
+}
+
 RF_RUN_ALL_TESTS()
