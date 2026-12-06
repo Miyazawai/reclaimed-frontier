@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "RiverValleyWorld.generated.h"
 
+class AReclaimedFrontierGameMode;
 class UAudioComponent;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
@@ -50,6 +51,8 @@ struct FStructureVisualGroup
     TArray<TObjectPtr<UStaticMeshComponent>> CropPlants;
     TArray<TObjectPtr<UStaticMeshComponent>> SmokePlanes;
     TArray<FVector> SmokeBaseLocs;
+    TObjectPtr<UStaticMeshComponent> RoastRack = nullptr;
+    TObjectPtr<UStaticMeshComponent> RoastMeats[2] = { nullptr, nullptr };
     TObjectPtr<UPointLightComponent> Light = nullptr;
     TObjectPtr<UAudioComponent> LoopAudio = nullptr;
     TObjectPtr<UStaticMeshComponent> DoorPanel = nullptr;
@@ -60,10 +63,36 @@ struct FWildlifeVisualGroup
     TArray<TObjectPtr<UStaticMeshComponent>> Parts;
     TArray<FVector> LocalOffsets;
     TArray<FRotator> LocalRots;
-    TArray<int32> LegIndices;
+    TObjectPtr<UStaticMeshComponent> BodyPart = nullptr;
+    TObjectPtr<UStaticMeshComponent> HeadPart = nullptr;
+    TObjectPtr<UStaticMeshComponent> LegParts[4] = { nullptr, nullptr, nullptr, nullptr };
+    FVector HeadOffset = FVector::ZeroVector;
+    FVector LegOffsets[4];
+    bool bIsArticulated = false;
+    bool bDeadPoseApplied = false;
     FVector PrevLocation = FVector::ZeroVector;
     float CurrentYaw = 0.0f;
     float WalkPhase = 0.0f;
+    float IdleTime = 0.0f;
+    TArray<TObjectPtr<UStaticMeshComponent>> BloodDrops;
+};
+
+struct FWorldDebrisPiece
+{
+    TObjectPtr<UStaticMeshComponent> Comp = nullptr;
+    FVector VelCm = FVector::ZeroVector;
+    float AgeSec = 0.0f;
+    float MaxAgeSec = 0.9f;
+    bool bGrowSplash = false;
+};
+
+struct FWorldArrowProjectile
+{
+    TObjectPtr<UStaticMeshComponent> Comp = nullptr;
+    FVector VelCm = FVector::ZeroVector;
+    bool bStuck = false;
+    bool bCanRetrieve = true;
+    float AgeSec = 0.0f;
 };
 
 UCLASS()
@@ -86,6 +115,21 @@ public:
 
     void UpdateFromSession(const ReclaimedFrontier::SurvivalSession& Session);
     void UpdateRainAnchor(const FVector& PlayerLocCm, bool bIsRaining);
+
+    void TriggerNodeHitEffect(const FString& NodeId, const FVector& HitPosCm, bool bIsWood, bool bFelled);
+    void SpawnSplashEffect(const FVector& PosCm);
+    void SpawnBloodHitEffect(const FVector& PosCm);
+    void SpawnArrowProjectile(const FVector& StartCm, const FVector& AimDir, float PowerFrac);
+    bool FindNearestStuckArrow(const FVector& PlayerLocCm, float MaxDistCm, int32& OutIndex) const;
+    void CollectStuckArrow(int32 Index);
+
+    UStaticMesh* GetWeaponBowMesh() const { return WeaponBowMesh; }
+    UStaticMesh* GetWeaponArrowMesh() const { return WeaponArrowMesh; }
+    UStaticMesh* GetWeaponSpearMesh() const { return WeaponSpearMesh; }
+    UStaticMesh* GetWaterCanteenMesh() const { return WaterCanteenMesh; }
+    UStaticMesh* GetBandageRollMesh() const { return BandageRollMesh; }
+    UStaticMesh* GetRoastMeatMesh() const { return RoastMeatMesh; }
+    UStaticMesh* GetFelledLogMesh() const { return FelledLogMesh; }
 
     const TArray<FArchiveBeaconVisual>& GetArchiveBeacons() const { return ArchiveBeacons; }
     int32 GetPineTreeInstanceCount() const;
@@ -335,6 +379,26 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> CustomWolfMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> CustomRabbitMesh;
 
+    // Milestone 1 Articulated Wildlife Sub-Meshes & Gameplay Props
+    UPROPERTY() TObjectPtr<UStaticMesh> DeerBodyMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> DeerHeadMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> DeerLegMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WolfBodyMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WolfHeadMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WolfLegMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RabbitBodyMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RabbitHeadMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RabbitLegMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WeaponBowMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WeaponArrowMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WeaponSpearMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CampfireRoastRackMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RoastMeatMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WaterCanteenMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> BandageRollMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WoodChipMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> FelledLogMesh;
+
     // Loaded Master Materials & Material Instances + MPC
     UPROPERTY() TObjectPtr<UMaterialParameterCollection> WeatherMPC;
     UPROPERTY() TObjectPtr<UMaterialInterface> TerrainMat;
@@ -353,6 +417,11 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> MI_RelicTarp;
     UPROPERTY() TObjectPtr<UMaterialInterface> MI_RockCliff;
     UPROPERTY() TObjectPtr<UMaterialInterface> MI_GrassGround;
+    UPROPERTY() TObjectPtr<UMaterialInterface> MI_MeatRaw;
+    UPROPERTY() TObjectPtr<UMaterialInterface> MI_MeatCooked;
+    UPROPERTY() TObjectPtr<UMaterialInterface> MI_MeatBurnt;
+    UPROPERTY() TObjectPtr<UMaterialInterface> MI_BloodDrop;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BlueprintGhostMID;
 
     // Audio
     UPROPERTY() TObjectPtr<USoundBase> CreekSound;
@@ -369,6 +438,11 @@ private:
 
     UPROPERTY()
     TMap<FString, FString> StructureDescriptors;
+
+    TMap<FString, float> NodeShakeTimers;
+    TMap<FString, float> FellingProgress;
+    TArray<FWorldDebrisPiece> ActiveDebris;
+    TArray<FWorldArrowProjectile> ActiveArrows;
 
     float VisualTimeAccum = 0.0f;
     bool bAssetsLoaded = false;
@@ -401,7 +475,7 @@ private:
     void BuildForestAndRocksHISM();
     void BuildLandmarksAndArchives();
     void BuildRainRig();
-    void BuildStructureVisual(const FString& IdStr, const FString& StructId, const FVector& BasePosCm, FStructureVisualGroup& OutGroup);
+    void BuildStructureVisual(const FString& IdStr, const FString& StructId, const FVector& BasePosCm, float YawDeg, bool bGhostMode, FStructureVisualGroup& OutGroup);
     void BuildWildlifeVisual(const FString& SpeciesId, const FVector& BasePosCm, FWildlifeVisualGroup& OutGroup);
     void UpdateAtmosphere(const ReclaimedFrontier::SurvivalSession& Session);
     void SyncDynamicEntities(const ReclaimedFrontier::SurvivalSession& Session);

@@ -20,6 +20,8 @@
 #include "Misc/PackageName.h"
 #include "ProceduralMeshComponent.h"
 #include "ReclaimedFrontier/SurvivalSession.h"
+#include "ReclaimedFrontierGameMode.h"
+#include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
 namespace {
@@ -280,6 +282,271 @@ void ARiverValleyWorld::Tick(float DeltaSeconds)
             }
         }
     }
+
+    // 1A: Node chop shake & felled-tree collapse animation
+    TArray<FString> FinishedShakes;
+    for (auto& Pair : NodeShakeTimers)
+    {
+        Pair.Value -= DeltaSeconds;
+        if (Pair.Value <= 0.0f) FinishedShakes.Add(Pair.Key);
+        if (TObjectPtr<UStaticMeshComponent>* Comp = NodeVisuals.Find(Pair.Key); Comp && *Comp)
+        {
+            const float ShakeAngle = FMath::Sin(VisualTimeAccum * 52.0f) * FMath::Clamp(Pair.Value * 3.0f, 0.0f, 1.0f) * 3.5f;
+            (*Comp)->SetWorldRotation(FRotator(ShakeAngle, 0.0f, ShakeAngle * 0.6f));
+        }
+    }
+    for (const FString& Key : FinishedShakes)
+    {
+        NodeShakeTimers.Remove(Key);
+        if (TObjectPtr<UStaticMeshComponent>* Comp = NodeVisuals.Find(Key); Comp && *Comp && !FellingProgress.Contains(Key))
+        {
+            (*Comp)->SetWorldRotation(FRotator::ZeroRotator);
+        }
+    }
+
+    TArray<FString> FinishedFells;
+    for (auto& Pair : FellingProgress)
+    {
+        Pair.Value += DeltaSeconds / 1.35f;
+        const float P = FMath::Clamp(Pair.Value, 0.0f, 1.0f);
+        if (TObjectPtr<UStaticMeshComponent>* Comp = NodeVisuals.Find(Pair.Key); Comp && *Comp)
+        {
+            (*Comp)->SetVisibility(true);
+            (*Comp)->SetWorldRotation(FRotator(P * P * 88.0f, 25.0f, 0.0f));
+        }
+        if (Pair.Value >= 1.0f)
+        {
+            FinishedFells.Add(Pair.Key);
+        }
+    }
+    for (const FString& Key : FinishedFells)
+    {
+        FellingProgress.Remove(Key);
+        if (TObjectPtr<UStaticMeshComponent>* Comp = NodeVisuals.Find(Key); Comp && *Comp)
+        {
+            (*Comp)->SetVisibility(false);
+            (*Comp)->SetWorldRotation(FRotator::ZeroRotator);
+        }
+    }
+
+    // 1A / 1C / 2B: Debris, woodchips, blood burst & splash rings
+    for (int32 i = ActiveDebris.Num() - 1; i >= 0; --i)
+    {
+        FWorldDebrisPiece& D = ActiveDebris[i];
+        D.AgeSec += DeltaSeconds;
+        if (!D.Comp || D.AgeSec >= D.MaxAgeSec)
+        {
+            if (D.Comp) D.Comp->DestroyComponent();
+            ActiveDebris.RemoveAtSwap(i);
+            continue;
+        }
+        if (D.bGrowSplash)
+        {
+            const float Alpha = D.AgeSec / FMath::Max(0.05f, D.MaxAgeSec);
+            D.Comp->SetWorldScale3D(FVector(FMath::Lerp(0.18f, 1.35f, Alpha), FMath::Lerp(0.18f, 1.35f, Alpha), 0.02f));
+        }
+        else
+        {
+            D.VelCm.Z -= 980.0f * DeltaSeconds;
+            D.Comp->AddWorldOffset(D.VelCm * DeltaSeconds);
+            D.Comp->AddWorldRotation(FRotator(320.0f * DeltaSeconds, 240.0f * DeltaSeconds, 0.0f));
+        }
+    }
+
+    // 2A: Parabolic gravity arrow physics & wildlife hit detection
+    AReclaimedFrontierGameMode* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
+    ReclaimedFrontier::SurvivalSession* Session = GM ? GM->GetSession() : nullptr;
+    for (int32 i = ActiveArrows.Num() - 1; i >= 0; --i)
+    {
+        FWorldArrowProjectile& Ar = ActiveArrows[i];
+        Ar.AgeSec += DeltaSeconds;
+        if (!Ar.Comp || Ar.AgeSec > 120.0f)
+        {
+            if (Ar.Comp) Ar.Comp->DestroyComponent();
+            ActiveArrows.RemoveAtSwap(i);
+            continue;
+        }
+        if (Ar.bStuck) continue;
+
+        const FVector CurPos = Ar.Comp->GetComponentLocation();
+        Ar.VelCm.Z -= 980.0f * DeltaSeconds;
+        const FVector NextPos = CurPos + Ar.VelCm * DeltaSeconds;
+
+        // Check wildlife sphere hits first
+        bool bHitWildlife = false;
+        if (Session)
+        {
+            for (const auto& Wild : Session->GetWildlife())
+            {
+                if (!Wild.alive) continue;
+                const float BodyH = (Wild.speciesId == "wild_deer") ? 88.0f : (Wild.speciesId == "wild_wolf" ? 54.0f : 22.0f);
+                const float HitR = (Wild.speciesId == "wild_deer") ? 110.0f : (Wild.speciesId == "wild_wolf" ? 85.0f : 55.0f);
+                const FVector WildCenter = MetersToUE(Wild.position) + FVector(0.0f, 0.0f, BodyH);
+                if (FMath::PointDistToSegment(WildCenter, CurPos, NextPos) <= HitR)
+                {
+                    const float DistM = FVector::Dist(MetersToUE(Session->GetAwakener().position), WildCenter) / 100.0f;
+                    const auto Res = Session->AttackWildlife(Wild.entityId, "wpn_simple_bow", FMath::Clamp(DistM, 1.0f, 59.0f), true);
+                    SpawnBloodHitEffect(WildCenter);
+                    if (GM)
+                    {
+                        GM->SetLastToast(Res.ok
+                            ? FString::Printf(TEXT("弓箭命中猎物！(距离 %.0fm) 接近可追踪血迹或按 E 剥皮"), DistM)
+                            : UTF8_TO_TCHAR(Res.reason.c_str()));
+                    }
+                    Ar.bStuck = true;
+                    Ar.bCanRetrieve = true;
+                    Ar.Comp->SetWorldLocationAndRotation(WildCenter - Ar.VelCm.GetSafeNormal() * 25.0f, Ar.VelCm.Rotation());
+                    bHitWildlife = true;
+                    break;
+                }
+            }
+        }
+        if (bHitWildlife) continue;
+
+        FHitResult Hit;
+        FCollisionQueryParams Params(SCENE_QUERY_STAT(ArrowFlight), false, this);
+        if (GetWorld() && GetWorld()->LineTraceSingleByChannel(Hit, CurPos, NextPos, ECC_WorldStatic, Params))
+        {
+            Ar.bStuck = true;
+            Ar.Comp->SetWorldLocationAndRotation(Hit.ImpactPoint - Ar.VelCm.GetSafeNormal() * 14.0f, Ar.VelCm.Rotation());
+            Ar.VelCm = FVector::ZeroVector;
+            continue;
+        }
+        const float FloorZ = GetValleyHeightMeters(static_cast<float>(NextPos.X / 100.0), static_cast<float>(NextPos.Y / 100.0)) * 100.0f;
+        if (NextPos.Z <= FloorZ + 4.0f)
+        {
+            Ar.bStuck = true;
+            Ar.Comp->SetWorldLocationAndRotation(FVector(NextPos.X, NextPos.Y, FloorZ + 4.0f), Ar.VelCm.Rotation());
+            Ar.VelCm = FVector::ZeroVector;
+            continue;
+        }
+        Ar.Comp->SetWorldLocationAndRotation(NextPos, Ar.VelCm.Rotation());
+    }
+}
+
+void ARiverValleyWorld::TriggerNodeHitEffect(const FString& NodeId, const FVector& HitPosCm, bool bIsWood, bool bFelled)
+{
+    NodeShakeTimers.Add(NodeId, 0.35f);
+    if (bFelled && bIsWood)
+    {
+        FellingProgress.Add(NodeId, 0.01f);
+    }
+
+    UStaticMesh* ChipMesh = bIsWood ? (WoodChipMesh ? WoodChipMesh.Get() : CubeMesh.Get()) : (BoulderMesh ? BoulderMesh.Get() : SphereMesh.Get());
+    UMaterialInterface* ChipMat = bIsWood ? MI_TimberPlanks.Get() : GetOrCreateTintMaterial(FLinearColor(1.0f, 0.72f, 0.25f));
+    const int32 Count = bFelled ? 12 : 7;
+    for (int32 k = 0; k < Count; ++k)
+    {
+        UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this, NAME_None);
+        if (!P || !ChipMesh) continue;
+        P->SetStaticMesh(ChipMesh);
+        if (ChipMat) P->SetMaterial(0, ChipMat);
+        P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        P->SetCastShadow(false);
+        P->SetWorldLocation(HitPosCm + FVector(FMath::FRandRange(-18.0f, 18.0f), FMath::FRandRange(-18.0f, 18.0f), 75.0f));
+        P->SetWorldScale3D(bIsWood ? FVector(FMath::FRandRange(0.75f, 1.45f)) : FVector(0.06f));
+        P->RegisterComponent();
+        P->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
+        FWorldDebrisPiece D;
+        D.Comp = P;
+        D.VelCm = FVector(FMath::FRandRange(-240.0f, 240.0f), FMath::FRandRange(-240.0f, 240.0f), FMath::FRandRange(220.0f, 460.0f));
+        D.MaxAgeSec = 0.85f;
+        ActiveDebris.Add(D);
+    }
+}
+
+void ARiverValleyWorld::SpawnSplashEffect(const FVector& PosCm)
+{
+    if (!CylinderMesh) return;
+    UStaticMeshComponent* Ring = NewObject<UStaticMeshComponent>(this, NAME_None);
+    if (!Ring) return;
+    Ring->SetStaticMesh(CylinderMesh);
+    Ring->SetMaterial(0, GetOrCreateTintMaterial(FLinearColor(0.78f, 0.90f, 0.96f)));
+    Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Ring->SetCastShadow(false);
+    Ring->SetWorldLocation(FVector(PosCm.X, PosCm.Y, -12.0f));
+    Ring->SetWorldScale3D(FVector(0.20f, 0.20f, 0.02f));
+    Ring->RegisterComponent();
+    Ring->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
+    FWorldDebrisPiece D;
+    D.Comp = Ring;
+    D.MaxAgeSec = 0.45f;
+    D.bGrowSplash = true;
+    ActiveDebris.Add(D);
+}
+
+void ARiverValleyWorld::SpawnBloodHitEffect(const FVector& PosCm)
+{
+    UStaticMesh* DropMesh = SphereMesh.Get();
+    UMaterialInterface* BloodMat = MI_BloodDrop ? MI_BloodDrop.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(0.65f, 0.04f, 0.04f)));
+    if (!DropMesh) return;
+    for (int32 k = 0; k < 7; ++k)
+    {
+        UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this, NAME_None);
+        if (!P) continue;
+        P->SetStaticMesh(DropMesh);
+        P->SetMaterial(0, BloodMat);
+        P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        P->SetCastShadow(false);
+        P->SetWorldLocation(PosCm + FVector(FMath::FRandRange(-12.0f, 12.0f), FMath::FRandRange(-12.0f, 12.0f), 0.0f));
+        P->SetWorldScale3D(FVector(0.08f));
+        P->RegisterComponent();
+        P->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
+        FWorldDebrisPiece D;
+        D.Comp = P;
+        D.VelCm = FVector(FMath::FRandRange(-180.0f, 180.0f), FMath::FRandRange(-180.0f, 180.0f), FMath::FRandRange(120.0f, 280.0f));
+        D.MaxAgeSec = 0.65f;
+        ActiveDebris.Add(D);
+    }
+}
+
+void ARiverValleyWorld::SpawnArrowProjectile(const FVector& StartCm, const FVector& AimDir, float PowerFrac)
+{
+    UStaticMesh* ArMesh = WeaponArrowMesh ? WeaponArrowMesh.Get() : CylinderMesh.Get();
+    if (!ArMesh) return;
+    UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this, NAME_None);
+    if (!Comp) return;
+    Comp->SetStaticMesh(ArMesh);
+    Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Comp->SetCastShadow(false);
+    const FVector Dir = AimDir.GetSafeNormal();
+    Comp->SetWorldLocationAndRotation(StartCm + Dir * 45.0f, Dir.Rotation());
+    Comp->SetWorldScale3D(WeaponArrowMesh ? FVector(1.0f) : FVector(0.03f, 0.03f, 0.6f));
+    Comp->RegisterComponent();
+    Comp->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
+
+    FWorldArrowProjectile Proj;
+    Proj.Comp = Comp;
+    Proj.VelCm = Dir * FMath::Lerp(2200.0f, 4400.0f, FMath::Clamp(PowerFrac, 0.0f, 1.0f));
+    ActiveArrows.Add(Proj);
+}
+
+bool ARiverValleyWorld::FindNearestStuckArrow(const FVector& PlayerLocCm, float MaxDistCm, int32& OutIndex) const
+{
+    OutIndex = INDEX_NONE;
+    float Best = MaxDistCm;
+    for (int32 i = 0; i < ActiveArrows.Num(); ++i)
+    {
+        if (ActiveArrows[i].bStuck && ActiveArrows[i].bCanRetrieve && ActiveArrows[i].Comp)
+        {
+            const float D = FVector::Dist(PlayerLocCm, ActiveArrows[i].Comp->GetComponentLocation());
+            if (D < Best)
+            {
+                Best = D;
+                OutIndex = i;
+            }
+        }
+    }
+    return OutIndex != INDEX_NONE;
+}
+
+void ARiverValleyWorld::CollectStuckArrow(int32 Index)
+{
+    if (ActiveArrows.IsValidIndex(Index))
+    {
+        if (ActiveArrows[Index].Comp) ActiveArrows[Index].Comp->DestroyComponent();
+        ActiveArrows.RemoveAtSwap(Index);
+    }
 }
 
 void ARiverValleyWorld::UpdateRainAnchor(const FVector& PlayerLocCm, bool bIsRaining)
@@ -480,6 +747,30 @@ void ARiverValleyWorld::LoadAssets()
     CustomWolfMesh            = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Wolf/SM_Wildlife_Wolf/StaticMeshes/SM_Wildlife_Wolf.SM_Wildlife_Wolf"));
     CustomRabbitMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Rabbit/SM_Wildlife_Rabbit/StaticMeshes/SM_Wildlife_Rabbit.SM_Wildlife_Rabbit"));
 
+    DeerBodyMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Deer_Body/SM_Deer_Body/StaticMeshes/SM_Deer_Body.SM_Deer_Body"));
+    DeerHeadMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Deer_Head/SM_Deer_Head/StaticMeshes/SM_Deer_Head.SM_Deer_Head"));
+    DeerLegMesh               = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Deer_Leg/SM_Deer_Leg/StaticMeshes/SM_Deer_Leg.SM_Deer_Leg"));
+    WolfBodyMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wolf_Body/SM_Wolf_Body/StaticMeshes/SM_Wolf_Body.SM_Wolf_Body"));
+    WolfHeadMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wolf_Head/SM_Wolf_Head/StaticMeshes/SM_Wolf_Head.SM_Wolf_Head"));
+    WolfLegMesh               = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wolf_Leg/SM_Wolf_Leg/StaticMeshes/SM_Wolf_Leg.SM_Wolf_Leg"));
+    RabbitBodyMesh            = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Rabbit_Body/SM_Rabbit_Body/StaticMeshes/SM_Rabbit_Body.SM_Rabbit_Body"));
+    RabbitHeadMesh            = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Rabbit_Head/SM_Rabbit_Head/StaticMeshes/SM_Rabbit_Head.SM_Rabbit_Head"));
+    RabbitLegMesh             = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Rabbit_Leg/SM_Rabbit_Leg/StaticMeshes/SM_Rabbit_Leg.SM_Rabbit_Leg"));
+    WeaponBowMesh             = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Weapon_Bow/SM_Weapon_Bow/StaticMeshes/SM_Weapon_Bow.SM_Weapon_Bow"));
+    WeaponArrowMesh           = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Weapon_Arrow/SM_Weapon_Arrow/StaticMeshes/SM_Weapon_Arrow.SM_Weapon_Arrow"));
+    WeaponSpearMesh           = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Weapon_Spear/SM_Weapon_Spear/StaticMeshes/SM_Weapon_Spear.SM_Weapon_Spear"));
+    CampfireRoastRackMesh     = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Campfire_RoastRack/SM_Campfire_RoastRack/StaticMeshes/SM_Campfire_RoastRack.SM_Campfire_RoastRack"));
+    RoastMeatMesh             = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_RoastMeat/SM_RoastMeat/StaticMeshes/SM_RoastMeat.SM_RoastMeat"));
+    WaterCanteenMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_WaterCanteen/SM_WaterCanteen/StaticMeshes/SM_WaterCanteen.SM_WaterCanteen"));
+    BandageRollMesh           = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_BandageRoll/SM_BandageRoll/StaticMeshes/SM_BandageRoll.SM_BandageRoll"));
+    WoodChipMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_WoodChip/SM_WoodChip/StaticMeshes/SM_WoodChip.SM_WoodChip"));
+    FelledLogMesh             = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_FelledLog/SM_FelledLog/StaticMeshes/SM_FelledLog.SM_FelledLog"));
+
+    MI_MeatRaw                = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/Custom/MI_MeatRaw.MI_MeatRaw"));
+    MI_MeatCooked             = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/Custom/MI_MeatCooked.MI_MeatCooked"));
+    MI_MeatBurnt              = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/Custom/MI_MeatBurnt.MI_MeatBurnt"));
+    MI_BloodDrop              = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/Custom/MI_BloodDrop.MI_BloodDrop"));
+
     WeatherMPC         = SafeLoadAsset<UMaterialParameterCollection>(TEXT("/Game/Assets/Materials/MPC_Weather.MPC_Weather"));
     TerrainMat         = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_RiverValley_Terrain.M_RiverValley_Terrain"));
     WaterMat           = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_RiverWater_Flowing.M_RiverWater_Flowing"));
@@ -507,6 +798,12 @@ void ARiverValleyWorld::LoadAssets()
         {
             RainStreakMat->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(0.70f, 0.82f, 0.94f, 1.0f));
             RainStreakMat->SetScalarParameterValue(TEXT("Opacity"), 0.16f);
+        }
+        BlueprintGhostMID = UMaterialInstanceDynamic::Create(GhostMasterMat, this);
+        if (BlueprintGhostMID)
+        {
+            BlueprintGhostMID->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(0.24f, 0.78f, 0.96f, 1.0f));
+            BlueprintGhostMID->SetScalarParameterValue(TEXT("Opacity"), 0.36f);
         }
     }
 
@@ -1311,16 +1608,33 @@ void ARiverValleyWorld::UpdateAtmosphere(const ReclaimedFrontier::SurvivalSessio
     }
 }
 
-void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString& StructId, const FVector& BasePosCm, FStructureVisualGroup& OutGroup)
+void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString& StructId, const FVector& BasePosCm, float YawDeg, bool bGhostMode, FStructureVisualGroup& OutGroup)
 {
     UMaterialInterface* ConcreteMat = MI_ConcreteMoss ? MI_ConcreteMoss.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(0.45f, 0.44f, 0.42f)));
     UMaterialInterface* TimberMat   = MI_TimberPlanks ? MI_TimberPlanks.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(0.48f, 0.32f, 0.18f)));
     UMaterialInterface* LeatherMat  = MI_LeatherTarp ? MI_LeatherTarp.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(0.55f, 0.42f, 0.25f)));
     UMaterialInterface* RelicMat    = MI_RelicTarp ? MI_RelicTarp.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(0.18f, 0.65f, 0.72f)));
 
-    auto AddCentered = [&](UStaticMesh* Mesh, const FVector& Offset, const FVector& Scale, const FRotator& Rot, UMaterialInterface* Mat = nullptr, bool bColl = true) {
-        if (UStaticMeshComponent* P = SpawnMeshCentered(Mesh, BasePosCm + Offset, Scale, Rot, Mat, bColl))
+    const FRotator YawRot(0.0f, YawDeg, 0.0f);
+    auto ApplyGhostIfNeeded = [&](UStaticMeshComponent* P) {
+        if (bGhostMode && P && BlueprintGhostMID)
         {
+            const int32 NumMats = P->GetNumMaterials();
+            for (int32 m = 0; m < FMath::Max(1, NumMats); ++m)
+            {
+                P->SetMaterial(m, BlueprintGhostMID);
+            }
+            P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            P->SetCastShadow(false);
+        }
+    };
+
+    auto AddCentered = [&](UStaticMesh* Mesh, const FVector& Offset, const FVector& Scale, const FRotator& Rot, UMaterialInterface* Mat = nullptr, bool bColl = true) {
+        const FVector RotOff = YawRot.RotateVector(Offset);
+        const FRotator WorldRot = (YawRot.Quaternion() * Rot.Quaternion()).Rotator();
+        if (UStaticMeshComponent* P = SpawnMeshCentered(Mesh, BasePosCm + RotOff, Scale, WorldRot, Mat, bColl && !bGhostMode))
+        {
+            ApplyGhostIfNeeded(P);
             OutGroup.Parts.Add(P);
             return P;
         }
@@ -1328,8 +1642,11 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     };
 
     auto AddPart = [&](UStaticMesh* Mesh, const FVector& Offset, const FVector& Scale, const FRotator& Rot, UMaterialInterface* Mat = nullptr, bool bColl = true) {
-        if (UStaticMeshComponent* P = SpawnMeshPart(Mesh, BasePosCm + Offset, Scale, Rot, Mat, bColl))
+        const FVector RotOff = YawRot.RotateVector(Offset);
+        const FRotator WorldRot = (YawRot.Quaternion() * Rot.Quaternion()).Rotator();
+        if (UStaticMeshComponent* P = SpawnMeshPart(Mesh, BasePosCm + RotOff, Scale, WorldRot, Mat, bColl && !bGhostMode))
         {
+            ApplyGhostIfNeeded(P);
             OutGroup.Parts.Add(P);
             return P;
         }
@@ -1397,7 +1714,17 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
         AddCentered(DeadLogMesh, FVector(0.0f, 0.0f, 8.0f), FVector(0.32f, 0.45f, 0.45f), FRotator(-8.0f, -48.0f, 0.0f), nullptr, false);
         AddCentered(EnamelPotBaseMesh, FVector(68.0f, -32.0f, 0.0f), FVector(1.3f), FRotator(0.0f, 22.0f, 0.0f), nullptr, false);
         AddCentered(LanternMesh, FVector(-74.0f, 28.0f, 0.0f), FVector(1.2f), FRotator::ZeroRotator, nullptr, false);
-        AddFireGlow(FVector(0.0f, 0.0f, 42.0f), 115.0f);
+        if (CampfireRoastRackMesh && !bGhostMode)
+        {
+            OutGroup.RoastRack = AddPart(CampfireRoastRackMesh, FVector(0.0f, 0.0f, 0.0f), FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
+            for (int32 m = 0; m < 2; ++m)
+            {
+                const FVector MeatOff((m == 0) ? -22.0f : 22.0f, 0.0f, 66.0f);
+                OutGroup.RoastMeats[m] = AddPart(RoastMeatMesh ? RoastMeatMesh.Get() : SphereMesh.Get(), MeatOff, FVector(1.1f), FRotator::ZeroRotator, MI_MeatRaw.Get(), false);
+                if (OutGroup.RoastMeats[m]) OutGroup.RoastMeats[m]->SetVisibility(false);
+            }
+        }
+        if (!bGhostMode) AddFireGlow(FVector(0.0f, 0.0f, 42.0f), 115.0f);
     }
     else if (StructId == TEXT("bp_lean_to"))
     {
@@ -1416,18 +1743,18 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     }
     else if (StructId == TEXT("mod_wall"))
     {
-        const float ModYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
-        AddPart(CustomCabinWallMesh ? CustomCabinWallMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, ModYaw, 0.0f), nullptr, true);
+        const float AutoYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
+        AddPart(CustomCabinWallMesh ? CustomCabinWallMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, FMath::IsNearlyZero(YawDeg) ? AutoYaw : 0.0f, 0.0f), nullptr, true);
     }
     else if (StructId == TEXT("mod_window_wall"))
     {
-        const float ModYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
-        AddPart(CustomCabinWindowMesh ? CustomCabinWindowMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, ModYaw, 0.0f), nullptr, true);
+        const float AutoYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
+        AddPart(CustomCabinWindowMesh ? CustomCabinWindowMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, FMath::IsNearlyZero(YawDeg) ? AutoYaw : 0.0f, 0.0f), nullptr, true);
     }
     else if (StructId == TEXT("mod_doorway"))
     {
-        const float ModYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
-        OutGroup.DoorPanel = AddPart(CustomCabinDoorwayMesh ? CustomCabinDoorwayMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, ModYaw, 0.0f), nullptr, true);
+        const float AutoYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
+        OutGroup.DoorPanel = AddPart(CustomCabinDoorwayMesh ? CustomCabinDoorwayMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, FMath::IsNearlyZero(YawDeg) ? AutoYaw : 0.0f, 0.0f), nullptr, true);
     }
     else if (StructId == TEXT("mod_tarp_roof") || StructId == TEXT("mod_roof") || StructId == TEXT("mod_gable_roof"))
     {
@@ -1447,19 +1774,19 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
         {
             AddCentered(CeramicPotMesh, FVector(110.0f, 55.0f, 0.0f), FVector(0.95f), FRotator(0.0f, 25.0f, 0.0f), nullptr, false);
         }
-        AddFireGlow(FVector(55.0f, 0.0f, 38.0f), 115.0f);
+        if (!bGhostMode) AddFireGlow(FVector(55.0f, 0.0f, 38.0f), 115.0f);
     }
     else if (StructId == TEXT("fac_smelter"))
     {
         AddPart(CustomBloomeryMesh ? CustomBloomeryMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true);
-        AddFireGlow(FVector(42.0f, 0.0f, 40.0f), 125.0f);
+        if (!bGhostMode) AddFireGlow(FVector(42.0f, 0.0f, 40.0f), 125.0f);
     }
     else if (StructId == TEXT("fac_forge"))
     {
         AddPart(CustomStoneForgeMesh ? CustomStoneForgeMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true);
         AddCentered(HammerMesh, FVector(82.0f, -44.0f, 95.0f), FVector(1.25f), FRotator(90.0f, 35.0f, 0.0f), nullptr, false);
         AddCentered(LanternMesh, FVector(-40.0f, -55.0f, 98.0f), FVector(1.2f), FRotator::ZeroRotator, nullptr, false);
-        AddFireGlow(FVector(-38.0f, 0.0f, 98.0f), 145.0f);
+        if (!bGhostMode) AddFireGlow(FVector(-38.0f, 0.0f, 98.0f), 145.0f);
     }
     else if (StructId == TEXT("fac_workbench"))
     {
@@ -1501,33 +1828,84 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
 
 void ARiverValleyWorld::BuildWildlifeVisual(const FString& SpeciesId, const FVector& BasePosCm, FWildlifeVisualGroup& OutGroup)
 {
-    UStaticMesh* WildlifeMesh = nullptr;
-    if (SpeciesId == TEXT("wild_rabbit"))      WildlifeMesh = CustomRabbitMesh.Get();
-    else if (SpeciesId == TEXT("wild_wolf"))   WildlifeMesh = CustomWolfMesh.Get();
-    else                                       WildlifeMesh = CustomDeerMesh.Get();
+    UStaticMesh* BodyM = nullptr;
+    UStaticMesh* HeadM = nullptr;
+    UStaticMesh* LegM  = nullptr;
 
-    if (WildlifeMesh)
+    if (SpeciesId == TEXT("wild_rabbit"))
     {
-        UStaticMeshComponent* Comp = SpawnMeshPart(WildlifeMesh, BasePosCm, FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
-        if (Comp)
+        BodyM = RabbitBodyMesh.Get();
+        HeadM = RabbitHeadMesh.Get();
+        LegM  = RabbitLegMesh.Get();
+        OutGroup.HeadOffset = FVector(12.0f, 0.0f, 18.0f);
+        OutGroup.LegOffsets[0] = FVector(11.0f, -5.0f, 10.0f);
+        OutGroup.LegOffsets[1] = FVector(11.0f,  5.0f, 10.0f);
+        OutGroup.LegOffsets[2] = FVector(-8.0f, -8.0f, 10.0f);
+        OutGroup.LegOffsets[3] = FVector(-8.0f,  8.0f, 10.0f);
+    }
+    else if (SpeciesId == TEXT("wild_wolf"))
+    {
+        BodyM = WolfBodyMesh.Get();
+        HeadM = WolfHeadMesh.Get();
+        LegM  = WolfLegMesh.Get();
+        OutGroup.HeadOffset = FVector(34.0f, 0.0f, 62.0f);
+        OutGroup.LegOffsets[0] = FVector(26.0f, -13.0f, 48.0f);
+        OutGroup.LegOffsets[1] = FVector(26.0f,  13.0f, 48.0f);
+        OutGroup.LegOffsets[2] = FVector(-30.0f, -13.0f, 48.0f);
+        OutGroup.LegOffsets[3] = FVector(-30.0f,  13.0f, 48.0f);
+    }
+    else
+    {
+        BodyM = DeerBodyMesh.Get();
+        HeadM = DeerHeadMesh.Get();
+        LegM  = DeerLegMesh.Get();
+        OutGroup.HeadOffset = FVector(44.0f, 0.0f, 90.0f);
+        OutGroup.LegOffsets[0] = FVector(36.0f, -14.0f, 74.0f);
+        OutGroup.LegOffsets[1] = FVector(36.0f,  14.0f, 74.0f);
+        OutGroup.LegOffsets[2] = FVector(-36.0f, -15.0f, 76.0f);
+        OutGroup.LegOffsets[3] = FVector(-36.0f,  15.0f, 76.0f);
+    }
+
+    if (BodyM && HeadM && LegM)
+    {
+        OutGroup.bIsArticulated = true;
+        OutGroup.BodyPart = SpawnMeshPart(BodyM, BasePosCm, FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
+        OutGroup.HeadPart = SpawnMeshPart(HeadM, BasePosCm + OutGroup.HeadOffset, FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
+        if (OutGroup.BodyPart) OutGroup.Parts.Add(OutGroup.BodyPart);
+        if (OutGroup.HeadPart) OutGroup.Parts.Add(OutGroup.HeadPart);
+        for (int32 l = 0; l < 4; ++l)
         {
-            OutGroup.Parts.Add(Comp);
-            OutGroup.LocalOffsets.Add(FVector::ZeroVector);
-            OutGroup.LocalRots.Add(FRotator::ZeroRotator);
+            OutGroup.LegParts[l] = SpawnMeshPart(LegM, BasePosCm + OutGroup.LegOffsets[l], FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
+            if (OutGroup.LegParts[l]) OutGroup.Parts.Add(OutGroup.LegParts[l]);
         }
     }
     else
     {
-        UMaterialInterface* FurMat = GetOrCreateTintMaterial(
-            SpeciesId == TEXT("wild_wolf")   ? FLinearColor(0.24f, 0.26f, 0.30f) :
-            SpeciesId == TEXT("wild_rabbit") ? FLinearColor(0.54f, 0.46f, 0.38f) :
-                                               FLinearColor(0.50f, 0.31f, 0.16f));
-        UStaticMeshComponent* Comp = SpawnMeshPart(SphereMesh.Get(), BasePosCm + FVector(0, 0, 50), FVector(0.5f), FRotator::ZeroRotator, FurMat, false);
-        if (Comp)
+        UStaticMesh* WildlifeMesh = (SpeciesId == TEXT("wild_rabbit")) ? CustomRabbitMesh.Get()
+            : ((SpeciesId == TEXT("wild_wolf")) ? CustomWolfMesh.Get() : CustomDeerMesh.Get());
+        if (WildlifeMesh)
         {
-            OutGroup.Parts.Add(Comp);
-            OutGroup.LocalOffsets.Add(FVector(0, 0, 50));
-            OutGroup.LocalRots.Add(FRotator::ZeroRotator);
+            UStaticMeshComponent* Comp = SpawnMeshPart(WildlifeMesh, BasePosCm, FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
+            if (Comp)
+            {
+                OutGroup.Parts.Add(Comp);
+                OutGroup.LocalOffsets.Add(FVector::ZeroVector);
+                OutGroup.LocalRots.Add(FRotator::ZeroRotator);
+            }
+        }
+        else
+        {
+            UMaterialInterface* FurMat = GetOrCreateTintMaterial(
+                SpeciesId == TEXT("wild_wolf")   ? FLinearColor(0.24f, 0.26f, 0.30f) :
+                SpeciesId == TEXT("wild_rabbit") ? FLinearColor(0.54f, 0.46f, 0.38f) :
+                                                   FLinearColor(0.50f, 0.31f, 0.16f));
+            UStaticMeshComponent* Comp = SpawnMeshPart(SphereMesh.Get(), BasePosCm + FVector(0, 0, 50), FVector(0.5f), FRotator::ZeroRotator, FurMat, false);
+            if (Comp)
+            {
+                OutGroup.Parts.Add(Comp);
+                OutGroup.LocalOffsets.Add(FVector(0, 0, 50));
+                OutGroup.LocalRots.Add(FRotator::ZeroRotator);
+            }
         }
     }
     OutGroup.PrevLocation = BasePosCm;
@@ -1578,7 +1956,7 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
         RelicTarpMesh->SetVisibility(!bCollected);
     }
 
-    // 1. Resource nodes
+    // 1. Resource nodes (standing fir/pine for trees, rock boulder for ore)
     TSet<FString> ActiveNodeIds;
     for (const auto& Node : Session.GetResourceNodes())
     {
@@ -1588,18 +1966,24 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
         if (!Found || !*Found)
         {
             const bool bStoneNode = (Node.itemId == "mat_iron_ore" || Node.itemId == "mat_stone" || Node.itemId == "mat_flint");
-            const bool bWoodNode  = (Node.itemId == "mat_log" || Node.itemId == "mat_stick");
+            const bool bLogTreeNode = (Node.itemId == "mat_log");
+            const bool bStickNode = (Node.itemId == "mat_stick");
             UStaticMesh* MeshToUse = (bStoneNode && BoulderMesh) ? BoulderMesh.Get()
-                : ((bWoodNode && DeadLogMesh) ? DeadLogMesh.Get()
-                : (Shrub03Mesh ? Shrub03Mesh.Get() : (FernMesh ? FernMesh.Get() : BoulderMesh.Get())));
-            const FVector Scale = (MeshToUse == BoulderMesh) ? FVector(0.55f) : ((MeshToUse == Shrub03Mesh) ? FVector(2.2f) : ((MeshToUse == FernMesh) ? FVector(1.35f) : FVector(0.65f)));
-            UStaticMeshComponent* Comp = SpawnMeshCentered(MeshToUse, MetersToUE(Node.position), Scale, FRotator::ZeroRotator, nullptr, false);
+                : (bLogTreeNode ? (PineMedMesh ? PineMedMesh.Get() : (FirMedMesh ? FirMedMesh.Get() : DeadLogMesh.Get()))
+                : (bStickNode ? (DeadLogMesh ? DeadLogMesh.Get() : DryBranchesMesh.Get())
+                : (Shrub03Mesh ? Shrub03Mesh.Get() : (FernMesh ? FernMesh.Get() : BoulderMesh.Get()))));
+            const FVector Scale = (MeshToUse == BoulderMesh) ? FVector(0.75f)
+                : (bLogTreeNode ? FVector(0.95f)
+                : ((MeshToUse == Shrub03Mesh) ? FVector(2.2f) : ((MeshToUse == FernMesh) ? FVector(1.35f) : FVector(0.65f))));
+            UStaticMeshComponent* Comp = SpawnMeshCentered(MeshToUse, MetersToUE(Node.position), Scale, FRotator::ZeroRotator, nullptr, bLogTreeNode || bStoneNode);
             NodeVisuals.Add(IdStr, Comp);
             Found = NodeVisuals.Find(IdStr);
         }
-        if (Found && *Found)
+        if (Found && *Found && !FellingProgress.Contains(IdStr))
         {
             (*Found)->SetVisibility(!Node.harvested);
+            (*Found)->SetCollisionEnabled(!Node.harvested && (Node.itemId == "mat_log" || Node.itemId == "mat_iron_ore" || Node.itemId == "mat_stone")
+                ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
         }
     }
     TArray<FString> StaleNodes;
@@ -1610,7 +1994,7 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
         NodeVisuals.Remove(Key);
     }
 
-    // 2. Sculpted Wildlife
+    // 2. Sculpted & Articulated Wildlife + Blood Trail Tracking Drops
     TSet<FString> ActiveWildIds;
     for (const auto& Wild : Session.GetWildlife())
     {
@@ -1628,25 +2012,124 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
         }
         if (Group)
         {
+            const bool bShowModel = Wild.alive || !Wild.skinned;
             const FVector Delta = BasePosCm - Group->PrevLocation;
             const float DistMoved = Delta.Size2D();
-            if (DistMoved > 2.0f)
+            if (Wild.alive && DistMoved > 2.0f)
             {
                 Group->CurrentYaw = Delta.Rotation().Yaw;
-                Group->WalkPhase += DistMoved * 0.055f;
+                Group->WalkPhase += DistMoved * (Wild.fleeing ? 0.085f : 0.055f);
+                Group->IdleTime = 0.0f;
             }
-            const FRotator Facing(DistMoved > 2.0f ? FMath::Sin(Group->WalkPhase) * 2.2f : 0.0f, Group->CurrentYaw, 0.0f);
-            const float StrideBobZ = (DistMoved > 2.0f) ? FMath::Abs(FMath::Sin(Group->WalkPhase)) * 5.0f : 0.0f;
-            for (int32 i = 0; i < Group->Parts.Num(); ++i)
+            else if (Wild.alive)
             {
-                if (Group->Parts[i])
+                Group->IdleTime += 0.1f;
+            }
+
+            if (Group->bIsArticulated && Group->BodyPart)
+            {
+                if (!Wild.alive)
                 {
-                    Group->Parts[i]->SetVisibility(Wild.alive);
-                    const FVector RotOff = Facing.RotateVector(Group->LocalOffsets[i]) + FVector(0.0f, 0.0f, StrideBobZ);
-                    const FRotator PartRot = (Facing.Quaternion() * Group->LocalRots[i].Quaternion()).Rotator();
-                    Group->Parts[i]->SetWorldLocationAndRotation(BasePosCm + RotOff, PartRot);
+                    // Carcass lying collapsed on its side awaiting [E] skinning
+                    const FRotator DeadRot(0.0f, Group->CurrentYaw, 86.0f);
+                    const FVector CollapsedBase = BasePosCm + FVector(0.0f, 0.0f, 22.0f);
+                    Group->BodyPart->SetVisibility(bShowModel);
+                    Group->BodyPart->SetWorldLocationAndRotation(CollapsedBase, DeadRot);
+                    if (Group->HeadPart)
+                    {
+                        Group->HeadPart->SetVisibility(bShowModel);
+                        Group->HeadPart->SetWorldLocationAndRotation(CollapsedBase + DeadRot.RotateVector(Group->HeadOffset), DeadRot);
+                    }
+                    for (int32 l = 0; l < 4; ++l)
+                    {
+                        if (Group->LegParts[l])
+                        {
+                            Group->LegParts[l]->SetVisibility(bShowModel);
+                            Group->LegParts[l]->SetWorldLocationAndRotation(CollapsedBase + DeadRot.RotateVector(Group->LegOffsets[l]), DeadRot);
+                        }
+                    }
+                }
+                else
+                {
+                    const bool bMoving = DistMoved > 2.0f;
+                    const float StrideAmp = Wild.fleeing ? 36.0f : (bMoving ? 22.0f : 0.0f);
+                    const float BounceZ = bMoving ? FMath::Abs(FMath::Sin(Group->WalkPhase)) * (Wild.fleeing ? 7.5f : 3.5f) : 0.0f;
+                    const float PitchTilt = bMoving ? FMath::Sin(Group->WalkPhase) * 2.5f : 0.0f;
+                    const FRotator BodyRot(PitchTilt, Group->CurrentYaw, 0.0f);
+                    const FVector BodyWorld = BasePosCm + FVector(0.0f, 0.0f, BounceZ);
+
+                    Group->BodyPart->SetVisibility(true);
+                    Group->BodyPart->SetWorldLocationAndRotation(BodyWorld, BodyRot);
+
+                    // Head grazing when calm, snapped upright when alerted/fleeing
+                    float HeadPitch = 0.0f;
+                    if (!bMoving && !Wild.alerted)
+                    {
+                        HeadPitch = -24.0f + 10.0f * FMath::Sin(VisualTimeAccum * 1.4f + Group->IdleTime * 0.2f);
+                    }
+                    else if (Wild.alerted)
+                    {
+                        HeadPitch = 8.0f;
+                    }
+                    if (Group->HeadPart)
+                    {
+                        const FRotator HeadRot = (BodyRot.Quaternion() * FRotator(HeadPitch, 0.0f, 0.0f).Quaternion()).Rotator();
+                        Group->HeadPart->SetVisibility(true);
+                        Group->HeadPart->SetWorldLocationAndRotation(BodyWorld + BodyRot.RotateVector(Group->HeadOffset), HeadRot);
+                    }
+
+                    // Diagonal quadruped gait for legs (FL+BR vs FR+BL)
+                    const float S = FMath::Sin(Group->WalkPhase) * StrideAmp;
+                    const float LegPitches[4] = { S, -S, -S, S };
+                    for (int32 l = 0; l < 4; ++l)
+                    {
+                        if (Group->LegParts[l])
+                        {
+                            const FRotator LegRot = (BodyRot.Quaternion() * FRotator(LegPitches[l], 0.0f, 0.0f).Quaternion()).Rotator();
+                            Group->LegParts[l]->SetVisibility(true);
+                            Group->LegParts[l]->SetWorldLocationAndRotation(BodyWorld + BodyRot.RotateVector(Group->LegOffsets[l]), LegRot);
+                        }
+                    }
                 }
             }
+            else
+            {
+                const FRotator Facing(DistMoved > 2.0f ? FMath::Sin(Group->WalkPhase) * 2.2f : 0.0f, Group->CurrentYaw, Wild.alive ? 0.0f : 86.0f);
+                const float StrideBobZ = (Wild.alive && DistMoved > 2.0f) ? FMath::Abs(FMath::Sin(Group->WalkPhase)) * 5.0f : 0.0f;
+                for (int32 i = 0; i < Group->Parts.Num(); ++i)
+                {
+                    if (Group->Parts[i])
+                    {
+                        Group->Parts[i]->SetVisibility(bShowModel);
+                        const FVector RotOff = Facing.RotateVector(Group->LocalOffsets[i]) + FVector(0.0f, 0.0f, StrideBobZ);
+                        const FRotator PartRot = (Facing.Quaternion() * Group->LocalRots[i].Quaternion()).Rotator();
+                        Group->Parts[i]->SetWorldLocationAndRotation(BasePosCm + RotOff, PartRot);
+                    }
+                }
+            }
+
+            // Sync crimson blood trail drops for tracking wounded prey
+            while (Group->BloodDrops.Num() < static_cast<int32>(Wild.bloodTrailPoints.size()))
+            {
+                UStaticMeshComponent* Drop = SpawnMeshPart(CylinderMesh ? CylinderMesh.Get() : SphereMesh.Get(),
+                    BasePosCm, FVector(0.38f, 0.38f, 0.03f), FRotator::ZeroRotator,
+                    MI_BloodDrop ? MI_BloodDrop.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(0.68f, 0.04f, 0.04f))),
+                    false);
+                if (Drop) Drop->SetCastShadow(false);
+                Group->BloodDrops.Add(Drop);
+            }
+            for (int32 b = 0; b < Group->BloodDrops.Num(); ++b)
+            {
+                if (!Group->BloodDrops[b]) continue;
+                const bool bVis = Wild.bloodTrailActive && b < static_cast<int32>(Wild.bloodTrailPoints.size());
+                Group->BloodDrops[b]->SetVisibility(bVis);
+                if (bVis)
+                {
+                    const FVector DropPos = MetersToUE(Wild.bloodTrailPoints[static_cast<size_t>(b)]) + FVector(0.0f, 0.0f, 5.0f);
+                    Group->BloodDrops[b]->SetWorldLocation(DropPos);
+                }
+            }
+
             Group->PrevLocation = BasePosCm;
         }
     }
@@ -1655,16 +2138,18 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
     for (const FString& Key : StaleWild)
     {
         for (auto& P : WildlifeGroups[Key].Parts) if (P) P->DestroyComponent();
+        for (auto& D : WildlifeGroups[Key].BloodDrops) if (D) D->DestroyComponent();
         WildlifeGroups.Remove(Key);
     }
 
-    // 3. Player & World Structures
+    // 3. Player & World Structures (Yaw, Blueprint Ghosts & Roast Rack Meat State)
     TSet<FString> ActiveStructIds;
     for (const auto& Str : Session.GetStructures())
     {
         const FString IdStr = UTF8_TO_TCHAR(Str.placedId.c_str());
         const FString StructId = UTF8_TO_TCHAR(Str.structureId.c_str());
-        const FString Desc = FString::Printf(TEXT("%s|%.1f|%.1f|%.1f"), *StructId, Str.position.x, Str.position.y, Str.position.z);
+        const FString Desc = FString::Printf(TEXT("%s|%.1f|%.1f|%.1f|%.0f|%d"),
+            *StructId, Str.position.x, Str.position.y, Str.position.z, Str.facingYawDeg, Str.underConstruction ? 1 : 0);
         ActiveStructIds.Add(IdStr);
 
         if (const FString* PrevDesc = StructureDescriptors.Find(IdStr); !PrevDesc || *PrevDesc != Desc)
@@ -1679,7 +2164,7 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
             }
 
             FStructureVisualGroup NewG;
-            BuildStructureVisual(IdStr, StructId, MetersToUE(Str.position), NewG);
+            BuildStructureVisual(IdStr, StructId, MetersToUE(Str.position), Str.facingYawDeg, Str.underConstruction, NewG);
             StructureGroups.Add(IdStr, MoveTemp(NewG));
             StructureDescriptors.Add(IdStr, Desc);
         }
@@ -1688,18 +2173,37 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
         {
             if (Group->DoorPanel)
             {
-                Group->DoorPanel->SetCollisionProfileName(Str.doorOpen ? TEXT("NoCollision") : TEXT("BlockAll"));
-                Group->DoorPanel->SetCollisionEnabled(Str.doorOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+                Group->DoorPanel->SetCollisionProfileName((Str.doorOpen || Str.underConstruction) ? TEXT("NoCollision") : TEXT("BlockAll"));
+                Group->DoorPanel->SetCollisionEnabled((Str.doorOpen || Str.underConstruction) ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
                 Group->DoorPanel->SetVisibility(!Str.doorOpen);
             }
             if (Group->Light)
             {
-                const bool bLit = (Str.fuelRemainingSec > 0.0f) || (StructId == TEXT("fac_forge")) || (StructId == TEXT("fac_smelter"));
+                const bool bLit = !Str.underConstruction && ((Str.fuelRemainingSec > 0.0f) || (StructId == TEXT("fac_forge")) || (StructId == TEXT("fac_smelter")));
                 Group->Light->SetVisibility(bLit);
                 if (Group->LoopAudio)
                 {
                     if (bLit && !Group->LoopAudio->IsPlaying()) Group->LoopAudio->Play();
                     else if (!bLit && Group->LoopAudio->IsPlaying()) Group->LoopAudio->Stop();
+                }
+            }
+            if (StructId == TEXT("bp_campfire"))
+            {
+                for (int32 m = 0; m < 2; ++m)
+                {
+                    if (UStaticMeshComponent* MeatComp = Group->RoastMeats[m])
+                    {
+                        const bool bHasSlot = m < static_cast<int32>(Str.cookSlots.size()) && Str.cookSlots[static_cast<size_t>(m)].occupied;
+                        MeatComp->SetVisibility(bHasSlot);
+                        if (bHasSlot)
+                        {
+                            const auto& Cs = Str.cookSlots[static_cast<size_t>(m)];
+                            UMaterialInterface* MMat = Cs.burnt
+                                ? (MI_MeatBurnt ? MI_MeatBurnt.Get() : nullptr)
+                                : (Cs.cooked ? (MI_MeatCooked ? MI_MeatCooked.Get() : nullptr) : (MI_MeatRaw ? MI_MeatRaw.Get() : nullptr));
+                            if (MMat) MeatComp->SetMaterial(0, MMat);
+                        }
+                    }
                 }
             }
             if (StructId == TEXT("bp_farm_plot"))

@@ -9,6 +9,28 @@ class UMaterialInstanceDynamic;
 class UTexture2D;
 
 USTRUCT()
+struct FRFInvSlotDisplay
+{
+    GENERATED_BODY()
+    bool bOccupied = false;
+    FText TitleText;
+    FText SubText;
+    bool bHighlight = false;
+};
+
+USTRUCT()
+struct FRFRecipeDisplay
+{
+    GENERATED_BODY()
+    bool bValid = false;
+    FString RecipeId;
+    FText TitleText;
+    FText IngredientsText;
+    FText StationText;
+    bool bCraftable = false;
+};
+
+USTRUCT()
 struct FRFHudSnapshot
 {
     GENERATED_BODY()
@@ -36,18 +58,29 @@ struct FRFHudSnapshot
     float ColdVignetteFrac = 0.0f;
     float DangerVignetteFrac = 0.0f;
     float WetVignetteFrac = 0.0f;
+    float FrostVignetteFrac = 0.0f;
+    float BowDrawFrac = 0.0f;
+    float AmbientTempC = 18.0f;
     int32 ComfortLevel = 0;
 
     int32 ActiveHotbarSlot = 0;
+    int32 CraftCategoryIdx = 0;
     bool bBuildPreviewActive = false;
+    bool bGhostBuildMode = false;
+    bool bAimingBow = false;
     bool bShowHud = false;
     bool bShowMainMenu = false;
     bool bShowPauseMenu = false;
     bool bShowSettings = false;
     bool bShowMap = false;
     bool bShowJournal = false;
+    bool bShowInventory = false;
+    bool bShowQuickWheel = false;
     bool bShowDebug = false;
     bool bHasCheckpoint = false;
+
+    TArray<FRFInvSlotDisplay> InvSlots;
+    TArray<FRFRecipeDisplay> VisibleRecipes;
 
     FText HotbarItemNames[6];
     int32 HotbarCounts[6] = { 0, 0, 0, 0, 0, 0 };
@@ -71,10 +104,17 @@ public:
 
     void ToggleMapOverlay();
     void ToggleJournalOverlay();
+    void ToggleInventoryOverlay();
+    void SetQuickWheelOpen(bool bOpen);
     void ToggleDebugOverlay();
-    void ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap);
+    bool ShouldBlockLookInput() const;
+    void ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap, bool bInInventory = false);
 
     // Button handlers called from Slate
+    void OnClickInventorySlot(int32 SlotIdx);
+    void OnClickCraftCategory(int32 CatIdx);
+    void OnClickCraftRecipeIdx(int32 RowIdx);
+    void OnClickQuickWheelOption(int32 WheelIdx);
     void OnClickStartStandard();
     void OnClickStartIronman();
     void OnClickContinue();
@@ -117,11 +157,14 @@ private:
 
     bool bShowMap = false;
     bool bShowJournal = false;
+    bool bShowInventory = false;
+    bool bShowQuickWheel = false;
     bool bShowSettings = false;
     bool bShowDebug = false;
     bool bShowcaseOverride = false;
     bool bShowcaseMainMenu = false;
     bool bShowcaseHud = false;
+    int32 CraftCategoryIdx = 0;
 
     int32 QualityLevel = 2; // High by default
     int32 FpsCap = 60;

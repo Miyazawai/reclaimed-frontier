@@ -63,6 +63,7 @@ private:
         bool bShowMainMenu;
         bool bShowHUD;
         bool bShowMap;
+        bool bShowInventory = false;
     };
 
     ReclaimedFrontier::DataRegistry Registry;

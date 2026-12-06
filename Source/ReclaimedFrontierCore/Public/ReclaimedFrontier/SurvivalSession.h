@@ -28,7 +28,9 @@ public:
 
     ActionResult GatherResource(const std::string& itemId, int count = 1, bool useAxe = false);
     ActionResult GatherWorldNode(const std::string& nodeId);
+    ActionResult HitWorldNode(const std::string& nodeId, int hitDamage = 1, bool useAxe = false);
     ActionResult AddItem(const std::string& itemId, int count = 1);
+    bool ConsumeStamina(float amount);
     ActionResult ConsumeItem(const std::string& itemId);
     ActionResult DrinkRawWater();
     ActionResult ApplyFallDamage(float heightMeters);
@@ -51,21 +53,33 @@ public:
         int gridX,
         int gridY,
         int gridZ,
-        const std::string& customId = "");
+        const std::string& customId = "",
+        float facingYawDeg = 0.0f,
+        bool startAsBlueprintGhost = false);
+    ActionResult ContributeStructureMaterial(const std::string& placedId);
     ActionResult DismantleStructure(const std::string& placedId);
     ActionResult ToggleDoor(const std::string& placedId, bool open);
     ActionResult RefuelFire(const std::string& placedId, float burnMinutes);
     ActionResult RepairStructure(const std::string& placedId);
     ActionResult StoreRawMeatInRack(const std::string& placedId, int count);
+    ActionResult PlaceRawMeatOnFire(const std::string& firePlacedId);
+    ActionResult TakeMeatFromFire(const std::string& firePlacedId);
 
     ActionResult PlantCrop(const std::string& farmPlotId, int slotIdx, const std::string& cropId);
     ActionResult HarvestCrop(const std::string& farmPlotId, int slotIdx);
 
     ActionResult SpawnWildlife(const std::string& speciesId, WorldPosition pos, const std::string& customId = "");
-    ActionResult AttackWildlife(const std::string& entityId, const std::string& weaponItemId, float distanceMeters);
+    ActionResult AttackWildlife(
+        const std::string& entityId,
+        const std::string& weaponItemId,
+        float distanceMeters,
+        bool deferDropsForSkinning = false);
+    ActionResult SkinWildlifeCarcass(const std::string& entityId);
+    ActionResult ApplyWildlifeAttack(const std::string& entityId, bool playerBlocking = false);
     ActionResult RepelWolvesWithTorch();
 
     ActionResult ClimbWatchtower();
+    ActionResult RestoreWatchtowerSignal();
     ActionResult CrossCollapsedBridge();
     ActionResult CollectRelic(const std::string& relicId);
     ActionResult DiscoverArchive(const std::string& archiveId);
@@ -88,6 +102,8 @@ public:
     int GetAttractionRaidCount() const { return attractionRaidCount_; }
     bool HasCrossedBridge() const { return bridgeCrossed_; }
     bool HasClimbedWatchtower() const { return watchtowerClimbed_; }
+    bool IsWatchtowerSignalRestored() const { return signalRestored_; }
+    const SessionStats& GetStats() const { return stats_; }
     const std::vector<PlacedStructure>& GetStructures() const { return structures_; }
     const std::vector<WildlifeEntity>& GetWildlife() const { return wildlife_; }
     const std::vector<ResourceNode>& GetResourceNodes() const { return resourceNodes_; }
@@ -119,10 +135,12 @@ private:
     int attractionRaidCount_ = 0;
     bool bridgeCrossed_ = false;
     bool watchtowerClimbed_ = false;
+    bool signalRestored_ = false;
     bool permadeath_ = false;
     bool gameOver_ = false;
     int nextIdCounter_ = 1;
     int stateEpoch_ = 0;
+    SessionStats stats_;
     std::string lastCheckpointJson_;
 
     std::vector<PlacedStructure> structures_;

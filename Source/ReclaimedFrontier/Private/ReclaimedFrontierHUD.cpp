@@ -209,6 +209,52 @@ FString GetBlueprintDisplayName(const FString& BpId)
     return TEXT("生存设施");
 }
 
+FString GetStationDisplayName(ReclaimedFrontier::CraftingStation St)
+{
+    switch (St)
+    {
+        case ReclaimedFrontier::CraftingStation::Hand: return TEXT("随身手制");
+        case ReclaimedFrontier::CraftingStation::Campfire: return TEXT("篝火");
+        case ReclaimedFrontier::CraftingStation::Workbench: return TEXT("木工台");
+        case ReclaimedFrontier::CraftingStation::Hearth: return TEXT("石壁炉");
+        case ReclaimedFrontier::CraftingStation::TanningRack: return TEXT("晒皮架");
+        case ReclaimedFrontier::CraftingStation::DryingRack: return TEXT("晾肉架");
+        case ReclaimedFrontier::CraftingStation::CharcoalKiln: return TEXT("炭窑");
+        case ReclaimedFrontier::CraftingStation::ClayKiln: return TEXT("陶窑");
+        case ReclaimedFrontier::CraftingStation::Smelter: return TEXT("熔炉");
+        case ReclaimedFrontier::CraftingStation::Forge: return TEXT("锻造台");
+        default: return TEXT("工作台");
+    }
+}
+
+FString GetRecipeFriendlyTitle(const FString& RecipeId, const FString& FallbackName)
+{
+    static const TMap<FString, FString> Map = {
+        { TEXT("rcp_rope"),         TEXT("编织草绳") },
+        { TEXT("rcp_stone_axe"),    TEXT("原始石斧") },
+        { TEXT("rcp_fire_drill"),   TEXT("钻木取火具") },
+        { TEXT("rcp_wood_spear"),   TEXT("削尖木矛") },
+        { TEXT("rcp_torch"),        TEXT("松脂火把") },
+        { TEXT("rcp_grass_pack"),   TEXT("草编行囊 (+8格)") },
+        { TEXT("rcp_bandage"),      TEXT("草药绷带") },
+        { TEXT("rcp_splint"),       TEXT("应急木夹板") },
+        { TEXT("rcp_cook_meat"),    TEXT("篝火烤肉") },
+        { TEXT("rcp_roast_tuber"),  TEXT("炭烤块茎") },
+        { TEXT("rcp_simple_bow"),   TEXT("简易猎弓") },
+        { TEXT("rcp_bone_arrow"),   TEXT("骨簇猎箭 (×5)") },
+        { TEXT("rcp_leather_pack"), TEXT("鞣革行囊 (+18格)") },
+        { TEXT("rcp_fur_coat"),     TEXT("鞣制防寒衣") },
+        { TEXT("rcp_waterskin"),    TEXT("兽皮水袋") },
+        { TEXT("rcp_iron_crowbar"), TEXT("锻铁撬棍") },
+        { TEXT("rcp_iron_axe"),     TEXT("锻铁伐木斧") },
+        { TEXT("rcp_iron_pick"),    TEXT("锻铁采矿镐") },
+        { TEXT("rcp_stew_ginger"),  TEXT("热姜肉汤 (抗寒)") },
+        { TEXT("rcp_stew_tea"),     TEXT("草药热茶 (清感染)") }
+    };
+    if (const FString* F = Map.Find(RecipeId)) return *F;
+    return FallbackName;
+}
+
 } // namespace
 
 class SReclaimedFrontierOverlay : public SCompoundWidget
@@ -332,6 +378,209 @@ public:
                 HotbarRow
             ];
 
+        // 3B Categorized Craft Filter Bar
+        static const TCHAR* CraftCatLabels[5] = { TEXT("全部配方"), TEXT("工具装备"), TEXT("狩猎武器"), TEXT("烹饪医疗"), TEXT("锻造设施") };
+        TSharedRef<SHorizontalBox> CatTabRow = SNew(SHorizontalBox);
+        for (int32 c = 0; c < 5; ++c)
+        {
+            CatTabRow->AddSlot().AutoWidth().Padding(0.0f, 0.0f, 6.0f, 0.0f)
+            [
+                SNew(SButton)
+                .ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
+                .OnClicked(FOnClicked::CreateLambda([this, c]() { if (OwnerHud.IsValid()) OwnerHud->OnClickCraftCategory(c); return FReply::Handled(); }))
+                [
+                    SNew(SBorder)
+                    .BorderImage(WhiteBrush)
+                    .BorderBackgroundColor_Lambda([this, c]() {
+                        const bool bAct = OwnerHud.IsValid() && OwnerHud->GetSnapshot().CraftCategoryIdx == c;
+                        return bAct ? FSlateColor(FLinearColor(0.32f, 0.24f, 0.12f, 0.92f)) : FSlateColor(FLinearColor(0.08f, 0.10f, 0.09f, 0.72f));
+                    })
+                    .Padding(FMargin(10.0f, 4.0f))
+                    [
+                        SNew(STextBlock)
+                        .Font(MakeUiFont(11.0f))
+                        .ColorAndOpacity_Lambda([this, c]() {
+                            const bool bAct = OwnerHud.IsValid() && OwnerHud->GetSnapshot().CraftCategoryIdx == c;
+                            return bAct ? FSlateColor(WarmAmber) : FSlateColor(BoneWhite);
+                        })
+                        .Text(FText::FromString(CraftCatLabels[c]))
+                    ]
+                ]
+            ];
+        }
+
+        // 3B Left Inventory Grid (up to 18 visible dynamic slots, 3 cols x 6 rows)
+        TSharedRef<SVerticalBox> InvGridBox = SNew(SVerticalBox);
+        for (int32 row = 0; row < 6; ++row)
+        {
+            TSharedRef<SHorizontalBox> RowBox = SNew(SHorizontalBox);
+            for (int32 col = 0; col < 3; ++col)
+            {
+                const int32 SlotIdx = row * 3 + col;
+                RowBox->AddSlot().FillWidth(1.0f).Padding(3.0f)
+                [
+                    SNew(SBox).HeightOverride(56.0f)
+                    [
+                        SNew(SButton)
+                        .ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
+                        .OnClicked(FOnClicked::CreateLambda([this, SlotIdx]() {
+                            if (OwnerHud.IsValid()) OwnerHud->OnClickInventorySlot(SlotIdx);
+                            return FReply::Handled();
+                        }))
+                        [
+                            SNew(SBorder)
+                            .BorderImage(WhiteBrush)
+                            .BorderBackgroundColor_Lambda([this, SlotIdx]() {
+                                if (!OwnerHud.IsValid() || !OwnerHud->GetSnapshot().InvSlots.IsValidIndex(SlotIdx))
+                                    return FSlateColor(FLinearColor(0.05f, 0.07f, 0.06f, 0.55f));
+                                const auto& Sl = OwnerHud->GetSnapshot().InvSlots[SlotIdx];
+                                if (!Sl.bOccupied) return FSlateColor(FLinearColor(0.04f, 0.06f, 0.05f, 0.45f));
+                                return Sl.bHighlight
+                                    ? FSlateColor(FLinearColor(0.18f, 0.24f, 0.16f, 0.88f))
+                                    : FSlateColor(FLinearColor(0.10f, 0.12f, 0.11f, 0.85f));
+                            })
+                            .Padding(FMargin(8.0f, 5.0f))
+                            [
+                                SNew(SVerticalBox)
+                                + SVerticalBox::Slot().AutoHeight()
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeUiFont(11.5f))
+                                    .ColorAndOpacity(BoneWhite)
+                                    .Text_Lambda([this, SlotIdx]() {
+                                        if (OwnerHud.IsValid() && OwnerHud->GetSnapshot().InvSlots.IsValidIndex(SlotIdx))
+                                            return OwnerHud->GetSnapshot().InvSlots[SlotIdx].TitleText;
+                                        return FText::FromString(TEXT("空格"));
+                                    })
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 2.0f, 0.0f, 0.0f)
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeUiFont(9.5f))
+                                    .ColorAndOpacity(MutedSage)
+                                    .Text_Lambda([this, SlotIdx]() {
+                                        if (OwnerHud.IsValid() && OwnerHud->GetSnapshot().InvSlots.IsValidIndex(SlotIdx))
+                                            return OwnerHud->GetSnapshot().InvSlots[SlotIdx].SubText;
+                                        return FText::GetEmpty();
+                                    })
+                                ]
+                            ]
+                        ]
+                    ]
+                ];
+            }
+            InvGridBox->AddSlot().AutoHeight()[ RowBox ];
+        }
+
+        // 3B Right Categorized Recipe List (10 fixed interactive rows)
+        TSharedRef<SVerticalBox> RecipeListBox = SNew(SVerticalBox);
+        for (int32 r = 0; r < 10; ++r)
+        {
+            RecipeListBox->AddSlot().AutoHeight().Padding(0.0f, 3.0f)
+            [
+                SNew(SButton)
+                .ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
+                .Visibility_Lambda([this, r]() {
+                    return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().VisibleRecipes.IsValidIndex(r) &&
+                            OwnerHud->GetSnapshot().VisibleRecipes[r].bValid)
+                        ? EVisibility::Visible : EVisibility::Collapsed;
+                })
+                .OnClicked(FOnClicked::CreateLambda([this, r]() {
+                    if (OwnerHud.IsValid()) OwnerHud->OnClickCraftRecipeIdx(r);
+                    return FReply::Handled();
+                }))
+                [
+                    SNew(SBorder)
+                    .BorderImage(WhiteBrush)
+                    .BorderBackgroundColor_Lambda([this, r]() {
+                        const bool bOk = OwnerHud.IsValid() && OwnerHud->GetSnapshot().VisibleRecipes.IsValidIndex(r)
+                            && OwnerHud->GetSnapshot().VisibleRecipes[r].bCraftable;
+                        return bOk ? FSlateColor(FLinearColor(0.14f, 0.22f, 0.14f, 0.88f)) : FSlateColor(FLinearColor(0.08f, 0.09f, 0.09f, 0.72f));
+                    })
+                    .Padding(FMargin(10.0f, 5.0f))
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1.0f)
+                        [
+                            SNew(SVerticalBox)
+                            + SVerticalBox::Slot().AutoHeight()
+                            [
+                                SNew(STextBlock)
+                                .Font(MakeUiFont(12.0f))
+                                .ColorAndOpacity_Lambda([this, r]() {
+                                    const bool bOk = OwnerHud.IsValid() && OwnerHud->GetSnapshot().VisibleRecipes.IsValidIndex(r)
+                                        && OwnerHud->GetSnapshot().VisibleRecipes[r].bCraftable;
+                                    return bOk ? FSlateColor(MintHighlight) : FSlateColor(BoneWhite);
+                                })
+                                .Text_Lambda([this, r]() {
+                                    return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().VisibleRecipes.IsValidIndex(r))
+                                        ? OwnerHud->GetSnapshot().VisibleRecipes[r].TitleText : FText::GetEmpty();
+                                })
+                            ]
+                            + SVerticalBox::Slot().AutoHeight()
+                            [
+                                SNew(STextBlock)
+                                .Font(MakeUiFont(9.5f))
+                                .ColorAndOpacity(MutedSage)
+                                .Text_Lambda([this, r]() {
+                                    return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().VisibleRecipes.IsValidIndex(r))
+                                        ? OwnerHud->GetSnapshot().VisibleRecipes[r].IngredientsText : FText::GetEmpty();
+                                })
+                            ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.0f, 0.0f, 0.0f, 0.0f)
+                        [
+                            SNew(STextBlock)
+                            .Font(MakeUiFont(10.0f))
+                            .ColorAndOpacity(WarmAmber)
+                            .Text_Lambda([this, r]() {
+                                return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().VisibleRecipes.IsValidIndex(r))
+                                    ? OwnerHud->GetSnapshot().VisibleRecipes[r].StationText : FText::GetEmpty();
+                            })
+                        ]
+                    ]
+                ]
+            ];
+        }
+
+        // 3B Radial Quick Wheel ([Q] Hold) — 8 radial sectors centered in 480x480 ring
+        static const TCHAR* WheelLabels[8] = {
+            TEXT("手斧 [砍/格]"), TEXT("长木矛 [刺]"), TEXT("猎弓 [抛射]"), TEXT("火把 [照明]"),
+            TEXT("建造蓝图 [B]"), TEXT("饮净水 [3]"), TEXT("食烤肉 [1]"), TEXT("绷带 [4]")
+        };
+        TSharedRef<SOverlay> WheelOverlay = SNew(SOverlay);
+        for (int32 w = 0; w < 8; ++w)
+        {
+            const float AngleRad = FMath::DegreesToRadians(-90.0f + w * 45.0f);
+            const float Rx = FMath::Cos(AngleRad) * 165.0f;
+            const float Ry = FMath::Sin(AngleRad) * 165.0f;
+            WheelOverlay->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+            .Padding(FMargin(Rx > 0 ? Rx : 0.0f, Ry > 0 ? Ry : 0.0f, Rx < 0 ? -Rx : 0.0f, Ry < 0 ? -Ry : 0.0f))
+            [
+                SNew(SBox).WidthOverride(132.0f).HeightOverride(40.0f)
+                [
+                    SNew(SButton)
+                    .ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
+                    .OnClicked(FOnClicked::CreateLambda([this, w]() {
+                        if (OwnerHud.IsValid()) OwnerHud->OnClickQuickWheelOption(w);
+                        return FReply::Handled();
+                    }))
+                    [
+                        SNew(SBorder)
+                        .BorderImage(WhiteBrush)
+                        .BorderBackgroundColor(FLinearColor(0.06f, 0.08f, 0.07f, 0.88f))
+                        .HAlign(HAlign_Center).VAlign(VAlign_Center)
+                        [
+                            SNew(STextBlock)
+                            .Font(MakeUiFont(11.5f))
+                            .ColorAndOpacity(BoneWhite)
+                            .Text(FText::FromString(WheelLabels[w]))
+                        ]
+                    ]
+                ]
+            ];
+        }
+
         ChildSlot
         [
             SNew(SOverlay)
@@ -352,6 +601,36 @@ public:
                     .Image(&EdgeVignetteBrush)
                     .ColorAndOpacity_Lambda([this]() {
                         return OwnerHud.IsValid() ? OwnerHud->GetEdgeVignetteTint() : FSlateColor(FLinearColor(0, 0, 0, 0));
+                    })
+                ]
+
+                // 3A Ice Frost Rim Overlay (when ambient < 7C or Hypothermia)
+                + SOverlay::Slot()
+                [
+                    SNew(SImage)
+                    .Visibility_Lambda([this]() {
+                        return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().FrostVignetteFrac > 0.05f)
+                            ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+                    })
+                    .Image(&EdgeVignetteBrush)
+                    .ColorAndOpacity_Lambda([this]() {
+                        const float F = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().FrostVignetteFrac : 0.0f;
+                        return FSlateColor(FLinearColor(0.68f, 0.88f, 1.0f, 0.38f * F));
+                    })
+                ]
+
+                // 3A Rain-Droplet Refraction Screen Streaks (when outdoors in heavy rain)
+                + SOverlay::Slot()
+                [
+                    SNew(SImage)
+                    .Visibility_Lambda([this]() {
+                        return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().WetVignetteFrac > 0.14f)
+                            ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+                    })
+                    .Image(&EdgeVignetteBrush)
+                    .ColorAndOpacity_Lambda([this]() {
+                        const float W = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().WetVignetteFrac : 0.0f;
+                        return FSlateColor(FLinearColor(0.54f, 0.72f, 0.86f, 0.24f * W));
                     })
                 ]
 
@@ -685,6 +964,88 @@ public:
                         .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().JournalAndArchivesText : FText::GetEmpty(); })
                     ]
                 ]
+
+                // 3B [Tab] Visual Inventory & Categorized Crafting Workbench Modal
+                + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+                [
+                    SNew(SBackgroundBlur)
+                    .BlurStrength(10.0f)
+                    .BlurRadius(14)
+                    .CornerRadius(FVector4(8, 8, 8, 8))
+                    .Visibility_Lambda([this]() {
+                        return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bShowInventory) ? EVisibility::Visible : EVisibility::Collapsed;
+                    })
+                    [
+                        SNew(SBorder)
+                        .BorderImage(&SlotFrameBrush)
+                        .Padding(FMargin(24.0f, 20.0f))
+                        [
+                            SNew(SVerticalBox)
+                            + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 10.0f)
+                            [
+                                SNew(SHorizontalBox)
+                                + SHorizontalBox::Slot().FillWidth(1.0f)
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeUiFont(18.0f))
+                                    .ColorAndOpacity(WarmAmber)
+                                    .Text(FText::FromString(TEXT("行囊与分类制作工坊   [点击物品使用/装备 · 点击配方直接组装]")))
+                                ]
+                                + SHorizontalBox::Slot().AutoWidth()
+                                [
+                                    SNew(SButton)
+                                    .OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->ToggleInventoryOverlay(); return FReply::Handled(); }))
+                                    [
+                                        SNew(STextBlock).Font(MakeUiFont(11.5f)).Text(FText::FromString(TEXT("关闭 [Tab]")))
+                                    ]
+                                ]
+                            ]
+                            + SVerticalBox::Slot().AutoHeight()
+                            [
+                                SNew(SHorizontalBox)
+                                + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 18.0f, 0.0f)
+                                [
+                                    SNew(SBox).WidthOverride(420.0f)
+                                    [
+                                        InvGridBox
+                                    ]
+                                ]
+                                + SHorizontalBox::Slot().AutoWidth()
+                                [
+                                    SNew(SBox).WidthOverride(460.0f)
+                                    [
+                                        SNew(SVerticalBox)
+                                        + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 8.0f)
+                                        [
+                                            CatTabRow
+                                        ]
+                                        + SVerticalBox::Slot().AutoHeight()
+                                        [
+                                            RecipeListBox
+                                        ]
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
+
+                // 3B [Q] Hold Radial Quick Wheel
+                + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+                [
+                    SNew(SBorder)
+                    .BorderImage(&CoreBackBrush)
+                    .Padding(FMargin(18.0f))
+                    .Visibility_Lambda([this]() {
+                        return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bShowQuickWheel) ? EVisibility::Visible : EVisibility::Collapsed;
+                    })
+                    [
+                        SNew(SBox).WidthOverride(500.0f).HeightOverride(440.0f)
+                        [
+                            WheelOverlay
+                        ]
+                    ]
+                ]
             ]
 
             // ==================== LAYER 2: LIVE-3D CINEMATIC MAIN MENU ====================
@@ -1002,13 +1363,15 @@ void AReclaimedFrontierHUD::Tick(float DeltaSeconds)
     }
 }
 
-void AReclaimedFrontierHUD::ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap)
+void AReclaimedFrontierHUD::ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap, bool bInInventory)
 {
     bShowcaseOverride = true;
     bShowcaseMainMenu = bInMainMenu;
     bShowcaseHud = bInHud;
     bShowMap = bInMap;
     bShowJournal = false;
+    bShowInventory = bInInventory;
+    bShowQuickWheel = false;
     bShowSettings = false;
     RefreshSnapshot();
 }
@@ -1025,10 +1388,131 @@ void AReclaimedFrontierHUD::ToggleJournalOverlay()
     RefreshSnapshot();
 }
 
+void AReclaimedFrontierHUD::ToggleInventoryOverlay()
+{
+    bShowInventory = !bShowInventory;
+    if (bShowInventory) bShowQuickWheel = false;
+    if (APlayerController* PC = GetOwningPlayerController())
+    {
+        if (bShowInventory)
+        {
+            FInputModeGameAndUI Mode;
+            Mode.SetHideCursorDuringCapture(false);
+            PC->SetInputMode(Mode);
+            PC->bShowMouseCursor = true;
+        }
+        else
+        {
+            PC->SetInputMode(FInputModeGameOnly());
+            PC->bShowMouseCursor = false;
+        }
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::SetQuickWheelOpen(bool bOpen)
+{
+    if (bShowInventory) return;
+    bShowQuickWheel = bOpen;
+    if (APlayerController* PC = GetOwningPlayerController())
+    {
+        if (bOpen)
+        {
+            FInputModeGameAndUI Mode;
+            Mode.SetHideCursorDuringCapture(false);
+            PC->SetInputMode(Mode);
+            PC->bShowMouseCursor = true;
+        }
+        else
+        {
+            PC->SetInputMode(FInputModeGameOnly());
+            PC->bShowMouseCursor = false;
+        }
+    }
+    RefreshSnapshot();
+}
+
+bool AReclaimedFrontierHUD::ShouldBlockLookInput() const
+{
+    return bShowInventory || bShowQuickWheel || bShowSettings;
+}
+
 void AReclaimedFrontierHUD::ToggleDebugOverlay()
 {
     bShowDebug = !bShowDebug;
     RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickInventorySlot(int32 SlotIdx)
+{
+    AReclaimedFrontierGameMode* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
+    AReclaimedFrontierCharacter* Ch = Cast<AReclaimedFrontierCharacter>(GetOwningPawn());
+    if (!GM || !GM->GetSession()) return;
+    auto* Session = GM->GetSession();
+    const auto& Slots = Session->GetAwakener().slots;
+    if (SlotIdx < 0 || SlotIdx >= static_cast<int32>(Slots.size())) return;
+    const auto& S = Slots[static_cast<size_t>(SlotIdx)];
+    if (!S.occupied) return;
+
+    const FString ItemId = UTF8_TO_TCHAR(S.stack.itemId.c_str());
+    if (S.stack.damaged && Session->QuickRepairItem(SlotIdx).ok)
+    {
+        GM->SetLastToast(TEXT("已快速修复损坏工具"));
+    }
+    else if (ItemId == TEXT("wpn_simple_bow")) { if (Ch) Ch->EquipWeaponMode(EEquippedWeapon::Bow); GM->SetLastToast(TEXT("已装备简易猎弓：右键屏息瞄准，左键松弦射箭")); }
+    else if (ItemId == TEXT("wpn_wood_spear")) { if (Ch) Ch->EquipWeaponMode(EEquippedWeapon::Spear); GM->SetLastToast(TEXT("已装备长木矛：左键突刺，右键格挡")); }
+    else if (ItemId == TEXT("tool_torch")) { if (Ch) Ch->EquipWeaponMode(EEquippedWeapon::Torch); }
+    else if (ItemId == TEXT("gear_grass_pack") || ItemId == TEXT("gear_leather_pack"))
+    {
+        if (Session->EquipPack(S.stack.itemId).ok) GM->SetLastToast(TEXT("行囊容量已扩容升级！"));
+    }
+    else
+    {
+        const auto Res = Session->ConsumeItem(S.stack.itemId);
+        if (Res.ok && Ch) Ch->TriggerFirstPersonAction(ItemId == TEXT("food_clean_water") ? TEXT("Drink") : TEXT("Eat"));
+        GM->SetLastToast(Res.ok ? TEXT("已使用行囊物品") : FString::Printf(TEXT("已选中物品：%s"), *ItemId));
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickCraftCategory(int32 CatIdx)
+{
+    CraftCategoryIdx = FMath::Clamp(CatIdx, 0, 4);
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickCraftRecipeIdx(int32 RowIdx)
+{
+    AReclaimedFrontierGameMode* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
+    if (!GM || !GM->GetSession() || !Snapshot.VisibleRecipes.IsValidIndex(RowIdx)) return;
+    const FString RcpId = Snapshot.VisibleRecipes[RowIdx].RecipeId;
+    if (RcpId.IsEmpty()) return;
+    const auto Res = GM->GetSession()->CraftRecipe(TCHAR_TO_UTF8(*RcpId));
+    GM->SetLastToast(Res.ok
+        ? FString::Printf(TEXT("制作完成：%s"), *Snapshot.VisibleRecipes[RowIdx].TitleText.ToString())
+        : FString::Printf(TEXT("制作失败：%s"), UTF8_TO_TCHAR(Res.reason.c_str())));
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickQuickWheelOption(int32 WheelIdx)
+{
+    AReclaimedFrontierCharacter* Ch = Cast<AReclaimedFrontierCharacter>(GetOwningPawn());
+    if (Ch)
+    {
+        switch (WheelIdx)
+        {
+            case 0: Ch->EquipWeaponMode(EEquippedWeapon::Hatchet); break;
+            case 1: Ch->EquipWeaponMode(EEquippedWeapon::Spear); break;
+            case 2: Ch->EquipWeaponMode(EEquippedWeapon::Bow); break;
+            case 3: Ch->EquipWeaponMode(EEquippedWeapon::Torch); break;
+            case 4: Ch->ToggleBuildModeForWheel(); break;
+            case 5: Ch->UseConsumableFromHud("food_clean_water", TEXT("洁净饮水"), 2); break;
+            case 6: Ch->UseConsumableFromHud("food_cooked_meat", TEXT("烤肉"), 0); break;
+            case 7: Ch->UseConsumableFromHud("med_bandage", TEXT("草药绷带"), 3); break;
+            default: break;
+        }
+    }
+    SetQuickWheelOpen(false);
 }
 
 void AReclaimedFrontierHUD::OnClickStartStandard()
@@ -1175,7 +1659,10 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     Snapshot.bShowSettings = (!bShowcaseOverride) && bShowSettings && (Mode == ERFUiMode::MainMenu || Mode == ERFUiMode::Paused);
     Snapshot.bShowMap = Snapshot.bShowHud && bShowMap;
     Snapshot.bShowJournal = Snapshot.bShowHud && bShowJournal;
+    Snapshot.bShowInventory = Snapshot.bShowHud && bShowInventory;
+    Snapshot.bShowQuickWheel = Snapshot.bShowHud && bShowQuickWheel;
     Snapshot.bShowDebug = Snapshot.bShowHud && bShowDebug;
+    Snapshot.CraftCategoryIdx = CraftCategoryIdx;
     Snapshot.bHasCheckpoint = GM->HasCheckpointOnDisk();
 
     const TCHAR* QualNames[4] = { TEXT("低"), TEXT("中"), TEXT("高 (推荐)"), TEXT("影视") };
@@ -1276,6 +1763,8 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     Snapshot.ColdVignetteFrac = bHasCold ? 1.0f : FMath::Clamp((35.5f - Vt.bodyTempC) / 2.5f, 0.0f, 1.0f);
     Snapshot.DangerVignetteFrac = bHasBleed ? 1.0f : FMath::Clamp((38.0f - Vt.health) / 38.0f, 0.0f, 1.0f);
     Snapshot.WetVignetteFrac = bHasWet ? 1.0f : FMath::Clamp(Vt.wetProgressSec / 45.0f, 0.0f, 1.0f);
+    Snapshot.AmbientTempC = Session->GetAmbientTempC();
+    Snapshot.FrostVignetteFrac = bHasCold ? 1.0f : FMath::Clamp((7.5f - Snapshot.AmbientTempC) / 10.0f, 0.0f, 1.0f);
 
     FString WellStr;
     if (Vt.wellFedActive) WellStr += TEXT(" · 饱腹振奋");
@@ -1287,10 +1776,14 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     Snapshot.ContextPrompt = FText::FromString(Ch ? Ch->GetContextPrompt() : TEXT(""));
     Snapshot.ActiveHotbarSlot = Ch ? Ch->GetActiveHotbarSlot() : 0;
     Snapshot.bBuildPreviewActive = Ch && Ch->IsBuildPreviewActive();
+    Snapshot.bGhostBuildMode = Ch && Ch->IsGhostBuildMode();
+    Snapshot.bAimingBow = Ch && Ch->IsAimingBow();
+    Snapshot.BowDrawFrac = Ch ? Ch->GetBowDrawFrac() : 0.0f;
     const FString BpDisplay = Ch ? GetBlueprintDisplayName(Ch->GetActiveBlueprintId()) : TEXT("石圈篝火");
+    const float BuildYaw = Ch ? Ch->GetBuildYawDeg() : 0.0f;
     Snapshot.BuildBarText = FText::FromString(FString::Printf(
-        TEXT("建造预览：%s   [左键/G] 放置  ·  [B] 切换蓝图  ·  [右键] 收起  ·  [X] 原价拆解"),
-        *BpDisplay));
+        TEXT("建造：%s (%.0f°) [%s]  ·  左键/G 放置 | B 换图 | 滚轮 旋转 | V 分步模式 | 右键 收起"),
+        *BpDisplay, BuildYaw, Snapshot.bGhostBuildMode ? TEXT("分步幽灵") : TEXT("速建")));
 
     static const char* HotbarIds[6] = {
         "food_cooked_meat", "mat_berry", "food_clean_water", "med_bandage", "med_splint", "stew_ginger_meat"
@@ -1438,5 +1931,78 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
             }
         }
         Snapshot.JournalAndArchivesText = FText::FromString(JStr);
+    }
+
+    if (Snapshot.bShowInventory)
+    {
+        Snapshot.InvSlots.SetNum(18);
+        for (int32 i = 0; i < 18; ++i)
+        {
+            FRFInvSlotDisplay& D = Snapshot.InvSlots[i];
+            if (i < static_cast<int32>(Aw.slots.size()) && Aw.slots[static_cast<size_t>(i)].occupied)
+            {
+                const auto& St = Aw.slots[static_cast<size_t>(i)].stack;
+                const auto* Def = Session->GetRegistry().FindItem(St.itemId);
+                D.bOccupied = true;
+                D.TitleText = FText::FromString(FString::Printf(TEXT("%s ×%d"),
+                    Def ? UTF8_TO_TCHAR(Def->name.c_str()) : UTF8_TO_TCHAR(St.itemId.c_str()), St.count));
+                if (Def && Def->maxDurability > 0)
+                {
+                    D.SubText = FText::FromString(St.damaged ? TEXT("已损坏 (点击修复)")
+                        : FString::Printf(TEXT("耐久 %d/%d"), St.durability, Def->maxDurability));
+                }
+                else
+                {
+                    D.SubText = FText::FromString(TEXT("点击使用 / 装备"));
+                }
+                D.bHighlight = (St.itemId == "wpn_simple_bow" || St.itemId == "wpn_wood_spear" || St.itemId == "tool_stone_axe");
+            }
+            else
+            {
+                D.bOccupied = false;
+                D.TitleText = FText::FromString(TEXT("— 空 —"));
+                D.SubText = FText::GetEmpty();
+                D.bHighlight = false;
+            }
+        }
+
+        Snapshot.VisibleRecipes.Reset();
+        for (const auto& Pair : Session->GetRegistry().recipes)
+        {
+            const auto& Rcp = Pair.second;
+            if (Rcp.passive) continue;
+            const auto* OutDef = Session->GetRegistry().FindItem(Rcp.outputItem);
+            bool bMatchCat = (CraftCategoryIdx == 0);
+            if (!bMatchCat && OutDef)
+            {
+                if (CraftCategoryIdx == 1 && (OutDef->category == ReclaimedFrontier::ItemCategory::Tool || OutDef->category == ReclaimedFrontier::ItemCategory::Gear || OutDef->category == ReclaimedFrontier::ItemCategory::Processed)) bMatchCat = true;
+                if (CraftCategoryIdx == 2 && (OutDef->category == ReclaimedFrontier::ItemCategory::Weapon || OutDef->category == ReclaimedFrontier::ItemCategory::Ammo)) bMatchCat = true;
+                if (CraftCategoryIdx == 3 && (OutDef->category == ReclaimedFrontier::ItemCategory::Food || OutDef->category == ReclaimedFrontier::ItemCategory::Stew || OutDef->category == ReclaimedFrontier::ItemCategory::Medical)) bMatchCat = true;
+                if (CraftCategoryIdx == 4 && Rcp.tier >= 2) bMatchCat = true;
+            }
+            if (!bMatchCat) continue;
+
+            FRFRecipeDisplay Row;
+            Row.bValid = true;
+            Row.RecipeId = UTF8_TO_TCHAR(Rcp.id.c_str());
+            Row.TitleText = FText::FromString(GetRecipeFriendlyTitle(Row.RecipeId, OutDef ? UTF8_TO_TCHAR(OutDef->name.c_str()) : Row.RecipeId));
+            Row.StationText = FText::FromString(GetStationDisplayName(Rcp.station));
+            bool bCanCraft = true;
+            FString IngStr;
+            for (size_t idx = 0; idx < Rcp.ingredients.size(); ++idx)
+            {
+                const auto& Ing = Rcp.ingredients[idx];
+                const int32 Have = Session->GetItemCount(Ing.itemId);
+                if (Have < Ing.count) bCanCraft = false;
+                const auto* IDef = Session->GetRegistry().FindItem(Ing.itemId);
+                if (idx > 0) IngStr += TEXT("  +  ");
+                IngStr += FString::Printf(TEXT("%s %d/%d"),
+                    IDef ? UTF8_TO_TCHAR(IDef->name.c_str()) : UTF8_TO_TCHAR(Ing.itemId.c_str()), Have, Ing.count);
+            }
+            Row.IngredientsText = FText::FromString(IngStr);
+            Row.bCraftable = bCanCraft;
+            Snapshot.VisibleRecipes.Add(Row);
+            if (Snapshot.VisibleRecipes.Num() >= 10) break;
+        }
     }
 }

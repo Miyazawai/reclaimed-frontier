@@ -324,6 +324,29 @@ def make_slot_palette(master):
     }
 
 
+def make_extra_gameplay_mis(master):
+    get_or_make_pbr_mi(
+        "MI_MeatRaw", master,
+        "/Game/Assets/Textures/fabric_leather_01_Diffuse",
+        "/Game/Assets/Textures/fabric_leather_01_nor_gl",
+        tint=(0.86, 0.22, 0.18, 1.0), rough=0.45, metal=0.0)
+    get_or_make_pbr_mi(
+        "MI_MeatCooked", master,
+        "/Game/Assets/Textures/fabric_leather_01_Diffuse",
+        "/Game/Assets/Textures/fabric_leather_01_nor_gl",
+        tint=(0.68, 0.32, 0.14, 1.0), rough=0.52, metal=0.0)
+    get_or_make_pbr_mi(
+        "MI_MeatBurnt", master,
+        "/Game/Assets/Textures/bark_brown_02_Diffuse",
+        "/Game/Assets/Textures/bark_brown_02_nor_gl",
+        tint=(0.12, 0.10, 0.10, 1.0), rough=0.92, metal=0.0)
+    get_or_make_pbr_mi(
+        "MI_BloodDrop", master,
+        "/Game/Assets/Textures/fabric_leather_01_Diffuse",
+        None,
+        tint=(0.62, 0.04, 0.04, 1.0), rough=0.22, metal=0.0)
+
+
 # ---------------------------------------------------------------------------
 # 3. Import All 15 Blender GLBs into /Game/Assets/Meshes/Custom/<MeshName>/
 # ---------------------------------------------------------------------------
@@ -351,13 +374,18 @@ def import_custom_meshes(palette):
                 if bound:
                     sm.set_material(idx, bound)
             ns = sm.get_editor_property("nanite_settings")
-            is_wildlife = "wildlife" in mname.lower()
-            ns.set_editor_property("enabled", not is_wildlife)
-            if not is_wildlife and hasattr(unreal, "NaniteShapePreservation"):
+            low_name = mname.lower()
+            disable_nanite = any(k in low_name for k in (
+                "wildlife", "_deer_", "_wolf_", "_rabbit_", "weapon_", "roastrack",
+                "roastmeat", "canteen", "bandage", "woodchip", "felledlog",
+                "huntercabin", "mineentrance", "downedpylon", "heliwreck", "bonealtar", "radioconsole"
+            ))
+            ns.set_editor_property("enabled", not disable_nanite)
+            if not disable_nanite and hasattr(unreal, "NaniteShapePreservation"):
                 ns.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
             sm.set_editor_property("nanite_settings", ns)
             eal.save_asset(asset_path, only_if_is_dirty=False)
-            log(f"Imported & bound custom mesh {asset_path} (nanite={not is_wildlife}, slots={len(mats)})")
+            log(f"Imported & bound custom mesh {asset_path} (nanite={not disable_nanite}, slots={len(mats)})")
 
 
 # ---------------------------------------------------------------------------
@@ -432,6 +460,7 @@ if __name__ == "__main__":
     pbr_master = build_custom_pbr_master()
     build_ui_radial_ring_material()
     palette = make_slot_palette(pbr_master)
+    make_extra_gameplay_mis(pbr_master)
     import_custom_meshes(palette)
     fix_remaining_nanite_flags()
     dump_catalog()

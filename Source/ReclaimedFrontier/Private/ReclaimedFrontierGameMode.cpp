@@ -253,6 +253,8 @@ void AReclaimedFrontierGameMode::PopulateShowcaseValley()
     // South Camp (near Cryo-Vault — shelter off to the flank so foreground campfire sightline stays clean)
     MustPlace("bp_campfire", GroundPos(2.0f, -194.0f), 1, -97, 0, "demo_south_fire");
     Session->RefuelFire("demo_south_fire", 300.0f);
+    Session->AddItem("mat_raw_meat", 2);
+    Session->PlaceRawMeatOnFire("demo_south_fire");
     MustPlace("bp_lean_to", GroundPos(-4.8f, -199.0f), -2, -99, 0, "demo_south_lean");
 
     // Climb Watchtower & Cross Collapsed Bridge + Relic Tarp
@@ -290,6 +292,14 @@ void AReclaimedFrontierGameMode::PopulateShowcaseValley()
     // Advance 1 full day + ~16% morning light so crops sprout AND raking sunbeams clear the tall canopy into campyards
     const float DayLenSec = FMath::Max(60.0f, Session->GetRegistry().tuning.dayLengthRealMinutes * 60.0f);
     Session->Tick(DayLenSec * 1.16f);
+    // Keep showcase Awakener healthy and well-hydrated so scenic shots show clean lighting & UI
+    for (int32 k = 0; k < 3; ++k)
+    {
+        Session->AddItem("food_cooked_meat", 1); Session->ConsumeItem("food_cooked_meat");
+        Session->AddItem("food_clean_water", 1); Session->ConsumeItem("food_clean_water");
+    }
+    Session->SetPlayerPosition({ 4.0f, -193.0f, GroundPos(4.0f, -193.0f).z });
+    Session->SpawnWildlife("wild_deer", { -1.2f, -192.5f, 0.0f }, "deer_camp_hero");
 
     if (ValleyWorld)
     {
@@ -349,7 +359,17 @@ void AReclaimedFrontierGameMode::InitShowcaseSequence()
         // 6. North Homestead Stone Forge / Bloomery / Clay Kiln / Cedar Rain Barrel / Log Cabin
         { TEXT("06_north_forge_farm.png"),
           FVector(1850.0f, 16900.0f, NorthZ + 245.0f), FRotator(-11.0f, 44.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 120.0f, false, false, false }
+          ReclaimedFrontier::WeatherType::Clear, 120.0f, false, false, false, false },
+
+        // 7. Milestone 1 Visual [Tab] Inventory & Categorized Workbench Modal over South Camp
+        { TEXT("07_inventory_crafting_ui.png"),
+          FVector(620.0f, -18950.0f, VaultZ + 165.0f), FRotator(-6.0f, -116.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 0.0f, false, true, false, true },
+
+        // 8. Milestone 1 Articulated Deer Grazing & South Campfire Roast Rack
+        { TEXT("08_wildlife_roast_action.png"),
+          FVector(430.0f, -19050.0f, VaultZ + 115.0f), FRotator(-6.0f, -162.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 2.0f, false, true, false, false }
     };
 
     ShowcaseIndex = 0;
@@ -396,7 +416,7 @@ void AReclaimedFrontierGameMode::TickShowcaseSequence()
         }
         if (Hud)
         {
-            Hud->ForceShowcaseState(Shot.bShowMainMenu, Shot.bShowHUD, Shot.bShowMap);
+            Hud->ForceShowcaseState(Shot.bShowMainMenu, Shot.bShowHUD, Shot.bShowMap, Shot.bShowInventory);
         }
     }
 

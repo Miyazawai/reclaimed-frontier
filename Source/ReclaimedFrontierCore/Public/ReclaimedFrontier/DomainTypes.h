@@ -176,6 +176,13 @@ struct PlantedCrop {
     bool readyToHarvest = false;
 };
 
+struct CookSlot {
+    bool occupied = false;
+    float cookProgressSec = 0.0f;
+    bool cooked = false;
+    bool burnt = false;
+};
+
 struct PlacedStructure {
     std::string placedId;
     std::string structureId;
@@ -183,11 +190,16 @@ struct PlacedStructure {
     int gridX = 0;
     int gridY = 0;
     int gridZ = 0;
+    float facingYawDeg = 0.0f;
     float durability = 100.0f;
     float maxDurability = 100.0f;
     float fuelRemainingSec = 0.0f;
     bool doorOpen = false;
+    bool underConstruction = false;
+    int buildStepsCompleted = 0;
+    int buildStepsTotal = 0;
     int storedRawMeatCount = 0;
+    std::vector<CookSlot> cookSlots;
     std::vector<PlantedCrop> farmSlots;
 };
 
@@ -216,13 +228,17 @@ struct WildlifeEntity {
     std::string entityId;
     std::string speciesId;
     WorldPosition position;
+    WorldPosition homePosition;
     float health = 10.0f;
     bool alive = true;
     bool alerted = false;
     bool fleeing = false;
     bool wounded = false;
     bool bloodTrailActive = false;
+    bool skinned = false;
+    float aiStateTimerSec = 0.0f;
     double respawnAtSec = 0.0;
+    std::vector<WorldPosition> bloodTrailPoints;
 };
 
 struct JournalMilestoneDef {
@@ -270,6 +286,15 @@ struct ResourceNode {
     WorldPosition position;
     bool harvested = false;
     double respawnAtSec = 0.0;
+    int hitsRemaining = 1;
+    int maxHits = 1;
+};
+
+struct SessionStats {
+    int treesFelled = 0;
+    int wildlifeKilled = 0;
+    int structuresBuilt = 0;
+    int deathCount = 0;
 };
 
 struct RelicNode {

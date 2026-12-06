@@ -104,6 +104,19 @@ bool FReclaimedFrontierVerticalSliceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Collect Relic Tarp"), Session.CollectRelic("relic_bridge_tarp").ok);
     TestEqual(TEXT("Has relic_waterproof_tarp"), Session.GetItemCount("relic_waterproof_tarp"), 1);
 
+    // Milestone 1 UE runtime smoke verification: Multi-hit tree felling, roast rack & step-by-step ghost build
+    TestTrue(TEXT("Equip stone axe for multi-hit test"), Session.AddItem("tool_stone_axe", 1).ok);
+    for (int32 h = 0; h < 4; ++h)
+    {
+        TestTrue(TEXT("HitWorldNode felling strike"), Session.HitWorldNode("node_south_fir_1", 1, true).ok);
+    }
+    TestEqual(TEXT("treesFelled == 1"), Session.GetStats().treesFelled, 1);
+    TestTrue(TEXT("Place raw meat on campfire roast rack"), Session.PlaceRawMeatOnFire("fire").ok);
+    Session.Tick(19.0f);
+    TestTrue(TEXT("Collect cooked meat from roast rack"), Session.TakeMeatFromFire("fire").ok);
+    TestTrue(TEXT("Place ghost LeanTo"), Session.PlaceStructure("bp_lean_to", { 2.0f, -200.0f, 2.0f }, 1, -100, 0, "ghost1", 45.0f, true).ok);
+    TestTrue(TEXT("Contribute first ghost material"), Session.ContributeStructureMaterial("ghost1").ok);
+
     // Performance check: 100 ticks at 10Hz must average < 1.0 ms
     const double StartSec = FPlatformTime::Seconds();
     for (int32 i = 0; i < 100; ++i)

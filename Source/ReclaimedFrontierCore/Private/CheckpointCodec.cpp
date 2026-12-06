@@ -427,7 +427,12 @@ std::string CheckpointCodec::SerializeCheckpoint(const SurvivalSession& session)
     os << ",\"attractionRaidCount\":" << session.attractionRaidCount_;
     os << ",\"bridgeCrossed\":" << (session.bridgeCrossed_ ? "true" : "false");
     os << ",\"watchtowerClimbed\":" << (session.watchtowerClimbed_ ? "true" : "false");
+    os << ",\"signalRestored\":" << (session.signalRestored_ ? "true" : "false");
     os << ",\"nextIdCounter\":" << session.nextIdCounter_;
+    os << ",\"stats\":{\"treesFelled\":" << session.stats_.treesFelled
+       << ",\"wildlifeKilled\":" << session.stats_.wildlifeKilled
+       << ",\"structuresBuilt\":" << session.stats_.structuresBuilt
+       << ",\"deathCount\":" << session.stats_.deathCount << "}";
 
     const auto& aw = session.awakener_;
     os << ",\"awakener\":{";
@@ -479,10 +484,24 @@ std::string CheckpointCodec::SerializeCheckpoint(const SurvivalSession& session)
         os << ",\"structureId\":"; WriteEscapedString(os, s.structureId);
         os << ",\"position\":"; WritePosition(os, s.position);
         os << ",\"gridX\":" << s.gridX << ",\"gridY\":" << s.gridY << ",\"gridZ\":" << s.gridZ;
+        os << ",\"facingYawDeg\":" << s.facingYawDeg;
         os << ",\"durability\":" << s.durability << ",\"maxDurability\":" << s.maxDurability;
         os << ",\"fuelRemainingSec\":" << s.fuelRemainingSec;
         os << ",\"doorOpen\":" << (s.doorOpen ? "true" : "false");
+        os << ",\"underConstruction\":" << (s.underConstruction ? "true" : "false");
+        os << ",\"buildStepsCompleted\":" << s.buildStepsCompleted;
+        os << ",\"buildStepsTotal\":" << s.buildStepsTotal;
         os << ",\"storedRawMeatCount\":" << s.storedRawMeatCount;
+        os << ",\"cookSlots\":[";
+        for (size_t j = 0; j < s.cookSlots.size(); ++j) {
+            if (j > 0) os << ',';
+            const auto& cs = s.cookSlots[j];
+            os << "{\"occupied\":" << (cs.occupied ? "true" : "false")
+               << ",\"cookProgressSec\":" << cs.cookProgressSec
+               << ",\"cooked\":" << (cs.cooked ? "true" : "false")
+               << ",\"burnt\":" << (cs.burnt ? "true" : "false") << "}";
+        }
+        os << "]";
         os << ",\"farmSlots\":[";
         for (size_t j = 0; j < s.farmSlots.size(); ++j) {
             if (j > 0) os << ',';
@@ -503,12 +522,14 @@ std::string CheckpointCodec::SerializeCheckpoint(const SurvivalSession& session)
         os << "{\"entityId\":"; WriteEscapedString(os, w.entityId);
         os << ",\"speciesId\":"; WriteEscapedString(os, w.speciesId);
         os << ",\"position\":"; WritePosition(os, w.position);
+        os << ",\"homePosition\":"; WritePosition(os, w.homePosition);
         os << ",\"health\":" << w.health
            << ",\"alive\":" << (w.alive ? "true" : "false")
            << ",\"alerted\":" << (w.alerted ? "true" : "false")
            << ",\"fleeing\":" << (w.fleeing ? "true" : "false")
            << ",\"wounded\":" << (w.wounded ? "true" : "false")
            << ",\"bloodTrailActive\":" << (w.bloodTrailActive ? "true" : "false")
+           << ",\"skinned\":" << (w.skinned ? "true" : "false")
            << ",\"respawnAtSec\":" << w.respawnAtSec << "}";
     }
     os << "]";
@@ -522,7 +543,9 @@ std::string CheckpointCodec::SerializeCheckpoint(const SurvivalSession& session)
         os << ",\"yieldCount\":" << n.yieldCount;
         os << ",\"position\":"; WritePosition(os, n.position);
         os << ",\"harvested\":" << (n.harvested ? "true" : "false")
-           << ",\"respawnAtSec\":" << n.respawnAtSec << "}";
+           << ",\"respawnAtSec\":" << n.respawnAtSec
+           << ",\"hitsRemaining\":" << n.hitsRemaining
+           << ",\"maxHits\":" << n.maxHits << "}";
     }
     os << "]";
 
@@ -609,7 +632,14 @@ bool CheckpointCodec::DeserializeCheckpoint(
     next.attractionRaidCount_ = root.GetInt("attractionRaidCount", 0);
     next.bridgeCrossed_ = root.GetBool("bridgeCrossed", false);
     next.watchtowerClimbed_ = root.GetBool("watchtowerClimbed", false);
+    next.signalRestored_ = root.GetBool("signalRestored", false);
     next.nextIdCounter_ = root.GetInt("nextIdCounter", 1);
+    if (const JsonValue* st = root.Find("stats"); st && st->IsObject()) {
+        next.stats_.treesFelled = st->GetInt("treesFelled", 0);
+        next.stats_.wildlifeKilled = st->GetInt("wildlifeKilled", 0);
+        next.stats_.structuresBuilt = st->GetInt("structuresBuilt", 0);
+        next.stats_.deathCount = st->GetInt("deathCount", 0);
+    }
     next.lastCheckpointJson_ = jsonText;
 
     const JsonValue* awObj = root.Find("awakener");
@@ -668,11 +698,25 @@ bool CheckpointCodec::DeserializeCheckpoint(
             ps.gridX = el.GetInt("gridX", 0);
             ps.gridY = el.GetInt("gridY", 0);
             ps.gridZ = el.GetInt("gridZ", 0);
+            ps.facingYawDeg = static_cast<float>(el.GetNumber("facingYawDeg", 0.0));
             ps.durability = static_cast<float>(el.GetNumber("durability", 100.0));
             ps.maxDurability = static_cast<float>(el.GetNumber("maxDurability", 100.0));
             ps.fuelRemainingSec = static_cast<float>(el.GetNumber("fuelRemainingSec", 0.0));
             ps.doorOpen = el.GetBool("doorOpen", false);
+            ps.underConstruction = el.GetBool("underConstruction", false);
+            ps.buildStepsCompleted = el.GetInt("buildStepsCompleted", 0);
+            ps.buildStepsTotal = el.GetInt("buildStepsTotal", 0);
             ps.storedRawMeatCount = el.GetInt("storedRawMeatCount", 0);
+            if (const JsonValue* csArr = el.Find("cookSlots"); csArr && csArr->IsArray()) {
+                for (const auto& cel : csArr->arrVal) {
+                    CookSlot cs;
+                    cs.occupied = cel.GetBool("occupied", false);
+                    cs.cookProgressSec = static_cast<float>(cel.GetNumber("cookProgressSec", 0.0));
+                    cs.cooked = cel.GetBool("cooked", false);
+                    cs.burnt = cel.GetBool("burnt", false);
+                    ps.cookSlots.push_back(cs);
+                }
+            }
             if (const JsonValue* fsArr = el.Find("farmSlots"); fsArr && fsArr->IsArray()) {
                 for (const auto& fel : fsArr->arrVal) {
                     PlantedCrop pc;
@@ -693,12 +737,14 @@ bool CheckpointCodec::DeserializeCheckpoint(
             w.entityId = el.GetString("entityId");
             w.speciesId = el.GetString("speciesId");
             w.position = ReadPosition(el.Find("position"));
+            w.homePosition = ReadPosition(el.Find("homePosition"), w.position);
             w.health = static_cast<float>(el.GetNumber("health", 10.0));
             w.alive = el.GetBool("alive", true);
             w.alerted = el.GetBool("alerted", false);
             w.fleeing = el.GetBool("fleeing", false);
             w.wounded = el.GetBool("wounded", false);
             w.bloodTrailActive = el.GetBool("bloodTrailActive", false);
+            w.skinned = el.GetBool("skinned", false);
             w.respawnAtSec = el.GetNumber("respawnAtSec", 0.0);
             next.wildlife_.push_back(std::move(w));
         }
@@ -713,6 +759,8 @@ bool CheckpointCodec::DeserializeCheckpoint(
             n.position = ReadPosition(el.Find("position"));
             n.harvested = el.GetBool("harvested", false);
             n.respawnAtSec = el.GetNumber("respawnAtSec", 0.0);
+            n.hitsRemaining = el.GetInt("hitsRemaining", 1);
+            n.maxHits = el.GetInt("maxHits", 1);
             next.resourceNodes_.push_back(std::move(n));
         }
     }

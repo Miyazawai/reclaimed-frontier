@@ -977,6 +977,251 @@ def build_wildlife_rabbit():
 
 
 # ---------------------------------------------------------------------------
+# 16-24. Articulated Wildlife Sub-Meshes (Joint pivot at 0,0,0 for UE5 gait)
+# ---------------------------------------------------------------------------
+
+def build_deer_articulated():
+    # Body (hips at (+0.36,+-0.14,0.74) / (-0.36,+-0.15,0.76), neck joint at (+0.44,0,0.90))
+    clear_scene()
+    m_coat = get_mat("DeerCoat", (0.48, 0.31, 0.17, 1.0), 0.80)
+    m_belly = get_mat("AntlerBone", (0.72, 0.65, 0.54, 1.0), 0.72)
+    mats = [m_coat, m_belly]
+    bm = bmesh.new()
+    add_ellipsoid(bm, (0.05, 0.0, 0.84), (0.62, 0.24, 0.25), mat_idx=0)
+    add_ellipsoid(bm, (0.34, 0.0, 0.86), (0.28, 0.23, 0.26), rot_euler=(0, -0.12, 0), mat_idx=0)
+    add_ellipsoid(bm, (-0.34, 0.0, 0.85), (0.27, 0.22, 0.25), rot_euler=(0, 0.12, 0), mat_idx=0)
+    add_ellipsoid(bm, (0.02, 0.0, 0.69), (0.44, 0.16, 0.12), mat_idx=1)
+    add_ellipsoid(bm, (-0.58, 0.0, 0.88), (0.11, 0.08, 0.14), rot_euler=(0, 0.35, 0), mat_idx=1)
+    finalize_and_export("SM_Deer_Body", bm, mats, uv_scale=1.5, edge_split_deg=None)
+
+    # Head + Neck + Antlers (pivoted at neck base 0,0,0 -> corresponding to (0.44, 0, 0.90))
+    clear_scene()
+    m_coat = get_mat("DeerCoat", (0.48, 0.31, 0.17, 1.0), 0.80)
+    m_belly = get_mat("AntlerBone", (0.72, 0.65, 0.54, 1.0), 0.72)
+    m_hoof = get_mat("DarkHoof", (0.10, 0.09, 0.08, 1.0), 0.55)
+    mats = [m_coat, m_belly, m_hoof]
+    bm = bmesh.new()
+    add_cylinder_between(bm, (0.0, 0.0, 0.0), (0.22, 0.0, 0.40), 0.15, 0.10, segs=12, mat_idx=0)
+    add_ellipsoid(bm, (0.28, 0.0, 0.43), (0.16, 0.105, 0.11), rot_euler=(0, 0.18, 0), mat_idx=0)
+    add_cylinder_between(bm, (0.32, 0.0, 0.41), (0.50, 0.0, 0.34), 0.075, 0.042, segs=10, mat_idx=0)
+    add_ellipsoid(bm, (0.51, 0.0, 0.34), (0.03, 0.03, 0.025), mat_idx=2)
+    for sy in (-0.11, 0.11):
+        add_ellipsoid(bm, (0.19, sy, 0.53), (0.05, 0.03, 0.11), rot_euler=(sy * -3.5, -0.35, 0), mat_idx=0)
+    for sy in (-1, 1):
+        p_b = (0.22, sy * 0.06, 0.51)
+        p_m = (0.16, sy * 0.18, 0.72)
+        p_t = (0.24, sy * 0.28, 0.90)
+        add_cylinder_between(bm, p_b, p_m, 0.022, 0.017, segs=8, mat_idx=1)
+        add_cylinder_between(bm, p_m, p_t, 0.017, 0.010, segs=8, mat_idx=1)
+        add_cylinder_between(bm, (0.19, sy * 0.11, 0.60), (0.34, sy * 0.14, 0.73), 0.015, 0.006, segs=8, mat_idx=1)
+        add_cylinder_between(bm, p_m, (0.30, sy * 0.24, 0.84), 0.014, 0.006, segs=8, mat_idx=1)
+    finalize_and_export("SM_Deer_Head", bm, mats, uv_scale=1.5, edge_split_deg=None)
+
+    # Leg (pivoted at hip 0,0,0 extending down to -0.74m hoof)
+    clear_scene()
+    m_coat = get_mat("DeerCoat", (0.48, 0.31, 0.17, 1.0), 0.80)
+    m_hoof = get_mat("DarkHoof", (0.10, 0.09, 0.08, 1.0), 0.55)
+    mats = [m_coat, m_hoof]
+    bm = bmesh.new()
+    add_cylinder_between(bm, (0.0, 0.0, 0.0), (0.03, 0.0, -0.36), 0.075, 0.042, segs=10, mat_idx=0)
+    add_cylinder_between(bm, (0.03, 0.0, -0.36), (0.02, 0.0, -0.70), 0.038, 0.028, segs=10, mat_idx=0)
+    add_cylinder_between(bm, (0.02, 0.0, -0.74), (0.02, 0.0, -0.69), 0.036, 0.030, segs=10, mat_idx=1)
+    finalize_and_export("SM_Deer_Leg", bm, mats, uv_scale=1.5, edge_split_deg=None)
+
+
+def build_wolf_articulated():
+    clear_scene()
+    m_fur = get_mat("WolfFur", (0.28, 0.27, 0.25, 1.0), 0.88)
+    m_light = get_mat("AntlerBone", (0.56, 0.53, 0.49, 1.0), 0.88)
+    m_dark = get_mat("DarkHoof", (0.09, 0.09, 0.09, 1.0), 0.55)
+    mats = [m_fur, m_light, m_dark]
+    bm = bmesh.new()
+    add_ellipsoid(bm, (0.20, 0.0, 0.56), (0.28, 0.21, 0.22), rot_euler=(0, -0.12, 0), mat_idx=0)
+    add_ellipsoid(bm, (-0.18, 0.0, 0.55), (0.30, 0.17, 0.18), mat_idx=0)
+    add_ellipsoid(bm, (0.34, 0.0, 0.62), (0.20, 0.19, 0.20), mat_idx=0)
+    add_ellipsoid(bm, (0.38, 0.0, 0.50), (0.14, 0.13, 0.15), mat_idx=1)
+    add_cylinder_between(bm, (-0.42, 0.0, 0.54), (-0.72, 0.0, 0.34), 0.06, 0.07, segs=10, mat_idx=0)
+    add_cylinder_between(bm, (-0.72, 0.0, 0.34), (-0.82, 0.0, 0.24), 0.065, 0.022, segs=10, mat_idx=2)
+    finalize_and_export("SM_Wolf_Body", bm, mats, uv_scale=1.6, edge_split_deg=None)
+
+    clear_scene()
+    m_fur = get_mat("WolfFur", (0.28, 0.27, 0.25, 1.0), 0.88)
+    m_light = get_mat("AntlerBone", (0.56, 0.53, 0.49, 1.0), 0.88)
+    m_dark = get_mat("DarkHoof", (0.09, 0.09, 0.09, 1.0), 0.55)
+    mats = [m_fur, m_light, m_dark]
+    bm = bmesh.new()
+    add_cylinder_between(bm, (0.0, 0.0, 0.0), (0.18, 0.0, 0.14), 0.15, 0.12, segs=12, mat_idx=0)
+    add_ellipsoid(bm, (0.22, 0.0, 0.16), (0.14, 0.115, 0.11), mat_idx=0)
+    add_cylinder_between(bm, (0.26, 0.0, 0.13), (0.46, 0.0, 0.09), 0.075, 0.042, segs=10, mat_idx=1)
+    add_ellipsoid(bm, (0.47, 0.0, 0.10), (0.025, 0.025, 0.022), mat_idx=2)
+    for sy in (-0.09, 0.09):
+        add_cylinder_between(bm, (0.18, sy, 0.22), (0.20, sy * 1.15, 0.34), 0.042, 0.008, segs=8, mat_idx=0)
+    finalize_and_export("SM_Wolf_Head", bm, mats, uv_scale=1.6, edge_split_deg=None)
+
+    clear_scene()
+    m_fur = get_mat("WolfFur", (0.28, 0.27, 0.25, 1.0), 0.88)
+    m_dark = get_mat("DarkHoof", (0.09, 0.09, 0.09, 1.0), 0.55)
+    mats = [m_fur, m_dark]
+    bm = bmesh.new()
+    add_cylinder_between(bm, (0.0, 0.0, 0.0), (0.02, 0.0, -0.24), 0.072, 0.046, segs=10, mat_idx=0)
+    add_cylinder_between(bm, (0.02, 0.0, -0.24), (0.05, 0.0, -0.46), 0.042, 0.034, segs=10, mat_idx=0)
+    add_ellipsoid(bm, (0.07, 0.0, -0.45), (0.055, 0.040, 0.032), mat_idx=1)
+    finalize_and_export("SM_Wolf_Leg", bm, mats, uv_scale=1.6, edge_split_deg=None)
+
+
+def build_rabbit_articulated():
+    clear_scene()
+    m_fur = get_mat("RabbitFur", (0.46, 0.37, 0.28, 1.0), 0.88)
+    m_tail = get_mat("AntlerBone", (0.80, 0.77, 0.72, 1.0), 0.90)
+    mats = [m_fur, m_tail]
+    bm = bmesh.new()
+    add_ellipsoid(bm, (-0.04, 0.0, 0.14), (0.16, 0.11, 0.11), rot_euler=(0, -0.25, 0), mat_idx=0)
+    add_ellipsoid(bm, (0.08, 0.0, 0.16), (0.10, 0.085, 0.09), mat_idx=0)
+    add_ellipsoid(bm, (-0.19, 0.0, 0.12), (0.045, 0.042, 0.042), mat_idx=1)
+    finalize_and_export("SM_Rabbit_Body", bm, mats, uv_scale=2.2, edge_split_deg=None)
+
+    clear_scene()
+    m_fur = get_mat("RabbitFur", (0.46, 0.37, 0.28, 1.0), 0.88)
+    mats = [m_fur]
+    bm = bmesh.new()
+    add_ellipsoid(bm, (0.04, 0.0, 0.04), (0.075, 0.062, 0.064), mat_idx=0)
+    for sy in (-0.038, 0.038):
+        add_ellipsoid(bm, (0.00, sy, 0.17), (0.024, 0.015, 0.095), rot_euler=(sy * -2.2, -0.22, 0), mat_idx=0)
+    finalize_and_export("SM_Rabbit_Head", bm, mats, uv_scale=2.2, edge_split_deg=None)
+
+    clear_scene()
+    m_fur = get_mat("RabbitFur", (0.46, 0.37, 0.28, 1.0), 0.88)
+    mats = [m_fur]
+    bm = bmesh.new()
+    add_ellipsoid(bm, (0.0, 0.0, -0.04), (0.055, 0.028, 0.055), mat_idx=0)
+    add_ellipsoid(bm, (0.03, 0.0, -0.08), (0.060, 0.025, 0.020), mat_idx=0)
+    finalize_and_export("SM_Rabbit_Leg", bm, mats, uv_scale=2.2, edge_split_deg=None)
+
+
+# ---------------------------------------------------------------------------
+# 25-33. Weapons, Roast Rack, First-Person Action Props & Harvest Debris
+# ---------------------------------------------------------------------------
+
+def build_weapon_bow():
+    clear_scene()
+    m_wood = get_mat("WeatheredTimber", (0.34, 0.22, 0.12, 1.0), 0.78)
+    m_grip = get_mat("CanvasHide", (0.42, 0.31, 0.20, 1.0), 0.86)
+    m_string = get_mat("AntlerBone", (0.78, 0.74, 0.65, 1.0), 0.80)
+    mats = [m_wood, m_grip, m_string]
+    bm = bmesh.new()
+    # Curved vertical D-bow in XY/Z (grip around origin, limbs sweeping -X upward/downward)
+    pts = []
+    for k in range(13):
+        t = (k / 12.0) * 2.0 - 1.0  # -1..+1
+        z = t * 0.62
+        x = -0.17 * (t * t)
+        pts.append((x, 0.0, z))
+    for i in range(len(pts) - 1):
+        r0 = 0.018 - 0.008 * abs((i - 6) / 6.0)
+        r1 = 0.018 - 0.008 * abs((i + 1 - 6) / 6.0)
+        add_cylinder_between(bm, pts[i], pts[i + 1], r0, r1, segs=10, mat_idx=0)
+    add_cylinder_between(bm, (0.0, 0.0, -0.08), (0.0, 0.0, 0.08), 0.022, 0.022, segs=10, mat_idx=1)
+    add_cylinder_between(bm, pts[0], pts[-1], 0.004, 0.004, segs=6, mat_idx=2)
+    finalize_and_export("SM_Weapon_Bow", bm, mats, uv_scale=1.5)
+
+
+def build_weapon_arrow():
+    clear_scene()
+    m_wood = get_mat("WeatheredTimber", (0.40, 0.28, 0.16, 1.0), 0.75)
+    m_bone = get_mat("AntlerBone", (0.85, 0.82, 0.72, 1.0), 0.60)
+    m_fletch = get_mat("DeerCoat", (0.65, 0.25, 0.18, 1.0), 0.85)
+    mats = [m_wood, m_bone, m_fletch]
+    bm = bmesh.new()
+    # Pointing along +X from 0 to +0.72m
+    add_cylinder_between(bm, (0.0, 0.0, 0.0), (0.64, 0.0, 0.0), 0.006, 0.006, segs=8, mat_idx=0)
+    add_cylinder_between(bm, (0.64, 0.0, 0.0), (0.74, 0.0, 0.0), 0.014, 0.001, segs=6, mat_idx=1)
+    for ang in (0.0, 2.094, 4.188):
+        dy = math.cos(ang) * 0.018
+        dz = math.sin(ang) * 0.018
+        add_box(bm, (0.06, dy * 0.5, dz * 0.5), (0.09, 0.003 + abs(dy), 0.003 + abs(dz)), mat_idx=2)
+    finalize_and_export("SM_Weapon_Arrow", bm, mats, uv_scale=2.0)
+
+
+def build_weapon_spear():
+    clear_scene()
+    m_wood = get_mat("WeatheredTimber", (0.32, 0.21, 0.12, 1.0), 0.80)
+    m_stone = get_mat("StoneMasonry", (0.28, 0.29, 0.30, 1.0), 0.62)
+    m_lash = get_mat("CanvasHide", (0.44, 0.34, 0.22, 1.0), 0.86)
+    mats = [m_wood, m_stone, m_lash]
+    bm = bmesh.new()
+    # Spear along +Z from -0.6 to +1.25m (held vertically/angled cleanly)
+    add_cylinder_between(bm, (0.0, 0.0, -0.55), (0.0, 0.0, 1.02), 0.018, 0.015, segs=10, mat_idx=0)
+    add_cylinder_between(bm, (0.0, 0.0, 0.96), (0.0, 0.0, 1.06), 0.022, 0.020, segs=10, mat_idx=2)
+    add_cylinder_between(bm, (0.0, 0.0, 1.04), (0.0, 0.0, 1.24), 0.026, 0.002, segs=6, mat_idx=1)
+    finalize_and_export("SM_Weapon_Spear", bm, mats, uv_scale=1.2)
+
+
+def build_campfire_roast_rack():
+    clear_scene()
+    m_bark = get_mat("BarkThatch", (0.25, 0.17, 0.10, 1.0), 0.88)
+    m_timber = get_mat("WeatheredTimber", (0.32, 0.22, 0.14, 1.0), 0.84)
+    mats = [m_bark, m_timber]
+    bm = bmesh.new()
+    for sx in (-0.68, 0.68):
+        add_cylinder_between(bm, (sx, 0.0, -0.05), (sx, 0.0, 0.72), 0.032, 0.025, segs=8, mat_idx=0)
+        add_cylinder_between(bm, (sx, 0.0, 0.56), (sx, 0.10, 0.74), 0.022, 0.016, segs=8, mat_idx=0)
+    # Crossbar spit spanning X=-0.78..+0.78 at Z=0.66m
+    add_cylinder_between(bm, (-0.78, 0.0, 0.66), (0.78, 0.0, 0.66), 0.018, 0.016, segs=8, mat_idx=1)
+    finalize_and_export("SM_Campfire_RoastRack", bm, mats, uv_scale=1.2)
+
+
+def build_roast_meat():
+    clear_scene()
+    m_meat = get_mat("CanvasHide", (0.68, 0.24, 0.18, 1.0), 0.58)
+    m_bone = get_mat("AntlerBone", (0.85, 0.82, 0.74, 1.0), 0.65)
+    mats = [m_meat, m_bone]
+    bm = bmesh.new()
+    add_ellipsoid(bm, (0.0, 0.0, 0.0), (0.14, 0.085, 0.075), mat_idx=0)
+    add_cylinder_between(bm, (-0.18, 0.0, 0.0), (0.18, 0.0, 0.0), 0.012, 0.012, segs=8, mat_idx=1)
+    finalize_and_export("SM_RoastMeat", bm, mats, uv_scale=2.0)
+
+
+def build_water_canteen():
+    clear_scene()
+    m_hide = get_mat("CanvasHide", (0.38, 0.27, 0.17, 1.0), 0.84)
+    m_iron = get_mat("ForgedIron", (0.20, 0.21, 0.23, 1.0), 0.42, metallic=0.80)
+    mats = [m_hide, m_iron]
+    bm = bmesh.new()
+    add_ellipsoid(bm, (0.0, 0.0, 0.0), (0.08, 0.05, 0.10), mat_idx=0)
+    add_cylinder_between(bm, (0.0, 0.0, 0.09), (0.0, 0.0, 0.14), 0.022, 0.020, segs=10, mat_idx=1)
+    finalize_and_export("SM_WaterCanteen", bm, mats, uv_scale=2.5)
+
+
+def build_bandage_roll():
+    clear_scene()
+    m_cloth = get_mat("AntlerBone", (0.88, 0.85, 0.78, 1.0), 0.90)
+    mats = [m_cloth]
+    bm = bmesh.new()
+    add_cylinder_between(bm, (0.0, 0.0, -0.05), (0.0, 0.0, 0.05), 0.045, 0.045, segs=14, mat_idx=0)
+    add_box(bm, (0.06, 0.0, 0.0), (0.11, 0.008, 0.09), mat_idx=0)
+    finalize_and_export("SM_BandageRoll", bm, mats, uv_scale=2.5)
+
+
+def build_wood_chip_and_log():
+    clear_scene()
+    m_timber = get_mat("WeatheredTimber", (0.58, 0.44, 0.26, 1.0), 0.82)
+    mats = [m_timber]
+    bm = bmesh.new()
+    add_box(bm, (0.0, 0.0, 0.0), (0.12, 0.04, 0.015), mat_idx=0)
+    finalize_and_export("SM_WoodChip", bm, mats, uv_scale=2.0)
+
+    clear_scene()
+    m_bark = get_mat("BarkThatch", (0.24, 0.17, 0.11, 1.0), 0.90)
+    m_cut = get_mat("WeatheredTimber", (0.62, 0.46, 0.28, 1.0), 0.78)
+    mats = [m_bark, m_cut]
+    bm = bmesh.new()
+    add_cylinder_between(bm, (-0.75, 0.0, 0.16), (0.75, 0.0, 0.16), 0.16, 0.15, segs=12, mat_idx=0)
+    add_cylinder_between(bm, (-0.76, 0.0, 0.16), (-0.74, 0.0, 0.16), 0.145, 0.145, segs=12, mat_idx=1)
+    add_cylinder_between(bm, (0.74, 0.0, 0.16), (0.76, 0.0, 0.16), 0.135, 0.135, segs=12, mat_idx=1)
+    finalize_and_export("SM_FelledLog", bm, mats, uv_scale=0.9)
+
+
+# ---------------------------------------------------------------------------
 # Entry Point
 # ---------------------------------------------------------------------------
 
@@ -997,6 +1242,17 @@ def main():
         build_wildlife_deer,
         build_wildlife_wolf,
         build_wildlife_rabbit,
+        build_deer_articulated,
+        build_wolf_articulated,
+        build_rabbit_articulated,
+        build_weapon_bow,
+        build_weapon_arrow,
+        build_weapon_spear,
+        build_campfire_roast_rack,
+        build_roast_meat,
+        build_water_canteen,
+        build_bandage_roll,
+        build_wood_chip_and_log,
     ]
     for fn in builders:
         fn()

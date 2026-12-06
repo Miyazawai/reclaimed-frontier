@@ -14,6 +14,15 @@ class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+UENUM(BlueprintType)
+enum class EEquippedWeapon : uint8
+{
+    Hatchet = 0,
+    Spear,
+    Bow,
+    Torch
+};
+
 UCLASS()
 class RECLAIMEDFRONTIER_API AReclaimedFrontierCharacter : public ACharacter
 {
@@ -27,10 +36,21 @@ public:
     virtual void Landed(const FHitResult& Hit) override;
 
     void SyncVisualStateToSession();
+    void EquipWeaponMode(EEquippedWeapon NewMode);
+    void TriggerFirstPersonAction(const FString& ActionTag);
+    void ToggleBuildModeForWheel();
+    void UseConsumableFromHud(const char* ItemId, const TCHAR* Label, int32 SlotIdx);
 
     const FString& GetContextPrompt() const { return ContextPrompt; }
     const FString& GetActiveBlueprintId() const { return BuildBlueprints[BuildIndex]; }
     bool IsBuildPreviewActive() const { return bBuildPreviewActive; }
+    bool IsGhostBuildMode() const { return bGhostConstructionMode; }
+    float GetBuildYawDeg() const { return BuildYawDeg; }
+    bool IsClimbingLadder() const { return bIsClimbingLadder; }
+    bool IsAimingBow() const { return bIsAimingBow; }
+    bool IsBlockingMelee() const { return bIsBlockingMelee; }
+    float GetBowDrawFrac() const { return BowDrawFrac; }
+    EEquippedWeapon GetEquippedWeapon() const { return EquippedWeapon; }
     int32 GetActiveHotbarSlot() const { return ActiveHotbarSlot; }
     UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
 
@@ -46,13 +66,27 @@ private:
         BridgeGap,
         BridgeRelic,
         Archive,
+        GhostStructure,
+        CampfireCook,
         FarmPlot,
         PassiveStation,
         Doorway,
+        StuckArrow,
         ResourceNode,
+        WildlifeCarcass,
         Wildlife,
         CreekWater,
         ForageFallback
+    };
+
+    enum class EFirstPersonAnim : uint8
+    {
+        None = 0,
+        Eat,
+        DrinkCanteen,
+        WrapBandage,
+        RubFire,
+        MeleeHeavy
     };
 
     struct FInteractCandidate
@@ -62,6 +96,7 @@ private:
         FString ExtraLabel;
         FString PromptText;
         float DistM = 0.0f;
+        int32 ExtraIndex = INDEX_NONE;
     };
 
     UPROPERTY(VisibleAnywhere, Category="Camera")
@@ -75,6 +110,12 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category="Visuals")
     TObjectPtr<UStaticMeshComponent> HeldFlameMesh;
+
+    UPROPERTY(VisibleAnywhere, Category="Visuals")
+    TObjectPtr<UStaticMeshComponent> HeldArrowMesh;
+
+    UPROPERTY(VisibleAnywhere, Category="Visuals")
+    TObjectPtr<UStaticMeshComponent> BreathVaporMesh;
 
     UPROPERTY(VisibleAnywhere, Category="Visuals")
     TObjectPtr<UStaticMeshComponent> BuildGhostMesh;
@@ -108,23 +149,49 @@ private:
     TArray<FString> BuildBlueprints;
     int32 BuildIndex = 0;
     bool bBuildPreviewActive = false;
+    bool bGhostConstructionMode = false;
+    float BuildYawDeg = 0.0f;
 
     TArray<FString> QuickCraftOrder;
     int32 CraftIndex = 0;
     int32 ActiveHotbarSlot = 0;
+    EEquippedWeapon EquippedWeapon = EEquippedWeapon::Hatchet;
 
     bool bWasFalling = false;
     float PeakAirZ = 0.0f;
     float PromptAccum = 0.0f;
     float StrideAccum = 0.0f;
+    float SplashAccum = 0.0f;
     float SwingTimer = 0.0f;
     float WalkBobPhase = 0.0f;
     float BreathTime = 0.0f;
+    float ColdBreathCycle = 0.0f;
     float SwayYaw = 0.0f;
     float SwayPitch = 0.0f;
     float CrouchEyeOffset = 0.0f;
     float CameraKickRoll = 0.0f;
     float CameraKickPitch = 0.0f;
+    float HitStopRemainingRealSec = 0.0f;
+    float CurrentFov = 90.0f;
+
+    // 1B First-person action animations
+    EFirstPersonAnim ActiveFpAnim = EFirstPersonAnim::None;
+    float FpAnimTimer = 0.0f;
+    float FpAnimDuration = 0.8f;
+
+    // 1C Continuous vertical ladder climb
+    bool bIsClimbingLadder = false;
+    float LadderRungAccumCm = 0.0f;
+    float LadderMinZ = 0.0f;
+    float LadderMaxZ = 0.0f;
+
+    // 2A Bow aim & melee block/heavy
+    bool bIsAimingBow = false;
+    bool bIsBlockingMelee = false;
+    bool bPrimaryHeld = false;
+    float PrimaryHoldSec = 0.0f;
+    float BowDrawFrac = 0.0f;
+
     bool bWasNight = false;
     FVector PrevTickLoc = FVector::ZeroVector;
     FString ContextPrompt;
@@ -133,11 +200,16 @@ private:
     AReclaimedFrontierHUD* GetRFHUD() const;
     FInteractCandidate FindNearestInteractable() const;
     bool IsBlueprintAffordable(const FString& BpId) const;
+    FVector ComputeBuildSnappedPosCm(const FString& BpId, int32& OutGridX, int32& OutGridY, int32& OutGridZ, float& OutYawDeg) const;
     void UpdateBuildGhost();
     void UpdateHeldGearVisual(float DeltaSeconds);
     void UpdateAmbientAudioAndContext(float DeltaSeconds);
     void LoadAudioAndGearAssets();
     void PlayFoley2D(USoundBase* Sound, float Volume = 0.7f);
+    void ApplyHitStop(float RealSec = 0.045f);
+    void ExitLadderClimb(bool bAtTop);
+    void FireBowArrow();
+    void PerformMeleeStrike(bool bHeavy);
 
     void MoveForward(float Value);
     void MoveRight(float Value);
@@ -149,9 +221,17 @@ private:
     void ToggleCrouchAction();
     void ToggleTorchAction();
     void InteractAction();
-    void PrimaryAction();
-    void CancelBuildAction();
+    void PrimaryActionPressed();
+    void PrimaryActionReleased();
+    void SecondaryActionPressed();
+    void SecondaryActionReleased();
     void TogglePauseAction();
+    void ToggleInventoryAction();
+    void QuickWheelPressed();
+    void QuickWheelReleased();
+    void RotateBuildLeftAction();
+    void RotateBuildRightAction();
+    void ToggleGhostBuildAction();
     void CycleBlueprintAction();
     void PlaceStructureAction();
     void DismantleNearestAction();
