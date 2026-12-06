@@ -48,6 +48,8 @@ struct FStructureVisualGroup
 {
     TArray<TObjectPtr<UStaticMeshComponent>> Parts;
     TArray<TObjectPtr<UStaticMeshComponent>> CropPlants;
+    TArray<TObjectPtr<UStaticMeshComponent>> SmokePlanes;
+    TArray<FVector> SmokeBaseLocs;
     TObjectPtr<UPointLightComponent> Light = nullptr;
     TObjectPtr<UAudioComponent> LoopAudio = nullptr;
     TObjectPtr<UStaticMeshComponent> DoorPanel = nullptr;
@@ -213,6 +215,14 @@ private:
     TArray<TObjectPtr<UStaticMeshComponent>> RainStreakPlanes;
 
     UPROPERTY()
+    TArray<TObjectPtr<UStaticMeshComponent>> DustMotePlanes;
+
+    UPROPERTY()
+    TArray<FVector> DustMoteBasePos;
+
+    void BuildForestDustMotes();
+
+    UPROPERTY()
     TArray<TObjectPtr<UAudioComponent>> CreekAudioComps;
 
     UPROPERTY()
@@ -330,6 +340,8 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> TerrainMat;
     UPROPERTY() TObjectPtr<UMaterialInterface> WaterMat;
     UPROPERTY() TObjectPtr<UMaterialInterface> FlameMat;
+    UPROPERTY() TObjectPtr<UMaterialInterface> SmokeMat;
+    UPROPERTY() TObjectPtr<UMaterialInterface> DustMoteMat;
     UPROPERTY() TObjectPtr<UMaterialInterface> GhostMasterMat;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RainStreakMat;
 

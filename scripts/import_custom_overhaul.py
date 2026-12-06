@@ -248,12 +248,12 @@ def make_slot_palette(master):
             "MI_Custom_Timber", master,
             "/Game/Assets/Textures/brown_planks_04_Diffuse",
             "/Game/Assets/Textures/brown_planks_04_nor_gl",
-            tint=(0.82, 0.72, 0.60, 1.0), rough=0.84, metal=0.0),
+            tint=(0.56, 0.46, 0.36, 1.0), rough=0.86, metal=0.0),
         "roofshingles": get_or_make_pbr_mi(
             "MI_Custom_RoofShingles", master,
             "/Game/Assets/Textures/brown_planks_04_Diffuse",
             "/Game/Assets/Textures/brown_planks_04_nor_gl",
-            tint=(0.45, 0.39, 0.34, 1.0), rough=0.88, metal=0.0),
+            tint=(0.24, 0.20, 0.17, 1.0), rough=0.88, metal=0.0),
         "barkthatch": get_or_make_pbr_mi(
             "MI_Custom_BarkThatch", master,
             "/Game/Assets/Textures/bark_brown_02_Diffuse",
@@ -390,7 +390,7 @@ def fix_remaining_nanite_flags():
     SMALL_PROP_HINTS = (
         "power_box", "security_light", "covered_car", "military_crate", "ammo_box",
         "medical_box", "metal_toolbox", "hatchet", "handsaw", "stone_fire_pit",
-        "pot_enamel", "woodentable", "cross_pein_hammer", "ceramic_pot",
+        "pot_enamel", "woodentable", "cross_pein_hammer", "ceramic_pot", "planter_box",
         "modular_fort", "modular_wooden_pier", "concrete_road_barrier", "roller_shutter", "rollershutter",
     )
     for asset_path in eal.list_assets("/Game/Assets/Meshes", recursive=True):

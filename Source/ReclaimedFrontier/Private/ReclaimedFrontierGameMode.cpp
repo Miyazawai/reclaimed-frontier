@@ -287,8 +287,9 @@ void AReclaimedFrontierGameMode::PopulateShowcaseValley()
     Session->SpawnWildlife("wild_rabbit", { -4.0f, -191.0f, 0.0f }, "rabbit_south_hero");
     Session->SpawnWildlife("wild_wolf",   { 18.0f, 192.0f, 0.0f },  "wolf_north_hero");
 
-    // Advance cleanly so crops sprout while keeping bright sunlit daylight phase
-    Session->Tick(1400.0f);
+    // Advance 1 full day + ~16% morning light so crops sprout AND raking sunbeams clear the tall canopy into campyards
+    const float DayLenSec = FMath::Max(60.0f, Session->GetRegistry().tuning.dayLengthRealMinutes * 60.0f);
+    Session->Tick(DayLenSec * 1.16f);
 
     if (ValleyWorld)
     {

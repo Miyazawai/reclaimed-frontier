@@ -135,14 +135,15 @@ ARiverValleyWorld::ARiverValleyWorld()
 
     SunLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("SunLight"));
     SunLight->SetupAttachment(RootScene);
-    SunLight->SetRelativeRotation(FRotator(-22.0f, -38.0f, 0.0f));
-    SunLight->Intensity = 9.2f;
+    SunLight->SetRelativeRotation(FRotator(-28.0f, -38.0f, 0.0f));
+    SunLight->Intensity = 8.4f;
+    SunLight->SetLightColor(FLinearColor(1.0f, 0.84f, 0.64f));
     SunLight->bAtmosphereSunLight = true;
-    SunLight->SetVolumetricScatteringIntensity(2.15f);
+    SunLight->SetVolumetricScatteringIntensity(3.6f);
     SunLight->bEnableLightShaftOcclusion = true;
     SunLight->bEnableLightShaftBloom = true;
-    SunLight->BloomScale = 0.24f;
-    SunLight->BloomThreshold = 0.62f;
+    SunLight->BloomScale = 0.28f;
+    SunLight->BloomThreshold = 0.55f;
 
     SkyAtmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("SkyAtmosphere"));
     SkyAtmosphere->SetupAttachment(RootScene);
@@ -153,15 +154,16 @@ ARiverValleyWorld::ARiverValleyWorld()
     SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
     SkyLight->SetupAttachment(RootScene);
     SkyLight->bRealTimeCapture = true;
-    SkyLight->Intensity = 1.25f;
+    SkyLight->Intensity = 1.45f;
 
     ValleyFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("ValleyFog"));
     ValleyFog->SetupAttachment(RootScene);
-    ValleyFog->SetFogDensity(0.0022f);
-    ValleyFog->SetFogHeightFalloff(0.062f);
+    ValleyFog->SetFogDensity(0.0042f);
+    ValleyFog->SetFogHeightFalloff(0.058f);
     ValleyFog->SetVolumetricFog(true);
-    ValleyFog->SetVolumetricFogScatteringDistribution(0.78f);
-    ValleyFog->SetVolumetricFogExtinctionScale(1.25f);
+    ValleyFog->SetVolumetricFogScatteringDistribution(0.82f);
+    ValleyFog->SetVolumetricFogExtinctionScale(1.45f);
+    ValleyFog->SetVolumetricFogDistance(14000.0f);
 
     PostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostProcess"));
     PostProcess->SetupAttachment(RootScene);
@@ -169,15 +171,23 @@ ARiverValleyWorld::ARiverValleyWorld()
     PostProcess->Settings.bOverride_AutoExposureMinBrightness = true;
     PostProcess->Settings.AutoExposureMinBrightness = 0.30f;
     PostProcess->Settings.bOverride_AutoExposureMaxBrightness = true;
-    PostProcess->Settings.AutoExposureMaxBrightness = 2.6f;
+    PostProcess->Settings.AutoExposureMaxBrightness = 2.10f;
+    PostProcess->Settings.bOverride_AutoExposureBias = true;
+    PostProcess->Settings.AutoExposureBias = 0.32f;
     PostProcess->Settings.bOverride_BloomIntensity = true;
-    PostProcess->Settings.BloomIntensity = 0.24f;
+    PostProcess->Settings.BloomIntensity = 0.32f;
     PostProcess->Settings.bOverride_VignetteIntensity = true;
-    PostProcess->Settings.VignetteIntensity = 0.16f;
+    PostProcess->Settings.VignetteIntensity = 0.22f;
+    PostProcess->Settings.bOverride_AmbientOcclusionIntensity = true;
+    PostProcess->Settings.AmbientOcclusionIntensity = 0.75f;
     PostProcess->Settings.bOverride_ColorSaturation = true;
-    PostProcess->Settings.ColorSaturation = FVector4(1.06f, 1.07f, 1.03f, 1.0f);
+    PostProcess->Settings.ColorSaturation = FVector4(0.92f, 0.97f, 0.93f, 1.0f);
     PostProcess->Settings.bOverride_ColorContrast = true;
-    PostProcess->Settings.ColorContrast = FVector4(1.07f, 1.07f, 1.07f, 1.0f);
+    PostProcess->Settings.ColorContrast = FVector4(1.09f, 1.09f, 1.09f, 1.0f);
+    PostProcess->Settings.bOverride_ColorGainShadows = true;
+    PostProcess->Settings.ColorGainShadows = FVector4(0.94f, 0.99f, 1.03f, 1.0f);
+    PostProcess->Settings.bOverride_ColorGainHighlights = true;
+    PostProcess->Settings.ColorGainHighlights = FVector4(1.05f, 0.99f, 0.92f, 1.0f);
 
     CryoVaultBeaconLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CryoVaultBeaconLight"));
     CryoVaultBeaconLight->SetupAttachment(RootScene);
@@ -208,6 +218,7 @@ void ARiverValleyWorld::BeginPlay()
     BuildForestAndRocksHISM();
     BuildLandmarksAndArchives();
     BuildRainRig();
+    BuildForestDustMotes();
 }
 
 void ARiverValleyWorld::Tick(float DeltaSeconds)
@@ -219,8 +230,40 @@ void ARiverValleyWorld::Tick(float DeltaSeconds)
     {
         if (Pair.Value.Light && Pair.Value.Light->IsVisible())
         {
-            const float Flicker = 1.0f + 0.14f * FMath::Sin(VisualTimeAccum * 13.7f + static_cast<float>(GetTypeHash(Pair.Key) % 17));
-            Pair.Value.Light->SetIntensity(4200.0f * Flicker);
+            const float Flicker = 1.0f + 0.16f * FMath::Sin(VisualTimeAccum * 13.7f + static_cast<float>(GetTypeHash(Pair.Key) % 17));
+            Pair.Value.Light->SetIntensity(8500.0f * Flicker);
+        }
+        const bool bSmoking = Pair.Value.Light && Pair.Value.Light->IsVisible();
+        for (int32 s = 0; s < Pair.Value.SmokePlanes.Num(); ++s)
+        {
+            if (UStaticMeshComponent* Smk = Pair.Value.SmokePlanes[s])
+            {
+                Smk->SetVisibility(bSmoking);
+                if (bSmoking && s < Pair.Value.SmokeBaseLocs.Num())
+                {
+                    const float Phase = FMath::Fmod(VisualTimeAccum * 0.24f + s * 0.25f, 1.0f);
+                    FVector Loc = Pair.Value.SmokeBaseLocs[s];
+                    Loc.Z += Phase * 220.0f;
+                    Loc.X += FMath::Sin(VisualTimeAccum * 0.8f + s * 2.1f) * (12.0f + Phase * 26.0f);
+                    Loc.Y += FMath::Cos(VisualTimeAccum * 0.6f + s * 1.4f) * (10.0f + Phase * 18.0f);
+                    const float Grow = FMath::Lerp(0.32f, 0.88f, Phase);
+                    Smk->SetWorldLocationAndRotation(Loc, FRotator(90.0f, VisualTimeAccum * 12.0f + s * 45.0f, 0.0f));
+                    Smk->SetWorldScale3D(FVector(Grow));
+                }
+            }
+        }
+    }
+
+    for (int32 m = 0; m < DustMotePlanes.Num(); ++m)
+    {
+        if (DustMotePlanes[m] && m < DustMoteBasePos.Num())
+        {
+            FVector Loc = DustMoteBasePos[m];
+            const float F = static_cast<float>(m);
+            Loc.X += FMath::Sin(VisualTimeAccum * 0.42f + F * 1.3f) * 85.0f;
+            Loc.Y += FMath::Cos(VisualTimeAccum * 0.36f + F * 0.9f) * 85.0f;
+            Loc.Z += FMath::Sin(VisualTimeAccum * 0.65f + F * 1.7f) * 45.0f;
+            DustMotePlanes[m]->SetWorldLocationAndRotation(Loc, FRotator(90.0f, F * 27.0f + VisualTimeAccum * 8.0f, 0.0f));
         }
     }
 
@@ -441,6 +484,8 @@ void ARiverValleyWorld::LoadAssets()
     TerrainMat         = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_RiverValley_Terrain.M_RiverValley_Terrain"));
     WaterMat           = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_RiverWater_Flowing.M_RiverWater_Flowing"));
     FlameMat           = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_FlameEmissive.M_FlameEmissive"));
+    SmokeMat           = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_CampSmoke.M_CampSmoke"));
+    DustMoteMat        = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_ForestDustMote.M_ForestDustMote"));
     GhostMasterMat     = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_BuildGhost.M_BuildGhost"));
 
     MI_ConcreteMoss    = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/MI_ConcreteMoss.MI_ConcreteMoss"));
@@ -744,24 +789,44 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
 
     FRandomStream Rng(20260401);
 
-    auto IsBlockedClearing = [](float Xm, float Ym, float MinCreekClearM = 12.5f) {
+    auto IsTreeBlocked = [](float Xm, float Ym, float MinCreekClearM = 11.5f) {
         // Water channel
         const float CreekY = 12.0f * FMath::Sin(Xm * 0.015f);
         if (FMath::Abs(Ym - CreekY) < MinCreekClearM) return true;
-        // Cryo-Vault compound + camera pockets
-        if (FMath::Sqrt(Xm * Xm + (Ym + 204.0f) * (Ym + 204.0f)) < 13.5f) return true;
-        if (FMath::Sqrt((Xm - 9.0f) * (Xm - 9.0f) + (Ym + 188.0f) * (Ym + 188.0f)) < 8.5f) return true;
-        if (FMath::Sqrt((Xm + 19.0f) * (Xm + 19.0f) + (Ym + 220.0f) * (Ym + 220.0f)) < 6.5f) return true;
-        // Watchtower ridge deck + showcase camera pocket
-        if (FMath::Sqrt((Xm + 160.0f) * (Xm + 160.0f) + (Ym + 60.0f) * (Ym + 60.0f)) < 16.0f) return true;
-        if (FMath::Sqrt((Xm + 178.0f) * (Xm + 178.0f) + (Ym + 82.0f) * (Ym + 82.0f)) < 9.0f) return true;
-        // Creek showcase camera & bridge showcase camera pockets
-        if (FMath::Sqrt((Xm + 41.0f) * (Xm + 41.0f) + (Ym + 13.5f) * (Ym + 13.5f)) < 8.5f) return true;
-        if (FMath::Sqrt((Xm + 16.5f) * (Xm + 16.5f) + (Ym + 10.5f) * (Ym + 10.5f)) < 7.5f) return true;
-        // Collapsed highway corridor & North Homestead clearing + camera pocket
-        if (FMath::Abs(Xm) < 10.5f && Ym > -52.0f && Ym < 198.0f) return true;
-        if (FMath::Sqrt((Xm - 24.0f) * (Xm - 24.0f) + (Ym - 181.0f) * (Ym - 181.0f)) < 13.5f) return true;
-        if (FMath::Sqrt((Xm - 11.0f) * (Xm - 11.0f) + (Ym - 163.0f) * (Ym - 163.0f)) < 7.0f) return true;
+        // Tight clearings right around structures & sightlines so trees press close
+        if (FMath::Sqrt(Xm * Xm + (Ym + 205.5f) * (Ym + 205.5f)) < 8.5f) return true;
+        if (FMath::Sqrt((Xm - 5.0f) * (Xm - 5.0f) + (Ym + 190.5f) * (Ym + 190.5f)) < 7.2f) return true;
+        if (FMath::Sqrt((Xm + 160.0f) * (Xm + 160.0f) + (Ym + 60.0f) * (Ym + 60.0f)) < 7.5f) return true;
+        if (FMath::Sqrt((Xm + 143.5f) * (Xm + 143.5f) + (Ym + 73.5f) * (Ym + 73.5f)) < 6.0f) return true;
+        // Creek & bridge showcase camera pockets
+        if (FMath::Sqrt((Xm + 41.0f) * (Xm + 41.0f) + (Ym + 13.5f) * (Ym + 13.5f)) < 7.5f) return true;
+        if (FMath::Sqrt((Xm + 16.5f) * (Xm + 16.5f) + (Ym + 10.5f) * (Ym + 10.5f)) < 6.5f) return true;
+        // Collapsed highway roadway & North Homestead yard
+        if (FMath::Abs(Xm) < 7.2f && Ym > -48.0f && Ym < 194.0f) return true;
+        if (FMath::Sqrt((Xm - 24.0f) * (Xm - 24.0f) + (Ym - 181.0f) * (Ym - 181.0f)) < 10.2f) return true;
+        if (FMath::Sqrt((Xm - 18.5f) * (Xm - 18.5f) + (Ym - 169.0f) * (Ym - 169.0f)) < 5.5f) return true;
+        return false;
+    };
+
+    auto IsGroundClutterBlocked = [](float Xm, float Ym, float MinCreekClearM = 9.5f) {
+        const float CreekY = 12.0f * FMath::Sin(Xm * 0.015f);
+        if (FMath::Abs(Ym - CreekY) < MinCreekClearM) return true;
+        // Only clear tight footprints on bunker apron, firepits, tower interior, cabin floor & bridge asphalt
+        if (FMath::Sqrt(Xm * Xm + (Ym + 207.5f) * (Ym + 207.5f)) < 5.2f) return true; // Cryo-Vault entrance apron
+        if (FMath::Sqrt((Xm - 2.0f) * (Xm - 2.0f) + (Ym + 194.0f) * (Ym + 194.0f)) < 2.2f) return true; // South campfire
+        if (FMath::Sqrt((Xm + 4.8f) * (Xm + 4.8f) + (Ym + 199.0f) * (Ym + 199.0f)) < 2.3f) return true; // Lean-to
+        if (FMath::Sqrt((Xm - 6.2f) * (Xm - 6.2f) + (Ym + 189.5f) * (Ym + 189.5f)) < 2.5f) return true; // Camera lens pocket
+        if (FMath::Sqrt((Xm + 160.0f) * (Xm + 160.0f) + (Ym + 60.0f) * (Ym + 60.0f)) < 2.9f) return true; // Watchtower base piers
+        if (FMath::Sqrt((Xm + 157.5f) * (Xm + 157.5f) + (Ym + 60.0f) * (Ym + 60.0f)) < 2.0f) return true; // Ladder base
+        if (FMath::Abs(Xm) < 4.5f && Ym > -48.0f && Ym < 194.0f) return true; // Bridge deck
+        // North Homestead stations & log cabin interior
+        if (FMath::Sqrt((Xm - 24.0f) * (Xm - 24.0f) + (Ym - 182.0f) * (Ym - 182.0f)) < 3.4f) return true;
+        if (FMath::Sqrt((Xm - 18.0f) * (Xm - 18.0f) + (Ym - 179.0f) * (Ym - 179.0f)) < 1.8f) return true;
+        if (FMath::Sqrt((Xm - 29.0f) * (Xm - 29.0f) + (Ym - 184.0f) * (Ym - 184.0f)) < 2.4f) return true;
+        if (FMath::Sqrt((Xm - 32.0f) * (Xm - 32.0f) + (Ym - 181.0f) * (Ym - 181.0f)) < 1.8f) return true;
+        if (FMath::Sqrt((Xm - 29.0f) * (Xm - 29.0f) + (Ym - 177.0f) * (Ym - 177.0f)) < 1.8f) return true;
+        if (FMath::Sqrt((Xm - 20.0f) * (Xm - 20.0f) + (Ym - 184.0f) * (Ym - 184.0f)) < 1.8f) return true;
+        if (FMath::Sqrt((Xm - 17.0f) * (Xm - 17.0f) + (Ym - 174.0f) * (Ym - 174.0f)) < 2.2f) return true;
         return false;
     };
 
@@ -772,11 +837,11 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         for (int32 i = 0; i < Count; ++i)
         {
             float Xm = 0.0f, Ym = 0.0f;
-            if (bDenseSkyline && (i % 3 == 0))
+            if (bDenseSkyline && (i % 2 == 0))
             {
-                // Continuous 360-degree mountain ridge forest wall so zero bald skylines exist
+                // Thick 360-degree mountain ridge conifer wall so zero bald skylines show
                 const float Ang = Rng.FRandRange(0.0f, 2.0f * PI);
-                const float Rad = Rng.FRandRange(195.0f, 465.0f);
+                const float Rad = Rng.FRandRange(165.0f, 470.0f);
                 Xm = FMath::Cos(Ang) * Rad;
                 Ym = FMath::Sin(Ang) * Rad - 10.0f;
             }
@@ -793,7 +858,7 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
             }
 
             const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.10f || IsBlockedClearing(Xm, Ym, 12.0f)) continue;
+            if (Zm < -0.10f || IsTreeBlocked(Xm, Ym, 11.5f)) continue;
 
             const float S = Rng.FRandRange(ScaleMin, ScaleMax);
             const FRotator Rot(Rng.FRandRange(-2.5f, 2.5f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-2.5f, 2.5f));
@@ -801,40 +866,49 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         }
     };
 
-    // 1. Dense Multi-Story Primeval Forest Canopy (~6,700 trees covering slopes, clearings & 360 skyline)
-    ScatterCanopyRing(TallConiferHISM,   1250, 0.36f, 0.90f, 1.48f, 16.0f, true);
-    ScatterCanopyRing(PineTreeHISM,      1150, 0.36f, 0.90f, 1.52f, 16.0f, true);
-    ScatterCanopyRing(MedConiferHISM,    1100, 0.48f, 0.85f, 1.38f, 12.0f, true);
-    ScatterCanopyRing(PineMedHISM,        900, 0.48f, 0.85f, 1.35f, 12.0f, false);
-    ScatterCanopyRing(BroadleafTreeHISM,  650, 0.50f, 1.05f, 1.65f, 14.0f, true);
-    ScatterCanopyRing(SecondaryTreeHISM,  550, 0.52f, 0.95f, 1.45f, 12.0f, false);
-    ScatterCanopyRing(JacarandaHISM,      220, 0.45f, 0.55f, 0.92f, 14.0f, false);
-    ScatterCanopyRing(SaplingHISM,        450, 0.65f, 1.15f, 2.15f,  6.0f, false);
-    ScatterCanopyRing(PineSaplingHISM,    450, 0.65f, 1.15f, 2.10f,  6.0f, false);
+    // 1. Dense Multi-Story Primeval Conifer Canopy (~9,200+ trees covering slopes, clearings & 360 skyline)
+    ScatterCanopyRing(TallConiferHISM,   2100, 0.34f, 0.92f, 1.56f, 16.0f, true);
+    ScatterCanopyRing(PineTreeHISM,      1950, 0.34f, 0.92f, 1.58f, 16.0f, true);
+    ScatterCanopyRing(MedConiferHISM,    1750, 0.44f, 0.85f, 1.42f, 12.0f, true);
+    ScatterCanopyRing(PineMedHISM,       1200, 0.46f, 0.85f, 1.38f, 12.0f, true);
+    ScatterCanopyRing(BroadleafTreeHISM,  700, 0.50f, 1.05f, 1.65f, 14.0f, true);
+    ScatterCanopyRing(SecondaryTreeHISM,  600, 0.52f, 0.95f, 1.45f, 12.0f, false);
+    ScatterCanopyRing(JacarandaHISM,      180, 0.45f, 0.55f, 0.92f, 14.0f, false);
+    ScatterCanopyRing(SaplingHISM,        550, 0.65f, 1.15f, 2.25f,  6.0f, false);
+    ScatterCanopyRing(PineSaplingHISM,    550, 0.65f, 1.15f, 2.20f,  6.0f, false);
 
-    // 2. Dense Forest Undergrowth: Shrubs, Ferns, Broadleaf Plants & Mossy Rocks (~14,000+ instances)
+    // 2. Dense Forest Undergrowth & Hero-Zone Wild Ground Carpet (ZERO bald green lawns)
     auto ScatterUndergrowth = [&](UHierarchicalInstancedStaticMeshComponent* Comp, int32 Count,
-                                  float ScaleMin, float ScaleMax, float SinkCm, bool bBankBiased) {
+                                  float ScaleMin, float ScaleMax, float SinkCm, bool bBankBiased, bool bSolidObstacle = false) {
         if (!Comp || !Comp->GetStaticMesh()) return;
         for (int32 i = 0; i < Count; ++i)
         {
-            const int32 Zone = i % 4;
+            const int32 Zone = i % 5;
             float Xm = 0.0f, Ym = 0.0f;
             if (Zone == 0)
             {
-                Xm = Rng.FRandRange(-78.0f, 78.0f);
-                Ym = Rng.FRandRange(-252.0f, -135.0f);
+                // Cryo-Vault Clearing Perimeter & Wild Fringe
+                Xm = Rng.FRandRange(-42.0f, 42.0f);
+                Ym = Rng.FRandRange(-235.0f, -155.0f);
             }
-            else if (Zone == 1 || (bBankBiased && Zone == 2))
+            else if (Zone == 1)
             {
+                // West Watchtower Forested Ridge & Slope
+                Xm = Rng.FRandRange(-195.0f, -125.0f);
+                Ym = Rng.FRandRange(-95.0f, -25.0f);
+            }
+            else if (Zone == 2 || (bBankBiased && Zone == 3))
+            {
+                // Creek Shoreline Marshes & Bridge Embankments
                 Xm = Rng.FRandRange(-135.0f, 135.0f);
                 const float Side = (i % 2 == 0) ? 1.0f : -1.0f;
-                Ym = 12.0f * FMath::Sin(Xm * 0.015f) + Side * Rng.FRandRange(10.5f, 36.0f);
+                Ym = 12.0f * FMath::Sin(Xm * 0.015f) + Side * Rng.FRandRange(10.0f, 34.0f);
             }
-            else if (Zone == 2)
+            else if (Zone == 3)
             {
-                Xm = Rng.FRandRange(-35.0f, 75.0f);
-                Ym = Rng.FRandRange(142.0f, 232.0f);
+                // North Homestead Yard & Forest Edge
+                Xm = Rng.FRandRange(-10.0f, 58.0f);
+                Ym = Rng.FRandRange(150.0f, 215.0f);
             }
             else
             {
@@ -843,45 +917,46 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
             }
 
             const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.20f || IsBlockedClearing(Xm, Ym, 9.8f)) continue;
+            const bool bBlocked = bSolidObstacle ? IsTreeBlocked(Xm, Ym, 9.2f) : IsGroundClutterBlocked(Xm, Ym, 9.2f);
+            if (Zm < -0.20f || bBlocked) continue;
 
             const float S = Rng.FRandRange(ScaleMin, ScaleMax);
-            const FRotator Rot(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-4.0f, 4.0f));
+            const FRotator Rot(Rng.FRandRange(-5.0f, 5.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-5.0f, 5.0f));
             AddCenteredHISMInstance(Comp, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - SinkCm), FVector(S), Rot);
         }
     };
 
-    ScatterUndergrowth(ShrubHISM,          1600, 0.85f, 1.55f,  6.0f, true);
-    ScatterUndergrowth(FernHISM,           2400, 1.15f, 2.15f,  3.0f, true);
-    ScatterUndergrowth(BroadleafPlantHISM, 1400, 1.80f, 3.20f,  2.0f, true);
-    ScatterUndergrowth(AnthuriumHISM,      1200, 1.50f, 2.80f,  2.0f, true);
-    ScatterUndergrowth(GrassHISM,          3000, 2.20f, 3.60f,  2.0f, false);
-    ScatterUndergrowth(GrassDetailHISM,    3200, 2.40f, 3.80f,  2.0f, false);
-    ScatterUndergrowth(NettleHISM,         1200, 1.80f, 3.00f,  2.0f, false);
-    ScatterUndergrowth(ForestFlowerHISM,   1000, 2.40f, 4.20f,  2.0f, true);
-    ScatterUndergrowth(DryBranchHISM,       450, 1.80f, 3.20f,  1.5f, false);
+    ScatterUndergrowth(ShrubHISM,          2400, 0.90f, 1.65f,  6.0f, true, false);
+    ScatterUndergrowth(FernHISM,           4200, 1.25f, 2.35f,  3.0f, true, false);
+    ScatterUndergrowth(BroadleafPlantHISM, 2200, 1.85f, 3.30f,  2.0f, true, false);
+    ScatterUndergrowth(AnthuriumHISM,      1800, 1.55f, 2.90f,  2.0f, true, false);
+    ScatterUndergrowth(GrassHISM,          6500, 2.40f, 4.10f,  2.0f, false, false);
+    ScatterUndergrowth(GrassDetailHISM,    6800, 2.50f, 4.30f,  2.0f, false, false);
+    ScatterUndergrowth(NettleHISM,         2200, 1.90f, 3.20f,  2.0f, false, false);
+    ScatterUndergrowth(ForestFlowerHISM,   1200, 2.40f, 4.20f,  2.0f, true, false);
+    ScatterUndergrowth(DryBranchHISM,       950, 2.00f, 3.60f,  1.5f, false, false);
 
-    // 3. Boulders (> 100 automation guarantee), Mossy Stream Stones, Stumps, Roots & Fallen Trunks
-    for (int32 i = 0; i < 380; ++i)
+    // 3. Boulders (> 100 automation guarantee), Mossy Stream Stones, Stumps, Roots & Fallen Trunks (cleared outside yards!)
+    for (int32 i = 0; i < 480; ++i)
     {
         const float Xm = Rng.FRandRange(-390.0f, 390.0f);
-        const float Ym = (i < 160) ? (12.0f * FMath::Sin(Xm * 0.015f) + Rng.FRandRange(-26.0f, 26.0f)) : Rng.FRandRange(-390.0f, 390.0f);
+        const float Ym = (i < 180) ? (12.0f * FMath::Sin(Xm * 0.015f) + Rng.FRandRange(-26.0f, 26.0f)) : Rng.FRandRange(-390.0f, 390.0f);
         const float Zm = GetValleyHeightMeters(Xm, Ym);
-        if (IsBlockedClearing(Xm, Ym, 8.5f)) continue;
+        if (IsTreeBlocked(Xm, Ym, 8.5f)) continue;
 
-        const float S = Rng.FRandRange(0.80f, 2.35f);
+        const float S = Rng.FRandRange(0.85f, 2.45f);
         AddCenteredHISMInstance(BoulderHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 18.0f * S),
             FVector(S * 1.15f, S, S * 0.85f), FRotator(Rng.FRandRange(-8.0f, 8.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-8.0f, 8.0f)));
     }
 
     if (RockMoss01Mesh)
     {
-        ScatterUndergrowth(MossRockHISM, 340, 0.85f, 2.25f, 16.0f, true);
+        ScatterUndergrowth(MossRockHISM, 620, 0.85f, 2.35f, 16.0f, true, true);
     }
 
     if (CoastRockMesh)
     {
-        for (int32 i = 0; i < 64; ++i)
+        for (int32 i = 0; i < 84; ++i)
         {
             const float Xm = Rng.FRandRange(-320.0f, 320.0f);
             if (FMath::Abs(Xm) < 16.0f) continue;
@@ -894,9 +969,9 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         }
     }
 
-    ScatterUndergrowth(StumpHISM,     180, 0.95f, 1.60f,  8.0f, false);
-    ScatterUndergrowth(RootHISM,      240, 0.85f, 1.45f, 10.0f, false);
-    ScatterUndergrowth(FallenLogHISM, 140, 0.85f, 1.45f, 14.0f, false);
+    ScatterUndergrowth(StumpHISM,     280, 0.95f, 1.65f,  8.0f, false, true);
+    ScatterUndergrowth(RootHISM,      420, 0.95f, 1.60f, 10.0f, false, true);
+    ScatterUndergrowth(FallenLogHISM, 220, 0.90f, 1.55f, 14.0f, false, true);
 
     // 4. Deeply Grounded Canyon Rim Crags tucked behind the skyline conifer wall (NO floating cliffs)
     if (RockFace02Mesh)
@@ -1087,6 +1162,33 @@ void ARiverValleyWorld::BuildRainRig()
     RainAnchorRoot->SetVisibility(false, true);
 }
 
+void ARiverValleyWorld::BuildForestDustMotes()
+{
+    if (!PlaneMesh || !DustMoteMat) return;
+    FRandomStream Rng(4409);
+    const FVector2D Zones[2] = { FVector2D(1.0f, -196.0f), FVector2D(24.0f, 180.0f) };
+    for (int32 i = 0; i < 48; ++i)
+    {
+        const FVector2D Zone = Zones[i % 2];
+        const float Xm = Zone.X + Rng.FRandRange(-16.0f, 16.0f);
+        const float Ym = Zone.Y + Rng.FRandRange(-16.0f, 16.0f);
+        const float Zm = GetValleyHeightMeters(Xm, Ym) + Rng.FRandRange(0.9f, 5.2f);
+        const FVector PosCm(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f);
+        UStaticMeshComponent* Mote = NewObject<UStaticMeshComponent>(this, NAME_None);
+        if (!Mote) continue;
+        Mote->SetStaticMesh(PlaneMesh);
+        Mote->SetMaterial(0, DustMoteMat);
+        Mote->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mote->SetCastShadow(false);
+        Mote->SetWorldLocationAndRotation(PosCm, FRotator(90.0f, Rng.FRandRange(0.0f, 180.0f), 0.0f));
+        Mote->SetWorldScale3D(FVector(Rng.FRandRange(0.09f, 0.16f)));
+        Mote->RegisterComponent();
+        Mote->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
+        DustMotePlanes.Add(Mote);
+        DustMoteBasePos.Add(PosCm);
+    }
+}
+
 void ARiverValleyWorld::UpdateFromSession(const ReclaimedFrontier::SurvivalSession& Session)
 {
     UpdateAtmosphere(Session);
@@ -1100,69 +1202,102 @@ void ARiverValleyWorld::UpdateAtmosphere(const ReclaimedFrontier::SurvivalSessio
     const float DayRatio = Session.GetRegistry().tuning.dayRatio;
 
     const bool bNight = Phase >= DayRatio;
-    float SunPitch = -22.0f;
-    float Intensity = 9.2f;
-    FLinearColor LightColor(1.0f, 0.88f, 0.72f);
-    float SkyIntensity = 1.25f;
+    float SunPitch = -28.0f;
+    float SunYaw = -38.0f;
+    float Intensity = 8.4f;
+    FLinearColor LightColor(1.0f, 0.84f, 0.64f);
+    float SkyIntensity = 1.45f;
+    FLinearColor SkyColor(0.88f, 0.95f, 1.0f);
+    float AtmoMultiScatter = 1.0f;
 
     if (!bNight)
     {
         const float T = Phase / FMath::Max(0.05f, DayRatio);
-        SunPitch = -FMath::Lerp(18.0f, 162.0f, T);
         const float Elev = FMath::Sin(T * PI);
-        Intensity = 5.4f + 5.8f * Elev;
-        LightColor = FMath::Lerp(FLinearColor(1.0f, 0.76f, 0.50f), FLinearColor(1.0f, 0.96f, 0.88f), FMath::Clamp(Elev * 1.4f, 0.0f, 1.0f));
-        SkyIntensity = 0.95f + 0.55f * Elev;
+        // Raking golden conifer forest angle (22°..42°) so beams clear perimeter canopy into campyards
+        SunPitch = -FMath::Lerp(22.0f, 42.0f, Elev);
+        SunYaw = FMath::Lerp(-46.0f, 36.0f, T);
+        Intensity = FMath::Lerp(6.8f, 9.2f, Elev);
+        LightColor = FMath::Lerp(FLinearColor(1.0f, 0.78f, 0.52f), FLinearColor(1.0f, 0.92f, 0.78f), FMath::Clamp(Elev * 1.15f, 0.0f, 1.0f));
+        SkyIntensity = FMath::Lerp(1.20f, 1.55f, Elev);
     }
     else
     {
         const float T = (Phase - DayRatio) / FMath::Max(0.05f, 1.0f - DayRatio);
-        SunPitch = -FMath::Lerp(24.0f, 156.0f, T);
+        SunPitch = -FMath::Lerp(18.0f, 34.0f, FMath::Sin(T * PI));
+        SunYaw = -40.0f;
         Intensity = 1.05f;
-        LightColor = FLinearColor(0.46f, 0.64f, 0.96f);
-        SkyIntensity = 0.52f;
+        LightColor = FLinearColor(0.42f, 0.62f, 0.95f);
+        SkyIntensity = 0.44f;
+        SkyColor = FLinearColor(0.55f, 0.72f, 1.0f);
     }
 
-    float FogDensity = 0.0018f;
-    FLinearColor FogInscatter(0.68f, 0.78f, 0.86f);
+    float FogDensity = 0.0042f;
+    float LowMistDensity = 0.0072f;
+    FLinearColor FogInscatter(0.46f, 0.56f, 0.60f);
     float RainLevel = 0.0f;
     switch (Session.GetWeather())
     {
         case ReclaimedFrontier::WeatherType::Rain:
-            Intensity *= 0.45f;
-            FogDensity = 0.0068f;
-            FogInscatter = FLinearColor(0.34f, 0.41f, 0.48f);
+            Intensity *= 0.42f;
+            LightColor = FLinearColor(0.58f, 0.68f, 0.80f);
+            SkyIntensity = 0.95f;
+            SkyColor = FLinearColor(0.60f, 0.70f, 0.80f);
+            AtmoMultiScatter = 0.68f;
+            FogDensity = 0.0095f;
+            LowMistDensity = 0.012f;
+            FogInscatter = FLinearColor(0.28f, 0.34f, 0.40f);
             RainLevel = 1.0f;
             break;
         case ReclaimedFrontier::WeatherType::Fog:
             Intensity *= 0.62f;
-            FogDensity = 0.0125f;
-            FogInscatter = FLinearColor(0.76f, 0.82f, 0.86f);
+            SkyIntensity = 1.18f;
+            AtmoMultiScatter = 0.82f;
+            FogDensity = 0.0135f;
+            LowMistDensity = 0.019f;
+            FogInscatter = FLinearColor(0.54f, 0.62f, 0.65f);
             RainLevel = 0.35f;
             break;
         case ReclaimedFrontier::WeatherType::ColdSnap:
-            FogDensity = 0.0048f;
-            LightColor = FLinearColor(0.78f, 0.90f, 1.0f);
-            FogInscatter = FLinearColor(0.58f, 0.74f, 0.90f);
+            FogDensity = 0.0072f;
+            LowMistDensity = 0.0095f;
+            LightColor = FLinearColor(0.72f, 0.86f, 1.0f);
+            SkyIntensity = 1.05f;
+            FogInscatter = FLinearColor(0.46f, 0.62f, 0.80f);
             break;
         default:
             break;
     }
 
+    if (RainStreakMat)
+    {
+        RainStreakMat->SetScalarParameterValue(TEXT("Opacity"), (RainLevel > 0.6f) ? 0.28f : 0.16f);
+    }
+    if (SkyAtmosphere)
+    {
+        SkyAtmosphere->SetMultiScatteringFactor(AtmoMultiScatter);
+    }
     if (SunLight)
     {
-        SunLight->SetRelativeRotation(FRotator(SunPitch, -38.0f, 0.0f));
+        SunLight->SetRelativeRotation(FRotator(SunPitch, SunYaw, 0.0f));
         SunLight->SetIntensity(Intensity);
         SunLight->SetLightColor(LightColor);
     }
     if (SkyLight)
     {
         SkyLight->SetIntensity(SkyIntensity);
+        SkyLight->SetLightColor(SkyColor);
     }
     if (ValleyFog)
     {
         ValleyFog->SetFogDensity(FogDensity);
         ValleyFog->SetFogInscatteringColor(FogInscatter);
+        FExponentialHeightFogData SecFog;
+        SecFog.FogDensity = LowMistDensity;
+        SecFog.FogHeightFalloff = 0.18f;
+        SecFog.FogHeightOffset = -120.0f;
+        ValleyFog->SetSecondFogData(SecFog);
+        ValleyFog->MarkRenderStateDirty();
     }
 
     if (WeatherMPC)
@@ -1210,13 +1345,32 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
         if (FireLt)
         {
             FireLt->SetWorldLocation(BasePosCm + FVector(0.0f, 0.0f, LightHeight));
-            FireLt->SetLightColor(FLinearColor(1.0f, 0.56f, 0.18f));
-            FireLt->SetIntensity(4200.0f);
-            FireLt->SetAttenuationRadius(1350.0f);
+            FireLt->SetLightColor(FLinearColor(1.0f, 0.48f, 0.14f));
+            FireLt->SetIntensity(8500.0f);
+            FireLt->SetAttenuationRadius(1800.0f);
             FireLt->SetCastShadows(false);
             FireLt->RegisterComponent();
             FireLt->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
             OutGroup.Light = FireLt;
+        }
+        if (SmokeMat && PlaneMesh)
+        {
+            for (int32 s = 0; s < 4; ++s)
+            {
+                UStaticMeshComponent* Smk = NewObject<UStaticMeshComponent>(this, NAME_None);
+                if (!Smk) continue;
+                Smk->SetStaticMesh(PlaneMesh);
+                Smk->SetMaterial(0, SmokeMat);
+                Smk->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Smk->SetCastShadow(false);
+                const FVector BaseSmk = BasePosCm + FlameOffset + FVector(0.0f, 0.0f, 45.0f);
+                Smk->SetWorldLocationAndRotation(BaseSmk, FRotator(90.0f, s * 45.0f, 0.0f));
+                Smk->SetWorldScale3D(FVector(0.65f));
+                Smk->RegisterComponent();
+                Smk->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
+                OutGroup.SmokePlanes.Add(Smk);
+                OutGroup.SmokeBaseLocs.Add(BaseSmk);
+            }
         }
         if (FireSound && IsAudioAllowed())
         {
@@ -1518,6 +1672,7 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
             if (FStructureVisualGroup* OldG = StructureGroups.Find(IdStr))
             {
                 for (auto& P : OldG->Parts) if (P) P->DestroyComponent();
+                for (auto& S : OldG->SmokePlanes) if (S) S->DestroyComponent();
                 if (OldG->Light) OldG->Light->DestroyComponent();
                 if (OldG->LoopAudio) OldG->LoopAudio->DestroyComponent();
                 StructureGroups.Remove(IdStr);
@@ -1573,6 +1728,7 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
     for (const FString& Key : ToRemove)
     {
         for (auto& P : StructureGroups[Key].Parts) if (P) P->DestroyComponent();
+        for (auto& S : StructureGroups[Key].SmokePlanes) if (S) S->DestroyComponent();
         if (StructureGroups[Key].Light) StructureGroups[Key].Light->DestroyComponent();
         if (StructureGroups[Key].LoopAudio) StructureGroups[Key].LoopAudio->DestroyComponent();
         StructureGroups.Remove(Key);
