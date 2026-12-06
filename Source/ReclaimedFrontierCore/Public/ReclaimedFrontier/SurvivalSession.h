@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ReclaimedFrontier/CoreExport.h"
 #include "ReclaimedFrontier/DataRegistry.h"
 #include "ReclaimedFrontier/DomainTypes.h"
 
@@ -8,7 +9,11 @@
 
 namespace ReclaimedFrontier {
 
-class SurvivalSession {
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4251)
+#endif
+class RECLAIMEDFRONTIERCORE_API SurvivalSession {
 public:
     explicit SurvivalSession(DataRegistry registry);
 
@@ -145,5 +150,8 @@ private:
     int EvaluateShelterComfort(bool* outEnclosed = nullptr) const;
     bool CheckLoadBearing(const StructureDef& def, int gx, int gy, int gz) const;
 };
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 } // namespace ReclaimedFrontier

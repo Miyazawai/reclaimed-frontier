@@ -162,6 +162,9 @@ void AReclaimedFrontierCharacter::LoadAudioAndGearAssets()
     PlaneAsset   = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
     HandsawAsset = SafeLoadCharAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/handsaw_wood/StaticMeshes/handsaw_wood.handsaw_wood"));
     HammerAsset  = SafeLoadCharAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/cross_pein_hammer/StaticMeshes/cross_pein_hammer.cross_pein_hammer"));
+    HatchetAsset = SafeLoadCharAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/hatchet/hatchet_2k/StaticMeshes/hatchet_2k.hatchet_2k"));
+    CrowbarAsset = SafeLoadCharAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/crowbar_01/crowbar_01_2k/StaticMeshes/crowbar_01_2k.crowbar_01_2k"));
+    LanternAsset = SafeLoadCharAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Lantern_01/Lantern_01_2k/StaticMeshes/Lantern_01.Lantern_01"));
 
     if (UMaterialInterface* GhostMat = SafeLoadCharAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_BuildGhost.M_BuildGhost")))
     {
@@ -312,30 +315,61 @@ void AReclaimedFrontierCharacter::UpdateHeldGearVisual(float)
     const float SwingAngle = FMath::Sin(SwingTimer * PI) * 42.0f;
 
     HeldGearMesh->SetVisibility(true);
+    HeldGearMesh->EmptyOverrideMaterials();
     if (bTorch)
     {
-        if (CubeAsset) HeldGearMesh->SetStaticMesh(CubeAsset);
-        HeldGearMesh->SetRelativeLocation(FVector(36.0f, 22.0f + BobY, -16.0f + BobZ));
-        HeldGearMesh->SetRelativeRotation(FRotator(18.0f - SwingAngle, 0.0f, -8.0f));
-        HeldGearMesh->SetRelativeScale3D(FVector(0.045f, 0.045f, 0.42f));
-        if (UMaterialInterface* BarkMat = SafeLoadCharAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/MI_BarkLog.MI_BarkLog")))
-            HeldGearMesh->SetMaterial(0, BarkMat);
-        if (HeldFlameMesh)
+        if (LanternAsset)
         {
-            HeldFlameMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
-            HeldFlameMesh->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
-            HeldFlameMesh->SetRelativeScale3D(FVector(2.8f, 2.8f, 3.6f));
-            HeldFlameMesh->SetVisibility(true);
+            HeldGearMesh->SetStaticMesh(LanternAsset);
+            HeldGearMesh->SetRelativeLocation(FVector(36.0f, 22.0f + BobY, -22.0f + BobZ));
+            HeldGearMesh->SetRelativeRotation(FRotator(6.0f - SwingAngle * 0.4f, -18.0f, -4.0f));
+            HeldGearMesh->SetRelativeScale3D(FVector(1.05f));
+            if (HeldFlameMesh)
+            {
+                HeldFlameMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 11.0f));
+                HeldFlameMesh->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
+                HeldFlameMesh->SetRelativeScale3D(FVector(0.14f, 0.14f, 0.18f));
+                HeldFlameMesh->SetVisibility(true);
+            }
+        }
+        else if (CubeAsset)
+        {
+            HeldGearMesh->SetStaticMesh(CubeAsset);
+            HeldGearMesh->SetRelativeLocation(FVector(36.0f, 22.0f + BobY, -16.0f + BobZ));
+            HeldGearMesh->SetRelativeRotation(FRotator(18.0f - SwingAngle, 0.0f, -8.0f));
+            HeldGearMesh->SetRelativeScale3D(FVector(0.045f, 0.045f, 0.42f));
+            if (HeldFlameMesh)
+            {
+                HeldFlameMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
+                HeldFlameMesh->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
+                HeldFlameMesh->SetRelativeScale3D(FVector(2.8f, 2.8f, 3.6f));
+                HeldFlameMesh->SetVisibility(true);
+            }
         }
     }
-    else if (HandsawAsset || HammerAsset)
+    else if (bBuildPreviewActive && HammerAsset)
     {
-        const bool bUseHammer = (BuildIndex > 5 && HammerAsset != nullptr);
-        HeldGearMesh->SetStaticMesh(bUseHammer ? HammerAsset.Get() : HandsawAsset.Get());
-        HeldGearMesh->SetMaterial(0, nullptr);
+        HeldGearMesh->SetStaticMesh(HammerAsset);
         HeldGearMesh->SetRelativeLocation(FVector(34.0f, 21.0f + BobY, -18.0f + BobZ));
-        HeldGearMesh->SetRelativeRotation(bUseHammer ? FRotator(22.0f - SwingAngle, 15.0f, -8.0f) : FRotator(8.0f - SwingAngle, -82.0f, -14.0f));
-        HeldGearMesh->SetRelativeScale3D(FVector(0.75f));
+        HeldGearMesh->SetRelativeRotation(FRotator(24.0f - SwingAngle, 15.0f, -8.0f));
+        HeldGearMesh->SetRelativeScale3D(FVector(0.85f));
+        if (HeldFlameMesh) HeldFlameMesh->SetVisibility(false);
+    }
+    else if (HatchetAsset || HandsawAsset || HammerAsset)
+    {
+        UStaticMesh* SurvivalTool = HatchetAsset ? HatchetAsset.Get() : (HammerAsset ? HammerAsset.Get() : HandsawAsset.Get());
+        HeldGearMesh->SetStaticMesh(SurvivalTool);
+        HeldGearMesh->SetRelativeLocation(FVector(35.0f, 21.0f + BobY, -21.0f + BobZ));
+        if (SurvivalTool == HatchetAsset)
+        {
+            HeldGearMesh->SetRelativeRotation(FRotator(26.0f - SwingAngle, -78.0f, -12.0f));
+            HeldGearMesh->SetRelativeScale3D(FVector(0.95f));
+        }
+        else
+        {
+            HeldGearMesh->SetRelativeRotation(FRotator(12.0f - SwingAngle, -82.0f, -14.0f));
+            HeldGearMesh->SetRelativeScale3D(FVector(0.75f));
+        }
         if (HeldFlameMesh) HeldFlameMesh->SetVisibility(false);
     }
     else
@@ -612,6 +646,7 @@ void AReclaimedFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Pla
     PlayerInputComponent->BindAction(TEXT("LoadCheckpoint"), IE_Pressed, this, &AReclaimedFrontierCharacter::LoadAction);
     PlayerInputComponent->BindAction(TEXT("CycleWeather"), IE_Pressed, this, &AReclaimedFrontierCharacter::WeatherAction);
     PlayerInputComponent->BindAction(TEXT("SkipTime4H"), IE_Pressed, this, &AReclaimedFrontierCharacter::SkipTimeAction);
+    PlayerInputComponent->BindAction(TEXT("ToggleDebugHud"), IE_Pressed, this, &AReclaimedFrontierCharacter::ToggleDebugHudAction);
 }
 
 AReclaimedFrontierGameMode* AReclaimedFrontierCharacter::GetRFGameMode() const
@@ -1051,3 +1086,10 @@ void AReclaimedFrontierCharacter::SaveAction() { RestAndSaveAction(); }
 void AReclaimedFrontierCharacter::LoadAction() { if (auto* GM = GetRFGameMode()) GM->LoadCheckpointFromDisk(); }
 void AReclaimedFrontierCharacter::WeatherAction() { if (auto* GM = GetRFGameMode()) GM->CycleWeather(); }
 void AReclaimedFrontierCharacter::SkipTimeAction() { if (auto* GM = GetRFGameMode()) GM->AdvanceHours(4.0f); }
+void AReclaimedFrontierCharacter::ToggleDebugHudAction()
+{
+    if (AReclaimedFrontierHUD* Hud = GetRFHUD())
+    {
+        Hud->ToggleDebugOverlay();
+    }
+}

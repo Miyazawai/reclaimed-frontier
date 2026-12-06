@@ -176,8 +176,8 @@ void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
         {
             const float AngleRad = MenuOrbitTime * 0.08f;
             const float VaultZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, -200.0f) * 100.0f;
-            const FVector CamPos(-2200.0f + FMath::Sin(AngleRad) * 650.0f, -22800.0f + FMath::Cos(AngleRad) * 450.0f, VaultZ + 520.0f);
-            const FRotator LookRot = (FVector(400.0f, -15000.0f, VaultZ + 120.0f) - CamPos).Rotation();
+            const FVector CamPos(1350.0f + FMath::Sin(AngleRad) * 420.0f, -18400.0f + FMath::Cos(AngleRad) * 320.0f, VaultZ + 440.0f);
+            const FRotator LookRot = (FVector(-120.0f, -20650.0f, VaultZ + 110.0f) - CamPos).Rotation();
             if (APawn* P = PC->GetPawn())
             {
                 P->SetActorLocation(CamPos, false, nullptr, ETeleportType::TeleportPhysics);
@@ -294,7 +294,7 @@ void AReclaimedFrontierGameMode::PopulateShowcaseValley()
     {
         ValleyWorld->UpdateFromSession(*Session);
     }
-    LastToast = TEXT("河谷求生 3A 垂直切片 · 实机实时渲染画面");
+    LastToast = TEXT("破舱苏醒 · 沿着南岸溪谷生火扎营，逐步向北岸进发");
 }
 
 void AReclaimedFrontierGameMode::InitShowcaseSequence()
@@ -311,45 +311,44 @@ void AReclaimedFrontierGameMode::InitShowcaseSequence()
     PopulateShowcaseValley();
 
     const float VaultZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, -200.0f) * 100.0f;
-    const float CreekZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, 30.0f) * 100.0f;
     const float TowerZ = ARiverValleyWorld::GetValleyHeightMeters(-160.0f, -60.0f) * 100.0f;
     const float NorthZ = ARiverValleyWorld::GetValleyHeightMeters(24.0f, 180.0f) * 100.0f;
 
     ShowcaseShots = {
-        // 0. Main Menu Live 3D Backdrop
+        // 0. Main Menu Live 3D Backdrop (Cryo-Vault gatehouse + firelight + car + evergreen forest ridge)
         { TEXT("00_main_menu.png"),
-          FVector(-2100.0f, -22200.0f, VaultZ + 520.0f), FRotator(-10.0f, 58.0f, 0.0f),
+          FVector(1150.0f, -18700.0f, VaultZ + 380.0f), FRotator(-9.0f, -126.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Clear, 0.0f, true, false, false },
 
-        // 1. Dawn Cryo-Vault Clearing + Campfire + Lean-To + Car Wreck + HUD
+        // 1. Dawn Cryo-Vault Clearing FPS View + Hatchet + Stone Fire Pit + Car + Lush Forest + Minimalist HUD
         { TEXT("01_dawn_cryovault.png"),
-          FVector(-650.0f, -18400.0f, VaultZ + 220.0f), FRotator(-6.0f, -58.0f, 0.0f),
+          FVector(620.0f, -18950.0f, VaultZ + 140.0f), FRotator(-5.0f, -118.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Clear, 0.0f, false, true, false },
 
-        // 2. Flowing Translucent Creek Water + Boulders + Bridge Piers
+        // 2. Flowing Sunlit Creek Water + Mossy Boulders + Lush Shoreline Ferns/Shrubs + Viaduct Bridge
         { TEXT("02_creek_flowing_water.png"),
-          FVector(-4600.0f, -1500.0f, 240.0f), FRotator(-7.0f, 22.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 480.0f, false, false, false },
+          FVector(-4100.0f, -1350.0f, 220.0f), FRotator(-11.0f, 24.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 180.0f, false, false, false },
 
-        // 3. Timber Watchtower Ridge Panorama overlooking entire conifer valley
+        // 3. Timber Watchtower Ridge Panorama overlooking forested canyon valley & mist
         { TEXT("03_watchtower_panorama.png"),
-          FVector(-17800.0f, -8200.0f, TowerZ + 1250.0f), FRotator(-9.0f, 44.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Fog, 300.0f, false, false, false },
+          FVector(-17800.0f, -8200.0f, TowerZ + 1140.0f), FRotator(-11.0f, 44.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Fog, 180.0f, false, false, false },
 
         // 4. Rainstorm Bridge Plank Crossing & Wet Creek Reflection
         { TEXT("04_rainstorm_bridge_cross.png"),
-          FVector(-1800.0f, -1800.0f, 920.0f), FRotator(-11.0f, 64.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Rain, 300.0f, false, false, false },
+          FVector(-1650.0f, -1050.0f, 840.0f), FRotator(-11.0f, 65.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Rain, 180.0f, false, false, false },
 
-        // 5. Graphical 20x20 Parchment Cartography Map HUD over camp
+        // 5. Graphical 20x20 Parchment Cartography Map HUD over sunlit camp
         { TEXT("05_map_and_journal_hud.png"),
-          FVector(-950.0f, -20600.0f, VaultZ + 280.0f), FRotator(-5.0f, 42.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 200.0f, false, true, true },
+          FVector(620.0f, -18950.0f, VaultZ + 180.0f), FRotator(-6.0f, -118.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 180.0f, false, true, true },
 
-        // 6. North Homestead Twilight Warm Forge / Smelter / Kiln / Tarp Cabin
+        // 6. North Homestead Golden Warm Masonry Hearth / Smelter / Workbench / Crops / Tarp Cabin
         { TEXT("06_north_forge_farm.png"),
-          FVector(1050.0f, 16200.0f, NorthZ + 380.0f), FRotator(-12.0f, 34.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 1100.0f, false, true, false }
+          FVector(1100.0f, 16300.0f, NorthZ + 310.0f), FRotator(-12.0f, 42.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 240.0f, false, false, false }
     };
 
     ShowcaseIndex = 0;

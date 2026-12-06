@@ -11,8 +11,8 @@
    - 脚本会自动建立 ASCII 联接 `D:\ReclaimedFrontier` 并启动已烘焙全部 2K PBR 材质、CC0 摄影测量模型、WAV 音频及 `D3D12Core.dll` 运行时的独立客户端。
 2. **源码 / 资产本地重生成（开发参考）**：
    - 纯 C++20 领域测试：`scripts\build_core.cmd` -> `build\core\ReclaimedFrontierTests.exe`（`17/17` 通过）。
-   - CC0 资源下载与导入：`python scripts\fetch_cc0_assets.py` -> `UnrealEditor-Cmd.exe ... -ExecutePythonScript="D:\ReclaimedFrontier\scripts\import_ue5_assets.py"` -> `scripts\fix_foliage_and_materials.py`（因单文件 `fir_tree_01_a_LOD0.uasset` 超 100 MB，`Content/Assets/` 不随 Git 提交）。
-   - UE5 打包烘焙：`scripts\build_ue5.cmd` -> `scripts\stage_ue5_demo.cmd`。
+   - CC0 摄影测量资源下载与导入：`python scripts\fetch_cc0_assets.py` -> `python scripts\fetch_3a_assets.py` -> `UnrealEditor-Cmd.exe ... -run=pythonscript -script="D:\ReclaimedFrontier\scripts\import_3a_overhaul.py"` -> `scripts\fix_3a_materials.py`（因单文件 `fir_tree_01_a_LOD0.uasset` 超 100 MB，`Content/Assets/` 不随 Git 提交）。
+   - UE5 源码、编辑器与烘焙：`scripts\build_ue5.cmd` -> `scripts\build_ue5_editor.cmd` -> `scripts\stage_ue5_demo.cmd`。
 
 ---
 
@@ -22,10 +22,11 @@
 
 | 按键 | 功能说明 |
 | :--- | :--- |
-| **W A S D / 鼠标** | 第一人称移动与视角转向（手持工具带行走晃动与挥动动画） |
+| **W A S D / 鼠标** | 第一人称移动与视角转向（手持写实手斧 / 建造铁锤，带行走晃动与挥动动画） |
 | **Shift / Space / C** | 冲刺 / 跳跃 / 蹲伏潜行（可安静接近梅花鹿而不惊走） |
 | **E** | 智能情境交互（采集节点、读取 8 处众生相档案、登塔测绘、搭桥跳板、拾取防水篷布、农田耕作、开合木门、狩猎、饮水） |
-| **F** | 举起 / 熄灭手持火把（实时动态火光照明并惊退周围 25m 灰狼） |
+| **F** | 点亮 / 熄灭手持黄铜提灯（实时动态暖光照明并惊退周围 25m 灰狼） |
+| **F3** | 开关极简调试信息（默认隐藏 FPS / 帧耗时 / 坐标与内部 ID，按 `F3` 切换诊断栏） |
 | **B / 左键 / G / 右键 / X** | **B** 开启或切换 3D 绿/红半透明建造预览 / **左键或 G** 网格吸附放置 / **右键** 收起建造预览 / **X** 100% 无损拆解 |
 | **H** | 循环随身/工坊快捷制作（草绳 → 钻木火具 → 火把 → 石斧 → 烤肉 → 绷带 → 夹板 → 背包 → 弓箭等） |
 | **1 – 6** | 快捷栏：**1** 烤肉 / **2** 浆果 / **3** 洁净水 / **4** 草药绷带 / **5** 木夹板 / **6** 热姜肉汤 |

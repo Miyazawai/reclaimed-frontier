@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ReclaimedFrontier/CoreExport.h"
 #include "ReclaimedFrontier/DataRegistry.h"
 #include "ReclaimedFrontier/SurvivalSession.h"
 
@@ -7,7 +8,7 @@
 
 namespace ReclaimedFrontier {
 
-class CheckpointCodec {
+class RECLAIMEDFRONTIERCORE_API CheckpointCodec {
 public:
     static bool LoadDataFromDirectory(
         const std::string& dataDir,

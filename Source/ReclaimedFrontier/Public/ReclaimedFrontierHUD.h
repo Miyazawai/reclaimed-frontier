@@ -41,6 +41,7 @@ struct FRFHudSnapshot
     bool bShowSettings = false;
     bool bShowMap = false;
     bool bShowJournal = false;
+    bool bShowDebug = false;
     bool bHasCheckpoint = false;
 
     FText HotbarLabels[6];
@@ -60,6 +61,7 @@ public:
 
     void ToggleMapOverlay();
     void ToggleJournalOverlay();
+    void ToggleDebugOverlay();
     void ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap);
 
     // Button handlers called from Slate
@@ -90,6 +92,7 @@ private:
     bool bShowMap = false;
     bool bShowJournal = false;
     bool bShowSettings = false;
+    bool bShowDebug = false;
     bool bShowcaseOverride = false;
     bool bShowcaseMainMenu = false;
     bool bShowcaseHud = false;

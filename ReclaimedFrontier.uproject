@@ -28,6 +28,30 @@
       "Enabled": true
     },
     {
+      "Name": "Fab",
+      "Enabled": true
+    },
+    {
+      "Name": "Bridge",
+      "Enabled": true
+    },
+    {
+      "Name": "PCG",
+      "Enabled": true
+    },
+    {
+      "Name": "Niagara",
+      "Enabled": true
+    },
+    {
+      "Name": "PythonScriptPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "EditorScriptingUtilities",
+      "Enabled": true
+    },
+    {
       "Name": "Landmass",
       "Enabled": false
     }

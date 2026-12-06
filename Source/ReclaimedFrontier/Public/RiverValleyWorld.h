@@ -129,6 +129,27 @@ private:
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> FallenLogHISM;
 
     UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> BroadleafTreeHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> SecondaryTreeHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> ShrubHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> GrassDetailHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> NettleHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> StumpHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RootHISM;
+
+    UPROPERTY()
     TObjectPtr<UDirectionalLightComponent> SunLight;
 
     UPROPERTY()
@@ -199,6 +220,55 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> MedicalBoxLidMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> HammerMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> HandsawMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> HatchetMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CrowbarMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> LanternMesh;
+
+    // Expanded 3A Forest, Cliffs, Architecture & Survival Props
+    UPROPERTY() TObjectPtr<UStaticMesh> IslandTree01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> IslandTree02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> SmallTree02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Shrub02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Shrub03Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> NettleMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Grass02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Stump01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Stump02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PineRootsMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> MountainsideMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RockFace01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RockFace02Mesh;
+
+    UPROPERTY() TObjectPtr<UStaticMesh> FortGateMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> FortWallThickMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> FortWallThin01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> FortWallThin03Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> FortPierEndMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> FortTowerMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RollerShutterMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RollerShutterGraffitiMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> AirductBendMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PipeValveLargeMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PowerBoxMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> SecurityLightMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Barrier01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Barrier02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PierSec01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PierSec02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PierPlanksMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PierPolesMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> Ladder01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> StoneFirePitMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> MilitaryCrateMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> MilitaryCrateLidMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> MilitaryCrateClothMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> AmmoBoxMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PropaneTankMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PlanterBoxMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> MasonryHeaterMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> WoodenTableMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> EnamelPotBaseMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> EnamelPotLidMesh;
 
     // Loaded Master Materials & Material Instances + MPC
     UPROPERTY() TObjectPtr<UMaterialParameterCollection> WeatherMPC;
@@ -241,6 +311,13 @@ private:
     UStaticMeshComponent* SpawnMeshPart(
         UStaticMesh* Mesh,
         const FVector& LocationCm,
+        const FVector& Scale,
+        const FRotator& Rotation,
+        UMaterialInterface* MatOverride,
+        bool bEnableCollision);
+    UStaticMeshComponent* SpawnMeshCentered(
+        UStaticMesh* Mesh,
+        const FVector& GroundPosCm,
         const FVector& Scale,
         const FRotator& Rotation,
         UMaterialInterface* MatOverride,

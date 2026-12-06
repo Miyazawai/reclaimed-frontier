@@ -88,6 +88,9 @@ private:
 
     UPROPERTY() TObjectPtr<UStaticMesh> HandsawAsset;
     UPROPERTY() TObjectPtr<UStaticMesh> HammerAsset;
+    UPROPERTY() TObjectPtr<UStaticMesh> HatchetAsset;
+    UPROPERTY() TObjectPtr<UStaticMesh> CrowbarAsset;
+    UPROPERTY() TObjectPtr<UStaticMesh> LanternAsset;
     UPROPERTY() TObjectPtr<UStaticMesh> CubeAsset;
     UPROPERTY() TObjectPtr<UStaticMesh> PlaneAsset;
 
@@ -161,4 +164,5 @@ private:
     void LoadAction();
     void WeatherAction();
     void SkipTimeAction();
+    void ToggleDebugHudAction();
 };
