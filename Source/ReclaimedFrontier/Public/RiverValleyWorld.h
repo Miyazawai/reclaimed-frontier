@@ -111,10 +111,31 @@ private:
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> MedConiferHISM;
 
     UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> PineTreeHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> PineMedHISM;
+
+    UPROPERTY()
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> SaplingHISM;
 
     UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> PineSaplingHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> JacarandaHISM;
+
+    UPROPERTY()
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> FernHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> BroadleafPlantHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> AnthuriumHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> ForestFlowerHISM;
 
     UPROPERTY()
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> GrassHISM;
@@ -123,10 +144,16 @@ private:
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> BoulderHISM;
 
     UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> MossRockHISM;
+
+    UPROPERTY()
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> CoastRockHISM;
 
     UPROPERTY()
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> FallenLogHISM;
+
+    UPROPERTY()
+    TObjectPtr<UHierarchicalInstancedStaticMeshComponent> DryBranchHISM;
 
     UPROPERTY()
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent> BroadleafTreeHISM;
@@ -235,6 +262,17 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> Stump01Mesh;
     UPROPERTY() TObjectPtr<UStaticMesh> Stump02Mesh;
     UPROPERTY() TObjectPtr<UStaticMesh> PineRootsMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PineTree01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PineMedMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PineSaplingMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> JacarandaMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CalatheaMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> AnthuriumMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PeriwinkleMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RootCluster01Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> DeadLog02Mesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> DryBranchesMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> RockMoss01Mesh;
     UPROPERTY() TObjectPtr<UStaticMesh> MountainsideMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> RockFace01Mesh;
     UPROPERTY() TObjectPtr<UStaticMesh> RockFace02Mesh;

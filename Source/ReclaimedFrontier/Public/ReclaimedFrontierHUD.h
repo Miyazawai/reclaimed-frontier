@@ -5,6 +5,7 @@
 #include "ReclaimedFrontierHUD.generated.h"
 
 class SReclaimedFrontierOverlay;
+class UTexture2D;
 
 USTRUCT()
 struct FRFHudSnapshot
@@ -31,6 +32,9 @@ struct FRFHudSnapshot
     float HungerFrac = 1.0f;
     float ThirstFrac = 1.0f;
     float BodyTempFrac = 0.7f;
+    float ColdVignetteFrac = 0.0f;
+    float DangerVignetteFrac = 0.0f;
+    float WetVignetteFrac = 0.0f;
     int32 ComfortLevel = 0;
 
     int32 ActiveHotbarSlot = 0;
@@ -44,7 +48,8 @@ struct FRFHudSnapshot
     bool bShowDebug = false;
     bool bHasCheckpoint = false;
 
-    FText HotbarLabels[6];
+    FText HotbarItemNames[6];
+    int32 HotbarCounts[6] = { 0, 0, 0, 0, 0, 0 };
 };
 
 UCLASS()
@@ -79,11 +84,15 @@ public:
     const FRFHudSnapshot& GetSnapshot() const { return Snapshot; }
     FSlateColor GetMapCellColor(int32 TileIndex) const;
     FText GetMapCellGlyph(int32 TileIndex) const;
+    FSlateColor GetEdgeVignetteTint() const;
+    UTexture2D* LoadUiTexture(const TCHAR* AssetPath);
 
 protected:
     void RefreshSnapshot();
 
 private:
+    UPROPERTY()
+    TArray<TObjectPtr<UTexture2D>> LoadedUiTextures;
     TSharedPtr<SReclaimedFrontierOverlay> OverlayWidget;
     FRFHudSnapshot Snapshot;
     TArray<FLinearColor> MapCellColors;

@@ -38,6 +38,105 @@ bool CanPlayCharAudio()
     return !IsRunningCommandlet() && !FApp::IsUnattended() && GEngine && GEngine->UseSound();
 }
 
+const FString& LookupDisplayName(const TMap<FString, FString>& Table, const FString& Key, const FString& Fallback)
+{
+    if (const FString* Found = Table.Find(Key))
+    {
+        return *Found;
+    }
+    return Fallback;
+}
+
+FString GetDisplayItemName(const FString& ItemId)
+{
+    static const TMap<FString, FString> Items = {
+        { TEXT("mat_stick"),             TEXT("树枝") },
+        { TEXT("mat_log"),               TEXT("原木") },
+        { TEXT("mat_stone"),             TEXT("石块") },
+        { TEXT("mat_flint"),             TEXT("燧石") },
+        { TEXT("mat_berry"),             TEXT("野莓") },
+        { TEXT("mat_vine"),              TEXT("藤蔓") },
+        { TEXT("mat_fiber"),             TEXT("植物纤维") },
+        { TEXT("mat_clay"),              TEXT("黏土") },
+        { TEXT("mat_ore_iron"),          TEXT("铁矿石") },
+        { TEXT("mat_charcoal"),          TEXT("木炭") },
+        { TEXT("mat_raw_meat"),          TEXT("生肉") },
+        { TEXT("mat_hide"),              TEXT("兽皮") },
+        { TEXT("mat_bone"),              TEXT("兽骨") },
+        { TEXT("mat_ginger"),            TEXT("姜根") },
+        { TEXT("proc_iron_ingot"),       TEXT("锻铁锭") },
+        { TEXT("proc_leather"),          TEXT("鞣制皮革") },
+        { TEXT("food_cooked_meat"),      TEXT("烤肉") },
+        { TEXT("food_clean_water"),      TEXT("洁净饮水") },
+        { TEXT("med_bandage"),           TEXT("草药绷带") },
+        { TEXT("med_splint"),            TEXT("木夹板") },
+        { TEXT("stew_ginger_meat"),      TEXT("热姜肉汤") },
+        { TEXT("tool_torch"),            TEXT("松脂火把") },
+        { TEXT("wpn_wood_spear"),        TEXT("长木矛") },
+        { TEXT("wpn_simple_bow"),        TEXT("简易猎弓") },
+        { TEXT("ammo_bone_arrow"),       TEXT("骨箭") },
+        { TEXT("relic_waterproof_tarp"), TEXT("旧世防水篷布") }
+    };
+    return LookupDisplayName(Items, ItemId, TEXT("野外物资"));
+}
+
+FString GetDisplayBlueprintName(const FString& BpId)
+{
+    static const TMap<FString, FString> Names = {
+        { TEXT("bp_campfire"),          TEXT("石圈篝火") },
+        { TEXT("bp_lean_to"),           TEXT("树枝窝棚") },
+        { TEXT("bp_drying_rack"),       TEXT("木制晾肉架") },
+        { TEXT("bp_fish_trap"),         TEXT("编织鱼笼") },
+        { TEXT("bp_farm_plot"),         TEXT("露天农田") },
+        { TEXT("bp_rain_collector"),    TEXT("蓄水雨桶") },
+        { TEXT("bp_tanning_rack"),      TEXT("木制晒皮架") },
+        { TEXT("mod_foundation"),       TEXT("木质地基") },
+        { TEXT("mod_stone_foundation"), TEXT("石质地基") },
+        { TEXT("mod_wall"),             TEXT("木板墙体") },
+        { TEXT("mod_window_wall"),      TEXT("开窗木墙") },
+        { TEXT("mod_doorway"),          TEXT("木门框") },
+        { TEXT("mod_roof"),             TEXT("斜坡木顶") },
+        { TEXT("mod_gable_roof"),       TEXT("山墙屋顶") },
+        { TEXT("mod_tarp_roof"),        TEXT("防水篷布顶") },
+        { TEXT("mod_spike_fence"),      TEXT("尖木拒马栅栏") },
+        { TEXT("fac_workbench"),        TEXT("木工工作台") },
+        { TEXT("fac_charcoal_kiln"),    TEXT("木炭烧窑") },
+        { TEXT("fac_clay_kiln"),        TEXT("制陶窑炉") },
+        { TEXT("fac_smelter"),          TEXT("铁矿土高炉") },
+        { TEXT("fac_forge"),            TEXT("石砌锻造台") },
+        { TEXT("fac_stone_hearth"),     TEXT("温暖石壁炉") },
+        { TEXT("fac_hide_bed"),         TEXT("兽皮木床") },
+        { TEXT("fac_storage_rack"),     TEXT("军用储物箱") }
+    };
+    return LookupDisplayName(Names, BpId, TEXT("生存设施"));
+}
+
+FString GetDisplayWildlifeName(const FString& SpeciesId)
+{
+    static const TMap<FString, FString> Species = {
+        { TEXT("wild_deer"),   TEXT("梅花鹿") },
+        { TEXT("wild_rabbit"), TEXT("林间野兔") },
+        { TEXT("wild_wolf"),   TEXT("森林灰狼") }
+    };
+    return LookupDisplayName(Species, SpeciesId, TEXT("野生动物"));
+}
+
+FString GetDisplayRecipeName(const FString& RecipeId)
+{
+    static const TMap<FString, FString> Recipes = {
+        { TEXT("rcp_torch"),        TEXT("松脂火把") },
+        { TEXT("rcp_cook_meat"),    TEXT("篝火烤肉") },
+        { TEXT("rcp_clean_water"),  TEXT("煮沸净水") },
+        { TEXT("rcp_bandage"),      TEXT("草药绷带") },
+        { TEXT("rcp_splint"),       TEXT("应急木夹板") },
+        { TEXT("rcp_wood_spear"),   TEXT("削尖木矛") },
+        { TEXT("rcp_simple_bow"),   TEXT("简易猎弓") },
+        { TEXT("rcp_bone_arrow"),   TEXT("骨簇猎箭") },
+        { TEXT("rcp_ginger_stew"),  TEXT("热姜肉汤") }
+    };
+    return LookupDisplayName(Recipes, RecipeId, RecipeId);
+}
+
 } // namespace
 
 AReclaimedFrontierCharacter::AReclaimedFrontierCharacter()
@@ -279,6 +378,20 @@ void AReclaimedFrontierCharacter::Tick(float DeltaSeconds)
         SwingTimer = FMath::Max(0.0f, SwingTimer - DeltaSeconds * 3.8f);
     }
 
+    BreathTime += DeltaSeconds;
+    SwayYaw   = FMath::FInterpTo(SwayYaw,   0.0f, DeltaSeconds, 9.0f);
+    SwayPitch = FMath::FInterpTo(SwayPitch, 0.0f, DeltaSeconds, 9.0f);
+    CameraKickPitch = FMath::FInterpTo(CameraKickPitch, 0.0f, DeltaSeconds, 11.0f);
+    CameraKickRoll  = FMath::FInterpTo(CameraKickRoll,  0.0f, DeltaSeconds, 11.0f);
+
+    const float TargetCrouchZ = bIsCrouched ? -32.0f : 0.0f;
+    CrouchEyeOffset = FMath::FInterpTo(CrouchEyeOffset, TargetCrouchZ, DeltaSeconds, 10.0f);
+    if (FirstPersonCamera)
+    {
+        FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f + CrouchEyeOffset));
+        FirstPersonCamera->SetRelativeRotation(FRotator(CameraKickPitch, 0.0f, CameraKickRoll));
+    }
+
     UpdateHeldGearVisual(DeltaSeconds);
     if (bBuildPreviewActive && bPlaying)
     {
@@ -310,9 +423,11 @@ void AReclaimedFrontierCharacter::UpdateHeldGearVisual(float)
 
     const auto* Session = GM->GetSession();
     const bool bTorch = Session->GetAwakener().holdingLitTorch;
-    const float BobY = FMath::Sin(WalkBobPhase) * 1.4f;
-    const float BobZ = FMath::Abs(FMath::Cos(WalkBobPhase)) * 1.1f;
-    const float SwingAngle = FMath::Sin(SwingTimer * PI) * 42.0f;
+    const float BreathY = FMath::Sin(BreathTime * 1.6f) * 0.35f;
+    const float BreathZ = FMath::Cos(BreathTime * 3.2f) * 0.25f;
+    const float BobY = FMath::Sin(WalkBobPhase) * 1.4f + BreathY + SwayYaw * 0.65f;
+    const float BobZ = FMath::Abs(FMath::Cos(WalkBobPhase)) * 1.1f + BreathZ - SwayPitch * 0.55f;
+    const float SwingAngle = FMath::Sin(SwingTimer * PI) * 44.0f;
 
     HeldGearMesh->SetVisibility(true);
     HeldGearMesh->EmptyOverrideMaterials();
@@ -322,7 +437,7 @@ void AReclaimedFrontierCharacter::UpdateHeldGearVisual(float)
         {
             HeldGearMesh->SetStaticMesh(LanternAsset);
             HeldGearMesh->SetRelativeLocation(FVector(36.0f, 22.0f + BobY, -22.0f + BobZ));
-            HeldGearMesh->SetRelativeRotation(FRotator(6.0f - SwingAngle * 0.4f, -18.0f, -4.0f));
+            HeldGearMesh->SetRelativeRotation(FRotator(6.0f - SwingAngle * 0.4f + SwayPitch, -18.0f + SwayYaw, -4.0f));
             HeldGearMesh->SetRelativeScale3D(FVector(1.05f));
             if (HeldFlameMesh)
             {
@@ -336,7 +451,7 @@ void AReclaimedFrontierCharacter::UpdateHeldGearVisual(float)
         {
             HeldGearMesh->SetStaticMesh(CubeAsset);
             HeldGearMesh->SetRelativeLocation(FVector(36.0f, 22.0f + BobY, -16.0f + BobZ));
-            HeldGearMesh->SetRelativeRotation(FRotator(18.0f - SwingAngle, 0.0f, -8.0f));
+            HeldGearMesh->SetRelativeRotation(FRotator(18.0f - SwingAngle + SwayPitch, SwayYaw, -8.0f));
             HeldGearMesh->SetRelativeScale3D(FVector(0.045f, 0.045f, 0.42f));
             if (HeldFlameMesh)
             {
@@ -351,7 +466,7 @@ void AReclaimedFrontierCharacter::UpdateHeldGearVisual(float)
     {
         HeldGearMesh->SetStaticMesh(HammerAsset);
         HeldGearMesh->SetRelativeLocation(FVector(34.0f, 21.0f + BobY, -18.0f + BobZ));
-        HeldGearMesh->SetRelativeRotation(FRotator(24.0f - SwingAngle, 15.0f, -8.0f));
+        HeldGearMesh->SetRelativeRotation(FRotator(24.0f - SwingAngle + SwayPitch, 15.0f + SwayYaw, -8.0f));
         HeldGearMesh->SetRelativeScale3D(FVector(0.85f));
         if (HeldFlameMesh) HeldFlameMesh->SetVisibility(false);
     }
@@ -362,12 +477,12 @@ void AReclaimedFrontierCharacter::UpdateHeldGearVisual(float)
         HeldGearMesh->SetRelativeLocation(FVector(35.0f, 21.0f + BobY, -21.0f + BobZ));
         if (SurvivalTool == HatchetAsset)
         {
-            HeldGearMesh->SetRelativeRotation(FRotator(26.0f - SwingAngle, -78.0f, -12.0f));
+            HeldGearMesh->SetRelativeRotation(FRotator(26.0f - SwingAngle + SwayPitch, -78.0f + SwayYaw, -12.0f));
             HeldGearMesh->SetRelativeScale3D(FVector(0.95f));
         }
         else
         {
-            HeldGearMesh->SetRelativeRotation(FRotator(12.0f - SwingAngle, -82.0f, -14.0f));
+            HeldGearMesh->SetRelativeRotation(FRotator(12.0f - SwingAngle + SwayPitch, -82.0f + SwayYaw, -14.0f));
             HeldGearMesh->SetRelativeScale3D(FVector(0.75f));
         }
         if (HeldFlameMesh) HeldFlameMesh->SetVisibility(false);
@@ -481,7 +596,7 @@ AReclaimedFrontierCharacter::FInteractCandidate AReclaimedFrontierCharacter::Fin
         if (!bRelicCollected && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeRelicPosCm()) < 600.0f)
         {
             Out.Kind = EInteractKind::BridgeRelic;
-            Out.PromptText = TEXT("[E] 拾取旧世防水篷布残件 (relic_waterproof_tarp)");
+            Out.PromptText = TEXT("[E] 拾取旧世防水篷布残件");
             return Out;
         }
     }
@@ -517,7 +632,7 @@ AReclaimedFrontierCharacter::FInteractCandidate AReclaimedFrontierCharacter::Fin
         {
             Out.Kind = EInteractKind::PassiveStation;
             Out.TargetId = UTF8_TO_TCHAR(Str.placedId.c_str());
-            Out.PromptText = FString::Printf(TEXT("[E] 收集/挂放加工产物 (%s)"), UTF8_TO_TCHAR(Str.structureId.c_str()));
+            Out.PromptText = FString::Printf(TEXT("[E] 收集 / 挂放 (%s)"), *GetDisplayBlueprintName(UTF8_TO_TCHAR(Str.structureId.c_str())));
             return Out;
         }
         if (Str.structureId == "mod_doorway")
@@ -535,7 +650,7 @@ AReclaimedFrontierCharacter::FInteractCandidate AReclaimedFrontierCharacter::Fin
         {
             Out.Kind = EInteractKind::ResourceNode;
             Out.TargetId = UTF8_TO_TCHAR(Node.id.c_str());
-            Out.PromptText = FString::Printf(TEXT("[E] 采集资源：%s (+%d)"), UTF8_TO_TCHAR(Node.itemId.c_str()), Node.yieldCount);
+            Out.PromptText = FString::Printf(TEXT("[E] 采集%s (+%d)"), *GetDisplayItemName(UTF8_TO_TCHAR(Node.itemId.c_str())), Node.yieldCount);
             return Out;
         }
     }
@@ -550,7 +665,7 @@ AReclaimedFrontierCharacter::FInteractCandidate AReclaimedFrontierCharacter::Fin
             Out.Kind = EInteractKind::Wildlife;
             Out.TargetId = UTF8_TO_TCHAR(Wild.entityId.c_str());
             Out.DistM = DistM;
-            Out.PromptText = FString::Printf(TEXT("[E] 狩猎：%s (按 C 可蹲伏潜行)"), UTF8_TO_TCHAR(Wild.speciesId.c_str()));
+            Out.PromptText = FString::Printf(TEXT("[E] 狩猎%s · 按 C 蹲伏潜行"), *GetDisplayWildlifeName(UTF8_TO_TCHAR(Wild.speciesId.c_str())));
             return Out;
         }
     }
@@ -679,6 +794,7 @@ void AReclaimedFrontierCharacter::TurnInput(float Value)
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (GM && !GM->IsPlayingMode()) return;
     AddControllerYawInput(Value);
+    SwayYaw = FMath::Clamp(SwayYaw - Value * 2.2f, -6.5f, 6.5f);
 }
 
 void AReclaimedFrontierCharacter::LookUpInput(float Value)
@@ -686,6 +802,7 @@ void AReclaimedFrontierCharacter::LookUpInput(float Value)
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (GM && !GM->IsPlayingMode()) return;
     AddControllerPitchInput(Value);
+    SwayPitch = FMath::Clamp(SwayPitch + Value * 1.8f, -5.0f, 5.0f);
 }
 
 void AReclaimedFrontierCharacter::StartJumpAction()
@@ -792,6 +909,8 @@ void AReclaimedFrontierCharacter::InteractAction()
     if (!GM || !GM->IsPlayingMode() || !GM->GetSession()) return;
     auto* Session = GM->GetSession();
     SwingTimer = 1.0f;
+    CameraKickPitch = -1.6f;
+    CameraKickRoll  = 1.2f;
 
     const FInteractCandidate Cand = FindNearestInteractable();
     switch (Cand.Kind)
@@ -815,7 +934,7 @@ void AReclaimedFrontierCharacter::InteractAction()
             {
                 PlayFoley2D(SfxPaperRustle, 0.7f);
                 GM->SyncWorldImmediate();
-                GM->SetLastToast(TEXT("获得旧世残骸：防水篷布残件！现可切换到 [mod_tarp_roof] 建造永久免维修防水屋顶"));
+                GM->SetLastToast(TEXT("获得旧世残骸：防水篷布残件！现可建造永久免维修防水屋顶"));
             }
             return;
 
@@ -939,7 +1058,7 @@ void AReclaimedFrontierCharacter::CycleBlueprintAction()
     {
         BuildIndex = (BuildIndex + 1) % BuildBlueprints.Num();
     }
-    GM->SetLastToast(FString::Printf(TEXT("建造蓝图：%s（左键/G 放置 | 右键取消 | X 原价拆解）"), *BuildBlueprints[BuildIndex]));
+    GM->SetLastToast(FString::Printf(TEXT("建造蓝图：%s（左键/G 放置 | 右键取消 | X 原价拆解）"), *GetDisplayBlueprintName(BuildBlueprints[BuildIndex])));
 }
 
 void AReclaimedFrontierCharacter::PlaceStructureAction()
@@ -966,9 +1085,10 @@ void AReclaimedFrontierCharacter::PlaceStructureAction()
     const auto Res = GM->GetSession()->PlaceStructure(TCHAR_TO_UTF8(*BpId), PosM, GridX, GridY, GridZ);
     if (Res.ok) PlayFoley2D(SfxBuildSnap, 0.78f);
     GM->SyncWorldImmediate();
+    const FString BpDisplay = GetDisplayBlueprintName(BpId);
     GM->SetLastToast(Res.ok
-        ? FString::Printf(TEXT("已建造：%s"), *BpId)
-        : FString::Printf(TEXT("无法建造 %s：%s"), *BpId, UTF8_TO_TCHAR(Res.reason.c_str())));
+        ? FString::Printf(TEXT("已建造：%s"), *BpDisplay)
+        : FString::Printf(TEXT("无法建造 %s：%s"), *BpDisplay, UTF8_TO_TCHAR(Res.reason.c_str())));
 }
 
 void AReclaimedFrontierCharacter::DismantleNearestAction()
@@ -1011,9 +1131,11 @@ void AReclaimedFrontierCharacter::QuickCraftAction()
     if (Res.ok) PlayFoley2D(SfxBuildSnap, 0.7f);
     CraftIndex = (CraftIndex + 1) % QuickCraftOrder.Num();
 
+    const FString CurRecipe = GetDisplayRecipeName(RecipeId);
+    const FString NextRecipe = GetDisplayRecipeName(QuickCraftOrder[CraftIndex]);
     GM->SetLastToast(Res.ok
-        ? FString::Printf(TEXT("制作完成：%s（下个循环项：%s）"), *RecipeId, *QuickCraftOrder[CraftIndex])
-        : FString::Printf(TEXT("尝试制作 %s：%s（再按 H 切换下一配方或 E 采集）"), *RecipeId, UTF8_TO_TCHAR(Res.reason.c_str())));
+        ? FString::Printf(TEXT("制作完成：%s（下个配方：%s）"), *CurRecipe, *NextRecipe)
+        : FString::Printf(TEXT("尝试制作 %s：%s（再按 H 切换下一配方或 E 采集）"), *CurRecipe, UTF8_TO_TCHAR(Res.reason.c_str())));
 }
 
 void AReclaimedFrontierCharacter::RestAndSaveAction()

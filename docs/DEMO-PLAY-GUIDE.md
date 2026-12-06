@@ -10,8 +10,8 @@
    - 双击仓库根目录下的 [Play_ReclaimedFrontier.bat](file:///d:/program/%E8%8D%92%E9%87%8E/Play_ReclaimedFrontier.bat)。
    - 脚本会自动建立 ASCII 联接 `D:\ReclaimedFrontier` 并启动已烘焙全部 2K PBR 材质、CC0 摄影测量模型、WAV 音频及 `D3D12Core.dll` 运行时的独立客户端。
 2. **源码 / 资产本地重生成（开发参考）**：
-   - 纯 C++20 领域测试：`scripts\build_core.cmd` -> `build\core\ReclaimedFrontierTests.exe`（`17/17` 通过）。
-   - CC0 摄影测量资源下载与导入：`python scripts\fetch_cc0_assets.py` -> `python scripts\fetch_3a_assets.py` -> `UnrealEditor-Cmd.exe ... -run=pythonscript -script="D:\ReclaimedFrontier\scripts\import_3a_overhaul.py"` -> `scripts\fix_3a_materials.py`（因单文件 `fir_tree_01_a_LOD0.uasset` 超 100 MB，`Content/Assets/` 不随 Git 提交）。
+- **纯 C++20 领域测试**：`scripts\build_core.cmd` -> CTest `1/1` `ReclaimedFrontierCoreTests` 通过。
+- **原始森林资产与自定义 UI 生成**：`python scripts\fetch_cc0_assets.py` -> `python scripts\fetch_3a_assets.py` -> `python scripts\fetch_primeval_forest.py` -> `python scripts\generate_aaa_ui_assets.py` -> `UnrealEditor-Cmd.exe ... -run=pythonscript -script="D:\ReclaimedFrontier\scripts\import_primeval_forest.py"` -> `scripts\fix_3a_materials.py`（因原始森林模型与 2K 贴图包体积较大，`Content/Assets/` 保持 `.gitignore` 忽略）。
    - UE5 源码、编辑器与烘焙：`scripts\build_ue5.cmd` -> `scripts\build_ue5_editor.cmd` -> `scripts\stage_ue5_demo.cmd`。
 
 ---
@@ -22,7 +22,7 @@
 
 | 按键 | 功能说明 |
 | :--- | :--- |
-| **W A S D / 鼠标** | 第一人称移动与视角转向（手持写实手斧 / 建造铁锤，带行走晃动与挥动动画） |
+| **W A S D / 鼠标** | 第一人称移动与视角转向（手持写实手斧 / 铁锤 / 提灯，带视角转向滞后摆动、呼吸微动、平滑蹲伏过渡与挥砍冲击） |
 | **Shift / Space / C** | 冲刺 / 跳跃 / 蹲伏潜行（可安静接近梅花鹿而不惊走） |
 | **E** | 智能情境交互（采集节点、读取 8 处众生相档案、登塔测绘、搭桥跳板、拾取防水篷布、农田耕作、开合木门、狩猎、饮水） |
 | **F** | 点亮 / 熄灭手持黄铜提灯（实时动态暖光照明并惊退周围 25m 灰狼） |
@@ -36,8 +36,10 @@
 
 ---
 
-## 三、实机渲染验收画面（RTX 4060 · DX12 SM6 · 1920×1080）
+## 三、实机渲染验收画面（DX12 SM6 · 1920×1080）
 
-- **主菜单与苏醒营地**：[00_main_menu.png](file:///d:/program/%E8%8D%92%E9%87%8E/docs/screenshots/00_main_menu.png) · [01_dawn_cryovault.png](file:///d:/program/%E8%8D%92%E9%87%8E/docs/screenshots/01_dawn_cryovault.png)
-- **流动溪水与瞭望塔晨雾**：[02_creek_flowing_water.png](file:///d:/program/%E8%8D%92%E9%87%8E/docs/screenshots/02_creek_flowing_water.png) · [03_watchtower_panorama.png](file:///d:/program/%E8%8D%92%E9%87%8E/docs/screenshots/03_watchtower_panorama.png)
-- **暴雨跨桥、20×20 测绘与北岸 4C 工坊**：[04_rainstorm_bridge_cross.png](file:///d:/program/%E8%8D%92%E9%87%8E/docs/screenshots/04_rainstorm_bridge_cross.png) · [05_map_and_journal_hud.png](file:///d:/program/%E8%8D%92%E9%87%8E/docs/screenshots/05_map_and_journal_hud.png) · [06_north_forge_farm.png](file:///d:/program/%E8%8D%92%E9%87%8E/docs/screenshots/06_north_forge_farm.png)
+完整图集预览与说明见 [docs/screenshots/README.md](screenshots/README.md)：
+
+- **主菜单与苏醒营地**：[00_main_menu.png](screenshots/00_main_menu.png) · [01_dawn_cryovault.png](screenshots/01_dawn_cryovault.png)
+- **流动溪水与瞭望塔全景**：[02_creek_flowing_water.png](screenshots/02_creek_flowing_water.png) · [03_watchtower_panorama.png](screenshots/03_watchtower_panorama.png)
+- **暴雨跨桥、羊皮纸手图与北岸 4C 工坊**：[04_rainstorm_bridge_cross.png](screenshots/04_rainstorm_bridge_cross.png) · [05_map_and_journal_hud.png](screenshots/05_map_and_journal_hud.png) · [06_north_forge_farm.png](screenshots/06_north_forge_farm.png)

@@ -118,6 +118,12 @@ private:
     float StrideAccum = 0.0f;
     float SwingTimer = 0.0f;
     float WalkBobPhase = 0.0f;
+    float BreathTime = 0.0f;
+    float SwayYaw = 0.0f;
+    float SwayPitch = 0.0f;
+    float CrouchEyeOffset = 0.0f;
+    float CameraKickRoll = 0.0f;
+    float CameraKickPitch = 0.0f;
     bool bWasNight = false;
     FVector PrevTickLoc = FVector::ZeroVector;
     FString ContextPrompt;

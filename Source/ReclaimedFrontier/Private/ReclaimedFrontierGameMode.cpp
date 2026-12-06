@@ -250,10 +250,10 @@ void AReclaimedFrontierGameMode::PopulateShowcaseValley()
     Session->ConsumeItem("food_clean_water");
     Session->ConsumeItem("food_cooked_meat");
 
-    // South Camp (near Cryo-Vault)
+    // South Camp (near Cryo-Vault — shelter off to the flank so foreground campfire sightline stays clean)
     MustPlace("bp_campfire", GroundPos(2.0f, -194.0f), 1, -97, 0, "demo_south_fire");
     Session->RefuelFire("demo_south_fire", 300.0f);
-    MustPlace("bp_lean_to", GroundPos(6.0f, -194.0f), 3, -97, 0, "demo_south_lean");
+    MustPlace("bp_lean_to", GroundPos(-4.8f, -199.0f), -2, -99, 0, "demo_south_lean");
 
     // Climb Watchtower & Cross Collapsed Bridge + Relic Tarp
     Session->ClimbWatchtower();
@@ -287,8 +287,8 @@ void AReclaimedFrontierGameMode::PopulateShowcaseValley()
     Session->SpawnWildlife("wild_rabbit", { -4.0f, -191.0f, 0.0f }, "rabbit_south_hero");
     Session->SpawnWildlife("wild_wolf",   { 18.0f, 192.0f, 0.0f },  "wolf_north_hero");
 
-    // Advance slightly so crops sprout cleanly
-    Session->Tick(1800.0f);
+    // Advance cleanly so crops sprout while keeping bright sunlit daylight phase
+    Session->Tick(1400.0f);
 
     if (ValleyWorld)
     {
@@ -315,40 +315,40 @@ void AReclaimedFrontierGameMode::InitShowcaseSequence()
     const float NorthZ = ARiverValleyWorld::GetValleyHeightMeters(24.0f, 180.0f) * 100.0f;
 
     ShowcaseShots = {
-        // 0. Main Menu Live 3D Backdrop (Cryo-Vault gatehouse + firelight + car + evergreen forest ridge)
+        // 0. Main Menu Live 3D Backdrop (Left shadow-drenched conifers for title typography, Cryo-Vault + firelight on right)
         { TEXT("00_main_menu.png"),
-          FVector(1150.0f, -18700.0f, VaultZ + 380.0f), FRotator(-9.0f, -126.0f, 0.0f),
+          FVector(1020.0f, -18720.0f, VaultZ + 320.0f), FRotator(-7.0f, -131.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Clear, 0.0f, true, false, false },
 
         // 1. Dawn Cryo-Vault Clearing FPS View + Hatchet + Stone Fire Pit + Car + Lush Forest + Minimalist HUD
         { TEXT("01_dawn_cryovault.png"),
-          FVector(620.0f, -18950.0f, VaultZ + 140.0f), FRotator(-5.0f, -118.0f, 0.0f),
+          FVector(620.0f, -18950.0f, VaultZ + 148.0f), FRotator(-5.0f, -116.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Clear, 0.0f, false, true, false },
 
         // 2. Flowing Sunlit Creek Water + Mossy Boulders + Lush Shoreline Ferns/Shrubs + Viaduct Bridge
         { TEXT("02_creek_flowing_water.png"),
           FVector(-4100.0f, -1350.0f, 220.0f), FRotator(-11.0f, 24.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 180.0f, false, false, false },
+          ReclaimedFrontier::WeatherType::Clear, 0.0f, false, false, false },
 
         // 3. Timber Watchtower Ridge Panorama overlooking forested canyon valley & mist
         { TEXT("03_watchtower_panorama.png"),
           FVector(-17800.0f, -8200.0f, TowerZ + 1140.0f), FRotator(-11.0f, 44.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Fog, 180.0f, false, false, false },
+          ReclaimedFrontier::WeatherType::Fog, 0.0f, false, false, false },
 
         // 4. Rainstorm Bridge Plank Crossing & Wet Creek Reflection
         { TEXT("04_rainstorm_bridge_cross.png"),
           FVector(-1650.0f, -1050.0f, 840.0f), FRotator(-11.0f, 65.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Rain, 180.0f, false, false, false },
+          ReclaimedFrontier::WeatherType::Rain, 0.0f, false, false, false },
 
         // 5. Graphical 20x20 Parchment Cartography Map HUD over sunlit camp
         { TEXT("05_map_and_journal_hud.png"),
-          FVector(620.0f, -18950.0f, VaultZ + 180.0f), FRotator(-6.0f, -118.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 180.0f, false, true, true },
+          FVector(620.0f, -18950.0f, VaultZ + 165.0f), FRotator(-6.0f, -116.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 0.0f, false, true, true },
 
-        // 6. North Homestead Golden Warm Masonry Hearth / Smelter / Workbench / Crops / Tarp Cabin
+        // 6. North Homestead Golden Warm Masonry Hearth / Smelter / Workbench / Crops / Tarp Cabin (inside clearing, zero foreground branch blocking)
         { TEXT("06_north_forge_farm.png"),
-          FVector(1100.0f, 16300.0f, NorthZ + 310.0f), FRotator(-12.0f, 42.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 240.0f, false, false, false }
+          FVector(1920.0f, 17260.0f, NorthZ + 210.0f), FRotator(-9.0f, 38.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 120.0f, false, false, false }
     };
 
     ShowcaseIndex = 0;

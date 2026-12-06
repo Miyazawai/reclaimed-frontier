@@ -64,6 +64,21 @@ void ComputeTransformedBounds(const UStaticMesh* Mesh, const FVector& Scale, con
     }
 }
 
+void AddCenteredHISMInstance(
+    UHierarchicalInstancedStaticMeshComponent* HISM,
+    const FVector& GroundPosCm,
+    const FVector& Scale,
+    const FRotator& Rotation)
+{
+    if (!HISM) return;
+    UStaticMesh* Mesh = HISM->GetStaticMesh();
+    if (!Mesh) return;
+    FVector MinB, MaxB;
+    ComputeTransformedBounds(Mesh, Scale, Rotation, MinB, MaxB);
+    const FVector AnchorWorld(0.5f * (MinB.X + MaxB.X), 0.5f * (MinB.Y + MaxB.Y), MinB.Z);
+    HISM->AddInstance(FTransform(Rotation, GroundPosCm - AnchorWorld, Scale));
+}
+
 } // namespace
 
 ARiverValleyWorld::ARiverValleyWorld()
@@ -93,32 +108,41 @@ ARiverValleyWorld::ARiverValleyWorld()
         return Comp;
     };
 
-    TallConiferHISM   = MakeHISM(TEXT("TallConiferHISM"),   14000.0f, 36000.0f, true);
-    MedConiferHISM    = MakeHISM(TEXT("MedConiferHISM"),    12000.0f, 30000.0f, true);
+    TallConiferHISM   = MakeHISM(TEXT("TallConiferHISM"),   18000.0f, 48000.0f, true);
+    MedConiferHISM    = MakeHISM(TEXT("MedConiferHISM"),    15000.0f, 44000.0f, true);
+    PineTreeHISM      = MakeHISM(TEXT("PineTreeHISM"),      18000.0f, 48000.0f, true);
+    PineMedHISM       = MakeHISM(TEXT("PineMedHISM"),       15000.0f, 42000.0f, true);
     BroadleafTreeHISM = MakeHISM(TEXT("BroadleafTreeHISM"), 16000.0f, 44000.0f, true);
-    SecondaryTreeHISM = MakeHISM(TEXT("SecondaryTreeHISM"), 14000.0f, 38000.0f, true);
-    SaplingHISM       = MakeHISM(TEXT("SaplingHISM"),        9000.0f, 24000.0f, false);
-    ShrubHISM         = MakeHISM(TEXT("ShrubHISM"),          4800.0f, 12500.0f, false);
-    FernHISM          = MakeHISM(TEXT("FernHISM"),           4500.0f, 12000.0f, false);
-    GrassHISM         = MakeHISM(TEXT("GrassHISM"),          2600.0f,  7200.0f, false);
-    GrassDetailHISM   = MakeHISM(TEXT("GrassDetailHISM"),    2600.0f,  7200.0f, false);
-    NettleHISM        = MakeHISM(TEXT("NettleHISM"),         2400.0f,  6400.0f, false);
-    BoulderHISM       = MakeHISM(TEXT("BoulderHISM"),       13000.0f, 38000.0f, true);
+    SecondaryTreeHISM = MakeHISM(TEXT("SecondaryTreeHISM"), 13000.0f, 36000.0f, true);
+    JacarandaHISM     = MakeHISM(TEXT("JacarandaHISM"),     15000.0f, 40000.0f, true);
+    SaplingHISM       = MakeHISM(TEXT("SaplingHISM"),        7000.0f, 18000.0f, false);
+    PineSaplingHISM   = MakeHISM(TEXT("PineSaplingHISM"),    7000.0f, 18000.0f, false);
+    ShrubHISM         = MakeHISM(TEXT("ShrubHISM"),          5500.0f, 14500.0f, false);
+    FernHISM          = MakeHISM(TEXT("FernHISM"),           4500.0f, 11500.0f, false);
+    BroadleafPlantHISM= MakeHISM(TEXT("BroadleafPlantHISM"), 4000.0f,  9500.0f, false);
+    AnthuriumHISM     = MakeHISM(TEXT("AnthuriumHISM"),      3600.0f,  8500.0f, false);
+    ForestFlowerHISM  = MakeHISM(TEXT("ForestFlowerHISM"),   2800.0f,  6200.0f, false);
+    GrassHISM         = MakeHISM(TEXT("GrassHISM"),          3000.0f,  7200.0f, false);
+    GrassDetailHISM   = MakeHISM(TEXT("GrassDetailHISM"),    3000.0f,  7200.0f, false);
+    NettleHISM        = MakeHISM(TEXT("NettleHISM"),         2600.0f,  6400.0f, false);
+    BoulderHISM       = MakeHISM(TEXT("BoulderHISM"),       14000.0f, 38000.0f, true);
+    MossRockHISM      = MakeHISM(TEXT("MossRockHISM"),       7500.0f, 19000.0f, true);
     CoastRockHISM     = MakeHISM(TEXT("CoastRockHISM"),     16000.0f, 44000.0f, true);
     StumpHISM         = MakeHISM(TEXT("StumpHISM"),          8500.0f, 22000.0f, true);
-    RootHISM          = MakeHISM(TEXT("RootHISM"),           5200.0f, 14000.0f, false);
-    FallenLogHISM     = MakeHISM(TEXT("FallenLogHISM"),     10000.0f, 28000.0f, true);
+    RootHISM          = MakeHISM(TEXT("RootHISM"),           5500.0f, 14500.0f, false);
+    FallenLogHISM     = MakeHISM(TEXT("FallenLogHISM"),     11000.0f, 28000.0f, true);
+    DryBranchHISM     = MakeHISM(TEXT("DryBranchHISM"),      3500.0f,  8000.0f, false);
 
     SunLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("SunLight"));
     SunLight->SetupAttachment(RootScene);
     SunLight->SetRelativeRotation(FRotator(-22.0f, -38.0f, 0.0f));
     SunLight->Intensity = 9.2f;
     SunLight->bAtmosphereSunLight = true;
-    SunLight->SetVolumetricScatteringIntensity(1.65f);
+    SunLight->SetVolumetricScatteringIntensity(2.15f);
     SunLight->bEnableLightShaftOcclusion = true;
     SunLight->bEnableLightShaftBloom = true;
-    SunLight->BloomScale = 0.22f;
-    SunLight->BloomThreshold = 0.65f;
+    SunLight->BloomScale = 0.24f;
+    SunLight->BloomThreshold = 0.62f;
 
     SkyAtmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("SkyAtmosphere"));
     SkyAtmosphere->SetupAttachment(RootScene);
@@ -133,27 +157,27 @@ ARiverValleyWorld::ARiverValleyWorld()
 
     ValleyFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("ValleyFog"));
     ValleyFog->SetupAttachment(RootScene);
-    ValleyFog->SetFogDensity(0.0018f);
-    ValleyFog->SetFogHeightFalloff(0.055f);
+    ValleyFog->SetFogDensity(0.0022f);
+    ValleyFog->SetFogHeightFalloff(0.062f);
     ValleyFog->SetVolumetricFog(true);
-    ValleyFog->SetVolumetricFogScatteringDistribution(0.72f);
-    ValleyFog->SetVolumetricFogExtinctionScale(1.15f);
+    ValleyFog->SetVolumetricFogScatteringDistribution(0.78f);
+    ValleyFog->SetVolumetricFogExtinctionScale(1.25f);
 
     PostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostProcess"));
     PostProcess->SetupAttachment(RootScene);
     PostProcess->bUnbound = true;
     PostProcess->Settings.bOverride_AutoExposureMinBrightness = true;
-    PostProcess->Settings.AutoExposureMinBrightness = 0.25f;
+    PostProcess->Settings.AutoExposureMinBrightness = 0.30f;
     PostProcess->Settings.bOverride_AutoExposureMaxBrightness = true;
-    PostProcess->Settings.AutoExposureMaxBrightness = 2.4f;
+    PostProcess->Settings.AutoExposureMaxBrightness = 2.6f;
     PostProcess->Settings.bOverride_BloomIntensity = true;
-    PostProcess->Settings.BloomIntensity = 0.26f;
+    PostProcess->Settings.BloomIntensity = 0.24f;
     PostProcess->Settings.bOverride_VignetteIntensity = true;
-    PostProcess->Settings.VignetteIntensity = 0.22f;
+    PostProcess->Settings.VignetteIntensity = 0.16f;
     PostProcess->Settings.bOverride_ColorSaturation = true;
-    PostProcess->Settings.ColorSaturation = FVector4(1.08f, 1.09f, 1.04f, 1.0f);
+    PostProcess->Settings.ColorSaturation = FVector4(1.06f, 1.07f, 1.03f, 1.0f);
     PostProcess->Settings.bOverride_ColorContrast = true;
-    PostProcess->Settings.ColorContrast = FVector4(1.05f, 1.05f, 1.06f, 1.0f);
+    PostProcess->Settings.ColorContrast = FVector4(1.07f, 1.07f, 1.07f, 1.0f);
 
     CryoVaultBeaconLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CryoVaultBeaconLight"));
     CryoVaultBeaconLight->SetupAttachment(RootScene);
@@ -224,9 +248,11 @@ void ARiverValleyWorld::UpdateRainAnchor(const FVector& PlayerLocCm, bool bIsRai
 
 int32 ARiverValleyWorld::GetPineTreeInstanceCount() const
 {
-    const int32 Tall = TallConiferHISM ? TallConiferHISM->GetInstanceCount() : 0;
-    const int32 Med  = MedConiferHISM  ? MedConiferHISM->GetInstanceCount()  : 0;
-    return Tall + Med;
+    const int32 Tall  = TallConiferHISM ? TallConiferHISM->GetInstanceCount() : 0;
+    const int32 Med   = MedConiferHISM  ? MedConiferHISM->GetInstanceCount()  : 0;
+    const int32 Pine  = PineTreeHISM    ? PineTreeHISM->GetInstanceCount()    : 0;
+    const int32 Pmed  = PineMedHISM     ? PineMedHISM->GetInstanceCount()     : 0;
+    return Tall + Med + Pine + Pmed;
 }
 
 int32 ARiverValleyWorld::GetBoulderInstanceCount() const
@@ -349,6 +375,17 @@ void ARiverValleyWorld::LoadAssets()
     Stump01Mesh        = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/tree_stump_01/tree_stump_01_2k/StaticMeshes/tree_stump_01_2k.tree_stump_01_2k"));
     Stump02Mesh        = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/tree_stump_02/tree_stump_02_2k/StaticMeshes/tree_stump_02_2k.tree_stump_02_2k"));
     PineRootsMesh      = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/pine_roots/pine_roots_2k/StaticMeshes/pine_roots_b.pine_roots_b"));
+    PineTree01Mesh     = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/pine_tree_01/pine_tree_01_2k/StaticMeshes/pine_tree_01_b_LOD0.pine_tree_01_b_LOD0"));
+    PineMedMesh        = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/pine_sapling_medium/pine_sapling_medium_2k/StaticMeshes/pine_sapling_medium_a_LOD0.pine_sapling_medium_a_LOD0"));
+    PineSaplingMesh    = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/pine_sapling_small/pine_sapling_small_2k/StaticMeshes/pine_sapling_small_a.pine_sapling_small_a"));
+    JacarandaMesh      = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/jacaranda_tree/jacaranda_tree_2k/StaticMeshes/jacaranda_tree_2k.jacaranda_tree_2k"));
+    CalatheaMesh       = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/calathea_orbifolia_01/calathea_orbifolia_01_2k/StaticMeshes/calathea_orbifolia_01_b.calathea_orbifolia_01_b"));
+    AnthuriumMesh      = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/anthurium_botany_01/anthurium_botany_01_2k/StaticMeshes/anthurium_botany_01_b.anthurium_botany_01_b"));
+    PeriwinkleMesh     = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/periwinkle_plant/periwinkle_plant_2k/StaticMeshes/periwinkle_plant_03_LOD0.periwinkle_plant_03_LOD0"));
+    RootCluster01Mesh  = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/root_cluster_01/root_cluster_01_2k/StaticMeshes/root_cluster_01_2k.root_cluster_01_2k"));
+    DeadLog02Mesh      = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/dead_tree_trunk_02/dead_tree_trunk_02_2k/StaticMeshes/dead_tree_trunk_02_2k.dead_tree_trunk_02_2k"));
+    DryBranchesMesh    = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/dry_branches_medium_01/dry_branches_medium_01_2k/StaticMeshes/dry_branches_medium_01_b.dry_branches_medium_01_b"));
+    RockMoss01Mesh     = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/rock_moss_set_01/rock_moss_set_01_2k/StaticMeshes/rock_moss_set_01_rock02.rock_moss_set_01_rock02"));
     MountainsideMesh   = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/mountainside/mountainside_2k/StaticMeshes/mountainside_2k.mountainside_2k"));
     RockFace01Mesh     = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/rock_face_01/rock_face_01_2k/StaticMeshes/rock_face_01_2k.rock_face_01_2k"));
     RockFace02Mesh     = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/rock_face_02/rock_face_02_2k/StaticMeshes/rock_face_02_2k.rock_face_02_2k"));
@@ -647,310 +684,219 @@ void ARiverValleyWorld::BuildTerrainAndWater()
 
 void ARiverValleyWorld::BuildForestAndRocksHISM()
 {
-    if (FirMedMesh) TallConiferHISM->SetStaticMesh(FirMedMesh);
-    else if (FirTreeMesh) TallConiferHISM->SetStaticMesh(FirTreeMesh);
-    else if (ConeMesh) TallConiferHISM->SetStaticMesh(ConeMesh);
+    if (FirTreeMesh)       TallConiferHISM->SetStaticMesh(FirTreeMesh);
+    else if (FirMedMesh)   TallConiferHISM->SetStaticMesh(FirMedMesh);
+    else if (ConeMesh)     TallConiferHISM->SetStaticMesh(ConeMesh);
 
-    if (FirMedMesh) MedConiferHISM->SetStaticMesh(FirMedMesh);
-    else if (ConeMesh) MedConiferHISM->SetStaticMesh(ConeMesh);
+    if (FirMedMesh)        MedConiferHISM->SetStaticMesh(FirMedMesh);
+    else if (ConeMesh)     MedConiferHISM->SetStaticMesh(ConeMesh);
 
-    if (FirTreeMesh)      BroadleafTreeHISM->SetStaticMesh(FirTreeMesh);
-    else if (FirMedMesh)  BroadleafTreeHISM->SetStaticMesh(FirMedMesh);
-    if (FirMedMesh)       SecondaryTreeHISM->SetStaticMesh(FirMedMesh);
-    if (FirSaplingMesh)   SaplingHISM->SetStaticMesh(FirSaplingMesh);
-    if (Shrub02Mesh)      ShrubHISM->SetStaticMesh(Shrub02Mesh);
-    if (FernMesh)         FernHISM->SetStaticMesh(FernMesh);
-    if (GrassMesh)        GrassHISM->SetStaticMesh(GrassMesh);
-    if (Grass02Mesh)      GrassDetailHISM->SetStaticMesh(Grass02Mesh);
-    if (NettleMesh)       NettleHISM->SetStaticMesh(NettleMesh);
-    if (BoulderMesh)      BoulderHISM->SetStaticMesh(BoulderMesh);
-    else if (SphereMesh)  BoulderHISM->SetStaticMesh(SphereMesh);
-    if (CoastRockMesh)    CoastRockHISM->SetStaticMesh(CoastRockMesh);
-    if (Stump01Mesh)      StumpHISM->SetStaticMesh(Stump01Mesh);
-    if (PineRootsMesh)    RootHISM->SetStaticMesh(PineRootsMesh);
-    if (DeadLogMesh)      FallenLogHISM->SetStaticMesh(DeadLogMesh);
+    if (PineTree01Mesh)    PineTreeHISM->SetStaticMesh(PineTree01Mesh);
+    else if (FirTreeMesh)  PineTreeHISM->SetStaticMesh(FirTreeMesh);
+
+    if (PineMedMesh)       PineMedHISM->SetStaticMesh(PineMedMesh);
+    else if (FirMedMesh)   PineMedHISM->SetStaticMesh(FirMedMesh);
+
+    if (IslandTree01Mesh)  BroadleafTreeHISM->SetStaticMesh(IslandTree01Mesh);
+    else if (FirTreeMesh)  BroadleafTreeHISM->SetStaticMesh(FirTreeMesh);
+
+    if (SmallTree02Mesh)   SecondaryTreeHISM->SetStaticMesh(SmallTree02Mesh);
+    else if (IslandTree02Mesh) SecondaryTreeHISM->SetStaticMesh(IslandTree02Mesh);
+    else if (FirMedMesh)   SecondaryTreeHISM->SetStaticMesh(FirMedMesh);
+
+    if (JacarandaMesh)     JacarandaHISM->SetStaticMesh(JacarandaMesh);
+    if (FirSaplingMesh)    SaplingHISM->SetStaticMesh(FirSaplingMesh);
+    if (PineSaplingMesh)   PineSaplingHISM->SetStaticMesh(PineSaplingMesh);
+    if (Shrub02Mesh)       ShrubHISM->SetStaticMesh(Shrub02Mesh);
+    if (FernMesh)          FernHISM->SetStaticMesh(FernMesh);
+    if (CalatheaMesh)      BroadleafPlantHISM->SetStaticMesh(CalatheaMesh);
+    if (AnthuriumMesh)     AnthuriumHISM->SetStaticMesh(AnthuriumMesh);
+    if (PeriwinkleMesh)    ForestFlowerHISM->SetStaticMesh(PeriwinkleMesh);
+    if (GrassMesh)         GrassHISM->SetStaticMesh(GrassMesh);
+    if (Grass02Mesh)       GrassDetailHISM->SetStaticMesh(Grass02Mesh);
+    if (NettleMesh)        NettleHISM->SetStaticMesh(NettleMesh);
+    if (BoulderMesh)       BoulderHISM->SetStaticMesh(BoulderMesh);
+    else if (SphereMesh)   BoulderHISM->SetStaticMesh(SphereMesh);
+    if (RockMoss01Mesh)    MossRockHISM->SetStaticMesh(RockMoss01Mesh);
+    if (CoastRockMesh)     CoastRockHISM->SetStaticMesh(CoastRockMesh);
+    if (Stump01Mesh)       StumpHISM->SetStaticMesh(Stump01Mesh);
+    if (RootCluster01Mesh) RootHISM->SetStaticMesh(RootCluster01Mesh);
+    else if (PineRootsMesh)RootHISM->SetStaticMesh(PineRootsMesh);
+    if (DeadLog02Mesh)     FallenLogHISM->SetStaticMesh(DeadLog02Mesh);
+    else if (DeadLogMesh)  FallenLogHISM->SetStaticMesh(DeadLogMesh);
+    if (DryBranchesMesh)   DryBranchHISM->SetStaticMesh(DryBranchesMesh);
 
     FRandomStream Rng(20260401);
 
-    auto IsBlockedClearing = [](float Xm, float Ym) {
-        // Cryo-Vault compound clearing + showcase sightline apron
-        if (FMath::Sqrt(Xm * Xm + (Ym + 204.0f) * (Ym + 204.0f)) < 15.0f) return true;
-        if (FMath::Sqrt((Xm - 11.5f) * (Xm - 11.5f) + (Ym + 187.0f) * (Ym + 187.0f)) < 10.0f) return true;
-        if (FMath::Sqrt((Xm + 19.0f) * (Xm + 19.0f) + (Ym + 220.0f) * (Ym + 220.0f)) < 8.0f) return true;
-        // Watchtower ridge top
-        if (FMath::Sqrt((Xm + 160.0f) * (Xm + 160.0f) + (Ym + 60.0f) * (Ym + 60.0f)) < 18.0f) return true;
-        // Collapsed highway & North 4C Homestead clearing
-        if (FMath::Abs(Xm) < 11.0f && Ym > -50.0f && Ym < 200.0f) return true;
-        if (FMath::Sqrt((Xm - 24.0f) * (Xm - 24.0f) + (Ym - 181.0f) * (Ym - 181.0f)) < 14.0f) return true;
+    auto IsBlockedClearing = [](float Xm, float Ym, float MinCreekClearM = 12.5f) {
+        // Water channel
+        const float CreekY = 12.0f * FMath::Sin(Xm * 0.015f);
+        if (FMath::Abs(Ym - CreekY) < MinCreekClearM) return true;
+        // Cryo-Vault compound + camera pockets
+        if (FMath::Sqrt(Xm * Xm + (Ym + 204.0f) * (Ym + 204.0f)) < 13.5f) return true;
+        if (FMath::Sqrt((Xm - 9.0f) * (Xm - 9.0f) + (Ym + 188.0f) * (Ym + 188.0f)) < 8.5f) return true;
+        if (FMath::Sqrt((Xm + 19.0f) * (Xm + 19.0f) + (Ym + 220.0f) * (Ym + 220.0f)) < 6.5f) return true;
+        // Watchtower ridge deck + showcase camera pocket
+        if (FMath::Sqrt((Xm + 160.0f) * (Xm + 160.0f) + (Ym + 60.0f) * (Ym + 60.0f)) < 16.0f) return true;
+        if (FMath::Sqrt((Xm + 178.0f) * (Xm + 178.0f) + (Ym + 82.0f) * (Ym + 82.0f)) < 9.0f) return true;
+        // Creek showcase camera & bridge showcase camera pockets
+        if (FMath::Sqrt((Xm + 41.0f) * (Xm + 41.0f) + (Ym + 13.5f) * (Ym + 13.5f)) < 8.5f) return true;
+        if (FMath::Sqrt((Xm + 16.5f) * (Xm + 16.5f) + (Ym + 10.5f) * (Ym + 10.5f)) < 7.5f) return true;
+        // Collapsed highway corridor & North Homestead clearing + camera pocket
+        if (FMath::Abs(Xm) < 10.5f && Ym > -52.0f && Ym < 198.0f) return true;
+        if (FMath::Sqrt((Xm - 24.0f) * (Xm - 24.0f) + (Ym - 181.0f) * (Ym - 181.0f)) < 13.5f) return true;
+        if (FMath::Sqrt((Xm - 11.0f) * (Xm - 11.0f) + (Ym - 163.0f) * (Ym - 163.0f)) < 7.0f) return true;
         return false;
     };
 
-    // 1. Conifer Trees (Tall+Med ~620 instances -> passes > 500 automation check while keeping frame budget blazing fast)
-    for (int32 i = 0; i < 660; ++i)
-    {
-        const bool bCoreForest = (i < 260);
-        const float Xm = bCoreForest ? Rng.FRandRange(-210.0f, 210.0f) : Rng.FRandRange(-430.0f, 430.0f);
-        const float Ym = bCoreForest ? Rng.FRandRange(-250.0f, 240.0f) : Rng.FRandRange(-430.0f, 430.0f);
-        const float Zm = GetValleyHeightMeters(Xm, Ym);
-        if (Zm < -0.15f || IsBlockedClearing(Xm, Ym)) continue;
-
-        const float Yaw = Rng.FRandRange(0.0f, 360.0f);
-        const float Pitch = Rng.FRandRange(-2.5f, 2.5f);
-        const float Scale = Rng.FRandRange(0.85f, 1.35f);
-        const FVector Loc(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 12.0f);
-
-        if (i % 2 == 0)
+    auto ScatterCanopyRing = [&](UHierarchicalInstancedStaticMeshComponent* Comp, int32 Count,
+                                 float InnerShare, float ScaleMin, float ScaleMax, float SinkCm,
+                                 bool bDenseSkyline = false) {
+        if (!Comp || !Comp->GetStaticMesh()) return;
+        for (int32 i = 0; i < Count; ++i)
         {
-            TallConiferHISM->AddInstance(FTransform(FRotator(Pitch, Yaw, 0.0f), Loc, FVector(Scale * 1.42f)));
-        }
-        else
-        {
-            MedConiferHISM->AddInstance(FTransform(FRotator(Pitch, Yaw, 0.0f), Loc, FVector(Scale * 0.94f)));
-        }
-    }
-
-    // 2. Full-needle Evergreen Canopy replacing sparse twigs (FirTreeMesh + FirMedMesh across clearings & mountain slopes)
-    if (FirTreeMesh)
-    {
-        for (int32 i = 0; i < 420; ++i)
-        {
-            const bool bHeroRing = (i < 160);
-            const float Xm = bHeroRing ? Rng.FRandRange(-170.0f, 170.0f) : Rng.FRandRange(-430.0f, 430.0f);
-            const float Ym = bHeroRing ? Rng.FRandRange(-260.0f, 240.0f) : Rng.FRandRange(-430.0f, 430.0f);
-            const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.1f || IsBlockedClearing(Xm, Ym)) continue;
-
-            const float S = Rng.FRandRange(0.75f, 1.20f);
-            BroadleafTreeHISM->AddInstance(FTransform(
-                FRotator(Rng.FRandRange(-2.5f, 2.5f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-2.5f, 2.5f)),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 18.0f),
-                FVector(S)));
-        }
-    }
-    if (FirMedMesh)
-    {
-        for (int32 i = 0; i < 460; ++i)
-        {
-            const bool bNearRidgeOrCamp = (i < 220);
-            const float Xm = bNearRidgeOrCamp ? Rng.FRandRange(-130.0f, 130.0f) : Rng.FRandRange(-420.0f, 420.0f);
-            const float Ym = bNearRidgeOrCamp ? Rng.FRandRange(-250.0f, 230.0f) : Rng.FRandRange(-420.0f, 420.0f);
-            const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.1f || IsBlockedClearing(Xm, Ym)) continue;
-
-            const float S = Rng.FRandRange(0.80f, 1.35f);
-            SecondaryTreeHISM->AddInstance(FTransform(
-                FRotator(Rng.FRandRange(-2.5f, 2.5f), Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 14.0f),
-                FVector(S)));
-        }
-    }
-
-    if (FirSaplingMesh)
-    {
-        for (int32 i = 0; i < 420; ++i)
-        {
-            const float Xm = (i < 220) ? Rng.FRandRange(-120.0f, 120.0f) : Rng.FRandRange(-340.0f, 340.0f);
-            const float Ym = (i < 220) ? Rng.FRandRange(-250.0f, 220.0f) : Rng.FRandRange(-340.0f, 340.0f);
-            const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.15f || IsBlockedClearing(Xm, Ym)) continue;
-            const float S = Rng.FRandRange(1.1f, 2.0f);
-            SaplingHISM->AddInstance(FTransform(
-                FRotator(Rng.FRandRange(-3.0f, 3.0f), Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 6.0f),
-                FVector(S)));
-        }
-    }
-
-    // 3. Dense Photogrammetry Shrubs & Bushes (shrub_02_b) carpeting clearings & riverbanks
-    if (Shrub02Mesh)
-    {
-        for (int32 i = 0; i < 950; ++i)
-        {
-            const int32 Zone = i % 3;
             float Xm = 0.0f, Ym = 0.0f;
-            if (Zone == 0) // South Camp perimeter & meadow
+            if (bDenseSkyline && (i % 3 == 0))
             {
-                Xm = Rng.FRandRange(-85.0f, 85.0f);
-                Ym = Rng.FRandRange(-245.0f, -135.0f);
+                // Continuous 360-degree mountain ridge forest wall so zero bald skylines exist
+                const float Ang = Rng.FRandRange(0.0f, 2.0f * PI);
+                const float Rad = Rng.FRandRange(195.0f, 465.0f);
+                Xm = FMath::Cos(Ang) * Rad;
+                Ym = FMath::Sin(Ang) * Rad - 10.0f;
             }
-            else if (Zone == 1) // Creek banks & North Homestead
+            else if (i < static_cast<int32>(Count * InnerShare))
             {
-                Xm = Rng.FRandRange(-120.0f, 120.0f);
-                Ym = Rng.FRandRange(-45.0f, 225.0f);
+                // Tight primeval forest belt framing clearings & stream banks (within R = 14m..225m)
+                Xm = Rng.FRandRange(-215.0f, 215.0f);
+                Ym = Rng.FRandRange(-265.0f, 245.0f);
             }
             else
             {
-                Xm = Rng.FRandRange(-240.0f, 240.0f);
-                Ym = Rng.FRandRange(-240.0f, 240.0f);
+                Xm = Rng.FRandRange(-455.0f, 455.0f);
+                Ym = Rng.FRandRange(-455.0f, 455.0f);
             }
+
             const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.25f || IsBlockedClearing(Xm, Ym)) continue;
+            if (Zm < -0.10f || IsBlockedClearing(Xm, Ym, 12.0f)) continue;
 
-            const float S = Rng.FRandRange(0.85f, 1.55f);
-            ShrubHISM->AddInstance(FTransform(
-                FRotator(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 6.0f),
-                FVector(S)));
+            const float S = Rng.FRandRange(ScaleMin, ScaleMax);
+            const FRotator Rot(Rng.FRandRange(-2.5f, 2.5f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-2.5f, 2.5f));
+            AddCenteredHISMInstance(Comp, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - SinkCm), FVector(S), Rot);
         }
-    }
+    };
 
-    // 4. Dense Lush Ferns, Grass Tuft Belts & Nettles
-    if (FernMesh)
-    {
-        for (int32 i = 0; i < 1250; ++i)
-        {
-            const bool bHero = (i < 650);
-            const float Xm = bHero ? Rng.FRandRange(-95.0f, 95.0f) : Rng.FRandRange(-240.0f, 240.0f);
-            const float Ym = bHero ? Rng.FRandRange(-245.0f, 225.0f) : Rng.FRandRange(-250.0f, 250.0f);
-            const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.25f || (FMath::Abs(Xm) < 6.0f && Ym > -40.0f && Ym < 190.0f)) continue;
-            if (FMath::Sqrt(Xm * Xm + (Ym + 202.0f) * (Ym + 202.0f)) < 8.5f) continue;
+    // 1. Dense Multi-Story Primeval Forest Canopy (~6,700 trees covering slopes, clearings & 360 skyline)
+    ScatterCanopyRing(TallConiferHISM,   1250, 0.36f, 0.90f, 1.48f, 16.0f, true);
+    ScatterCanopyRing(PineTreeHISM,      1150, 0.36f, 0.90f, 1.52f, 16.0f, true);
+    ScatterCanopyRing(MedConiferHISM,    1100, 0.48f, 0.85f, 1.38f, 12.0f, true);
+    ScatterCanopyRing(PineMedHISM,        900, 0.48f, 0.85f, 1.35f, 12.0f, false);
+    ScatterCanopyRing(BroadleafTreeHISM,  650, 0.50f, 1.05f, 1.65f, 14.0f, true);
+    ScatterCanopyRing(SecondaryTreeHISM,  550, 0.52f, 0.95f, 1.45f, 12.0f, false);
+    ScatterCanopyRing(JacarandaHISM,      220, 0.45f, 0.55f, 0.92f, 14.0f, false);
+    ScatterCanopyRing(SaplingHISM,        450, 0.65f, 1.15f, 2.15f,  6.0f, false);
+    ScatterCanopyRing(PineSaplingHISM,    450, 0.65f, 1.15f, 2.10f,  6.0f, false);
 
-            const float S = Rng.FRandRange(1.05f, 1.85f);
-            FernHISM->AddInstance(FTransform(
-                FRotator(Rng.FRandRange(-5.0f, 5.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-5.0f, 5.0f)),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 4.0f),
-                FVector(S)));
-        }
-    }
-
-    auto ScatterGroundBelt = [&](UHierarchicalInstancedStaticMeshComponent* Comp, int32 Count, float ScaleMin, float ScaleMax) {
+    // 2. Dense Forest Undergrowth: Shrubs, Ferns, Broadleaf Plants & Mossy Rocks (~14,000+ instances)
+    auto ScatterUndergrowth = [&](UHierarchicalInstancedStaticMeshComponent* Comp, int32 Count,
+                                  float ScaleMin, float ScaleMax, float SinkCm, bool bBankBiased) {
         if (!Comp || !Comp->GetStaticMesh()) return;
         for (int32 i = 0; i < Count; ++i)
         {
             const int32 Zone = i % 4;
             float Xm = 0.0f, Ym = 0.0f;
-            if (Zone == 0) { Xm = Rng.FRandRange(-55.0f, 55.0f); Ym = Rng.FRandRange(-238.0f, -150.0f); }
-            else if (Zone == 1) { Xm = Rng.FRandRange(-85.0f, 85.0f); Ym = 12.0f * FMath::Sin(Xm * 0.015f) + Rng.FRandRange(-28.0f, 28.0f); }
-            else if (Zone == 2) { Xm = Rng.FRandRange(-15.0f, 60.0f); Ym = Rng.FRandRange(145.0f, 220.0f); }
-            else { Xm = Rng.FRandRange(-185.0f, -125.0f); Ym = Rng.FRandRange(-90.0f, -25.0f); }
+            if (Zone == 0)
+            {
+                Xm = Rng.FRandRange(-78.0f, 78.0f);
+                Ym = Rng.FRandRange(-252.0f, -135.0f);
+            }
+            else if (Zone == 1 || (bBankBiased && Zone == 2))
+            {
+                Xm = Rng.FRandRange(-135.0f, 135.0f);
+                const float Side = (i % 2 == 0) ? 1.0f : -1.0f;
+                Ym = 12.0f * FMath::Sin(Xm * 0.015f) + Side * Rng.FRandRange(10.5f, 36.0f);
+            }
+            else if (Zone == 2)
+            {
+                Xm = Rng.FRandRange(-35.0f, 75.0f);
+                Ym = Rng.FRandRange(142.0f, 232.0f);
+            }
+            else
+            {
+                Xm = Rng.FRandRange(-235.0f, 235.0f);
+                Ym = Rng.FRandRange(-245.0f, 235.0f);
+            }
 
             const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < -0.15f) continue;
-            if (FMath::Abs(Xm) < 4.5f && Ym > -40.0f && Ym < 185.0f) continue;
-            if (FMath::Sqrt(Xm * Xm + (Ym + 206.0f) * (Ym + 206.0f)) < 5.0f) continue;
+            if (Zm < -0.20f || IsBlockedClearing(Xm, Ym, 9.8f)) continue;
 
             const float S = Rng.FRandRange(ScaleMin, ScaleMax);
-            Comp->AddInstance(FTransform(
-                FRotator(0.0f, Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 2.0f),
-                FVector(S)));
+            const FRotator Rot(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-4.0f, 4.0f));
+            AddCenteredHISMInstance(Comp, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - SinkCm), FVector(S), Rot);
         }
     };
-    ScatterGroundBelt(GrassHISM,       1650, 2.2f, 3.4f);
-    ScatterGroundBelt(GrassDetailHISM, 2400, 2.6f, 4.0f);
-    ScatterGroundBelt(NettleHISM,       900, 1.8f, 3.0f);
 
-    // 5. Photogrammetry Boulders (> 100 automation guarantee), Creek Coast Rocks, Stumps, Roots & Fallen Logs
-    for (int32 i = 0; i < 240; ++i)
+    ScatterUndergrowth(ShrubHISM,          1600, 0.85f, 1.55f,  6.0f, true);
+    ScatterUndergrowth(FernHISM,           2400, 1.15f, 2.15f,  3.0f, true);
+    ScatterUndergrowth(BroadleafPlantHISM, 1400, 1.80f, 3.20f,  2.0f, true);
+    ScatterUndergrowth(AnthuriumHISM,      1200, 1.50f, 2.80f,  2.0f, true);
+    ScatterUndergrowth(GrassHISM,          3000, 2.20f, 3.60f,  2.0f, false);
+    ScatterUndergrowth(GrassDetailHISM,    3200, 2.40f, 3.80f,  2.0f, false);
+    ScatterUndergrowth(NettleHISM,         1200, 1.80f, 3.00f,  2.0f, false);
+    ScatterUndergrowth(ForestFlowerHISM,   1000, 2.40f, 4.20f,  2.0f, true);
+    ScatterUndergrowth(DryBranchHISM,       450, 1.80f, 3.20f,  1.5f, false);
+
+    // 3. Boulders (> 100 automation guarantee), Mossy Stream Stones, Stumps, Roots & Fallen Trunks
+    for (int32 i = 0; i < 380; ++i)
     {
-        const float Xm = Rng.FRandRange(-360.0f, 360.0f);
-        const float Ym = (i < 120) ? (12.0f * FMath::Sin(Xm * 0.015f) + Rng.FRandRange(-22.0f, 22.0f)) : Rng.FRandRange(-360.0f, 360.0f);
+        const float Xm = Rng.FRandRange(-390.0f, 390.0f);
+        const float Ym = (i < 160) ? (12.0f * FMath::Sin(Xm * 0.015f) + Rng.FRandRange(-26.0f, 26.0f)) : Rng.FRandRange(-390.0f, 390.0f);
         const float Zm = GetValleyHeightMeters(Xm, Ym);
-        if (IsBlockedClearing(Xm, Ym)) continue;
+        if (IsBlockedClearing(Xm, Ym, 8.5f)) continue;
 
-        const float S = Rng.FRandRange(0.75f, 2.2f);
-        BoulderHISM->AddInstance(FTransform(
-            FRotator(Rng.FRandRange(-8.0f, 8.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-8.0f, 8.0f)),
-            FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 14.0f * S),
-            FVector(S * 1.15f, S, S * 0.88f)));
+        const float S = Rng.FRandRange(0.80f, 2.35f);
+        AddCenteredHISMInstance(BoulderHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 18.0f * S),
+            FVector(S * 1.15f, S, S * 0.85f), FRotator(Rng.FRandRange(-8.0f, 8.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-8.0f, 8.0f)));
+    }
+
+    if (RockMoss01Mesh)
+    {
+        ScatterUndergrowth(MossRockHISM, 340, 0.85f, 2.25f, 16.0f, true);
     }
 
     if (CoastRockMesh)
     {
-        for (int32 i = 0; i < 52; ++i)
+        for (int32 i = 0; i < 64; ++i)
         {
             const float Xm = Rng.FRandRange(-320.0f, 320.0f);
             if (FMath::Abs(Xm) < 16.0f) continue;
             const float Side = (i % 2 == 0) ? 1.0f : -1.0f;
-            const float Ym = 12.0f * FMath::Sin(Xm * 0.015f) + Side * Rng.FRandRange(12.0f, 22.0f);
+            const float Ym = 12.0f * FMath::Sin(Xm * 0.015f) + Side * Rng.FRandRange(11.0f, 21.0f);
             const float Zm = GetValleyHeightMeters(Xm, Ym);
             const float S = Rng.FRandRange(0.45f, 0.85f);
-            CoastRockHISM->AddInstance(FTransform(
-                FRotator(Rng.FRandRange(-5.0f, 5.0f), Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 18.0f),
-                FVector(S)));
+            AddCenteredHISMInstance(CoastRockHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 22.0f),
+                FVector(S), FRotator(Rng.FRandRange(-5.0f, 5.0f), Rng.FRandRange(0.0f, 360.0f), 0.0f));
         }
     }
 
-    if (Stump01Mesh)
-    {
-        for (int32 i = 0; i < 120; ++i)
-        {
-            const float Xm = Rng.FRandRange(-220.0f, 220.0f);
-            const float Ym = Rng.FRandRange(-240.0f, 220.0f);
-            const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < 0.0f || IsBlockedClearing(Xm, Ym)) continue;
-            const float S = Rng.FRandRange(0.95f, 1.55f);
-            StumpHISM->AddInstance(FTransform(
-                FRotator(0.0f, Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 8.0f),
-                FVector(S)));
-        }
-    }
+    ScatterUndergrowth(StumpHISM,     180, 0.95f, 1.60f,  8.0f, false);
+    ScatterUndergrowth(RootHISM,      240, 0.85f, 1.45f, 10.0f, false);
+    ScatterUndergrowth(FallenLogHISM, 140, 0.85f, 1.45f, 14.0f, false);
 
-    if (PineRootsMesh)
-    {
-        for (int32 i = 0; i < 110; ++i)
-        {
-            const float Xm = Rng.FRandRange(-160.0f, 160.0f);
-            const float Ym = Rng.FRandRange(-240.0f, 220.0f);
-            const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < 0.1f || IsBlockedClearing(Xm, Ym)) continue;
-            const float S = Rng.FRandRange(0.9f, 1.5f);
-            RootHISM->AddInstance(FTransform(
-                FRotator(0.0f, Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 2.0f),
-                FVector(S)));
-        }
-    }
-
-    if (DeadLogMesh)
-    {
-        for (int32 i = 0; i < 85; ++i)
-        {
-            const float Xm = Rng.FRandRange(-260.0f, 260.0f);
-            const float Ym = Rng.FRandRange(-260.0f, 240.0f);
-            const float Zm = GetValleyHeightMeters(Xm, Ym);
-            if (Zm < 0.0f || IsBlockedClearing(Xm, Ym)) continue;
-            const float S = Rng.FRandRange(0.85f, 1.45f);
-            FallenLogHISM->AddInstance(FTransform(
-                FRotator(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), 0.0f),
-                FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f + 4.0f),
-                FVector(S)));
-        }
-    }
-
-    // 6. Natural Weathered Valley Rim Crags (low sunken rock_face_02 + wide coastal_cliff_01, zero square monoliths)
+    // 4. Deeply Grounded Canyon Rim Crags tucked behind the skyline conifer wall (NO floating cliffs)
     if (RockFace02Mesh)
     {
-        constexpr int32 CragCount = 12;
+        constexpr int32 CragCount = 10;
         for (int32 k = 0; k < CragCount; ++k)
         {
             const float Angle = (static_cast<float>(k) / CragCount) * 2.0f * PI + 0.19f;
-            const float RadiusM = 300.0f + (k % 3) * 32.0f;
+            const float RadiusM = 360.0f + (k % 2) * 35.0f;
             const float Xm = FMath::Cos(Angle) * RadiusM;
             const float Ym = FMath::Sin(Angle) * RadiusM - 10.0f;
             const float Zm = GetValleyHeightMeters(Xm, Ym);
-            const float S = 2.2f + (k % 2) * 0.45f;
+            const float S = 2.0f + (k % 2) * 0.35f;
             const float FacingYaw = FMath::RadiansToDegrees(FMath::Atan2(-Ym, -Xm)) + 90.0f;
-            SpawnMeshCentered(RockFace02Mesh.Get(), FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 320.0f), FVector(S * 1.4f, S * 1.4f, S * 0.65f), FRotator(0.0f, FacingYaw, 0.0f), nullptr, false);
-        }
-    }
-
-    if (CliffMesh)
-    {
-        struct FCliffSpot { float Xm, Ym, Yaw, Scale; };
-        const FCliffSpot Cliffs[] = {
-            { -420.0f, -260.0f,  75.0f, 1.85f },
-            {  420.0f, -240.0f, -85.0f, 1.85f },
-            { -240.0f,  420.0f, 175.0f, 1.95f },
-            {  240.0f,  420.0f,-172.0f, 1.95f }
-        };
-        for (const FCliffSpot& C : Cliffs)
-        {
-            const float Zm = GetValleyHeightMeters(C.Xm, C.Ym);
-            SpawnMeshPart(CliffMesh, FVector(C.Xm * 100.0f, C.Ym * 100.0f, Zm * 100.0f - 90.0f), FVector(C.Scale), FRotator(0.0f, C.Yaw, 0.0f), nullptr, false);
+            SpawnMeshCentered(RockFace02Mesh.Get(), FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 460.0f),
+                FVector(S * 1.4f, S * 1.4f, S * 0.55f), FRotator(0.0f, FacingYaw, 0.0f), nullptr, false);
         }
     }
 }
@@ -1002,6 +948,33 @@ void ARiverValleyWorld::BuildLandmarksAndArchives()
     SpawnMeshCentered(Stump02Mesh,   FVector(-180.0f, -20160.0f, VaultZ - 6.0f), FVector(1.15f), FRotator(0.0f, 40.0f, 0.0f), nullptr, true);
     SpawnMeshCentered(HatchetMesh,   FVector(-180.0f, -20160.0f, VaultZ + 44.0f), FVector(1.25f), FRotator(58.0f, 20.0f, 12.0f), nullptr, false);
 
+    // Overgrow Cryo-Vault perimeter with moss rocks, ferns, shrubs & encroaching pines so it feels centuries-reclaimed
+    for (int32 i = 0; i < 10; ++i)
+    {
+        const float Angle = PI * (0.85f + 1.30f * (static_cast<float>(i) / 9.0f));
+        const float DistCm = 820.0f + (i % 3) * 140.0f;
+        const float Px = FMath::Cos(Angle) * DistCm;
+        const float Py = -20900.0f + FMath::Sin(Angle) * DistCm * 0.72f;
+        const float Pz = GetValleyHeightMeters(Px / 100.0f, Py / 100.0f) * 100.0f;
+        if (RockMoss01Mesh)
+        {
+            AddCenteredHISMInstance(MossRockHISM, FVector(Px, Py, Pz - 14.0f), FVector(1.15f + (i % 2) * 0.45f), FRotator(0.0f, i * 47.0f, 0.0f));
+        }
+        if (FernMesh)
+        {
+            AddCenteredHISMInstance(FernHISM, FVector(Px + 55.0f, Py + 35.0f, Pz - 3.0f), FVector(1.5f), FRotator(0.0f, i * 63.0f, 0.0f));
+        }
+        if (Shrub02Mesh && (i % 2 == 0))
+        {
+            AddCenteredHISMInstance(ShrubHISM, FVector(Px - 70.0f, Py + 20.0f, Pz - 6.0f), FVector(1.2f), FRotator(0.0f, i * 31.0f, 0.0f));
+        }
+    }
+    if (MossRockHISM && RockMoss01Mesh)
+    {
+        AddCenteredHISMInstance(MossRockHISM, FVector(-460.0f, -20650.0f, VaultZ - 16.0f), FVector(1.35f), FRotator(0.0f, 24.0f, 0.0f));
+        AddCenteredHISMInstance(MossRockHISM, FVector( 470.0f, -20640.0f, VaultZ - 16.0f), FVector(1.25f), FRotator(0.0f, -38.0f, 0.0f));
+    }
+
     // =========================================================================
     // 2. TIMBER FORESTRY WATCHTOWER (-160m, -60m) — Continuous Solid Carpentry
     // =========================================================================
@@ -1011,16 +984,16 @@ void ARiverValleyWorld::BuildLandmarksAndArchives()
     SpawnMeshCentered(PierSec01Mesh, FVector(-16000.0f, -6000.0f, TowerGroundZ - 110.0f), FVector(2.40f, 1.90f, 1.55f), FRotator::ZeroRotator, nullptr, true);
     SpawnMeshCentered(PierSec02Mesh, FVector(-16000.0f, -6000.0f, TowerGroundZ + 400.0f), FVector(2.35f, 1.90f, 1.65f), FRotator::ZeroRotator, nullptr, true);
     SpawnMeshCentered(PierPlanksMesh,FVector(-16000.0f, -6000.0f, DeckZ - 14.0f),        FVector(2.55f, 2.95f, 2.6f), FRotator::ZeroRotator, nullptr, true);
-    SpawnMeshCentered(PierPolesMesh, FVector(-16000.0f, -6000.0f, DeckZ - 35.0f),        FVector(2.42f, 1.85f, 0.96f), FRotator::ZeroRotator, nullptr, true);
-    SpawnMeshCentered(PierPlanksMesh,FVector(-16000.0f, -6000.0f, DeckZ + 305.0f),       FVector(2.75f, 3.15f, 2.4f), FRotator(5.0f, 0.0f, 0.0f), nullptr, true);
-    // Walkable overlapping stairs backed by timber pier supports
+    SpawnMeshCentered(PierPolesMesh, FVector(-16000.0f, -6000.0f, DeckZ - 35.0f),        FVector(2.42f, 1.85f, 0.80f), FRotator::ZeroRotator, nullptr, true);
+    SpawnMeshCentered(PierPlanksMesh,FVector(-16000.0f, -6000.0f, DeckZ + 245.0f),       FVector(2.75f, 3.15f, 2.4f), FRotator(4.0f, 0.0f, 0.0f), nullptr, true);
+    // Walkable overlapping stairs backed by sturdy vertical timber pier supports
     for (int32 step = 0; step < 16; ++step)
     {
         const float Frac = static_cast<float>(step) / 15.0f;
         const float StepY = FMath::Lerp(-8100.0f, -6320.0f, Frac);
         const float StepZ = FMath::Lerp(TowerGroundZ + 8.0f, DeckZ - 22.0f, Frac);
-        SpawnMeshCentered(PierPlanksMesh, FVector(-16000.0f, StepY, StepZ), FVector(1.08f, 0.98f, 3.0f), FRotator::ZeroRotator, nullptr, true);
-        if (step % 3 == 0)
+        SpawnMeshCentered(PierPlanksMesh, FVector(-16000.0f, StepY, StepZ), FVector(1.08f, 1.35f, 3.0f), FRotator::ZeroRotator, nullptr, true);
+        if (step % 2 == 0)
         {
             SpawnMeshCentered(PierPolesMesh, FVector(-16000.0f, StepY, TowerGroundZ - 40.0f), FVector(0.95f, 0.55f, FMath::Max(0.25f, (StepZ - TowerGroundZ + 40.0f) / 385.0f)), FRotator::ZeroRotator, nullptr, true);
         }
@@ -1280,9 +1253,11 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     }
     else if (StructId == TEXT("bp_lean_to"))
     {
-        AddCentered(PierPlanksMesh, FVector(0.0f, 0.0f, -2.0f), FVector(1.08f, 1.15f, 1.8f), FRotator(0.0f, 0.0f, -26.0f), LeatherMat, true);
-        AddCentered(Stump01Mesh ? Stump01Mesh.Get() : DeadLogMesh.Get(), FVector(0.0f, -88.0f, -4.0f), FVector(0.75f, 0.75f, 1.45f), FRotator::ZeroRotator, nullptr, true);
-        AddCentered(MilitaryCrateClothMesh, FVector(0.0f, 8.0f, 2.0f), FVector(1.8f, 2.0f, 0.7f), FRotator::ZeroRotator, LeatherMat, false);
+        // Solidly grounded A-frame timber posts + steep roof resting flush on terrain + camp tarp roll
+        AddCentered(PierPolesMesh ? PierPolesMesh.Get() : DeadLogMesh.Get(), FVector(-105.0f, -85.0f, -8.0f), FVector(0.45f, 0.45f, 0.45f), FRotator::ZeroRotator, nullptr, true);
+        AddCentered(PierPolesMesh ? PierPolesMesh.Get() : DeadLogMesh.Get(), FVector( 105.0f, -85.0f, -8.0f), FVector(0.45f, 0.45f, 0.45f), FRotator::ZeroRotator, nullptr, true);
+        AddCentered(PierPlanksMesh, FVector(0.0f, -8.0f, -6.0f), FVector(1.18f, 1.25f, 1.8f), FRotator(0.0f, 0.0f, -38.0f), LeatherMat, true);
+        AddCentered(MilitaryCrateClothMesh, FVector(0.0f, 18.0f, 0.0f), FVector(1.75f, 1.85f, 0.65f), FRotator::ZeroRotator, LeatherMat, false);
     }
     else if (StructId == TEXT("mod_foundation") || StructId == TEXT("mod_stone_foundation"))
     {
