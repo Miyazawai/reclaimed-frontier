@@ -35,9 +35,14 @@ if /I "%CFG%"=="Shipping" (
     if exist "%ROOT%\Binaries\Win64\ReclaimedFrontier-Win64-Shipping.exe" (
         copy /Y "%ROOT%\Binaries\Win64\ReclaimedFrontier-Win64-Shipping.exe" "%STAGE%\ReclaimedFrontier\Binaries\Win64\ReclaimedFrontier-Win64-Shipping.exe" >nul
     )
+    > "%STAGE%\Play_ReclaimedFrontier.cmd" echo @echo off
+    >> "%STAGE%\Play_ReclaimedFrontier.cmd" echo start "" "%%~dp0ReclaimedFrontier\Binaries\Win64\ReclaimedFrontier-Win64-Shipping.exe" -ResX=2560 -ResY=1440 -Windowed %%*
 ) else (
     copy /Y "%ROOT%\Binaries\Win64\ReclaimedFrontier.exe" "%STAGE%\ReclaimedFrontier\Binaries\Win64\ReclaimedFrontier.exe" >nul
+    > "%STAGE%\Play_ReclaimedFrontier.cmd" echo @echo off
+    >> "%STAGE%\Play_ReclaimedFrontier.cmd" echo start "" "%%~dp0ReclaimedFrontier\Binaries\Win64\ReclaimedFrontier.exe" -ResX=2560 -ResY=1440 -Windowed %%*
 )
+if exist "%STAGE%\ReclaimedFrontier.exe" del /F /Q "%STAGE%\ReclaimedFrontier.exe" >nul
 if exist "%ROOT%\Binaries\Win64\*.dll" copy /Y "%ROOT%\Binaries\Win64\*.dll" "%STAGE%\ReclaimedFrontier\Binaries\Win64\" >nul
 if exist "%ROOT%\Binaries\Win64\D3D12" xcopy /E /I /Y "%ROOT%\Binaries\Win64\D3D12" "%STAGE%\ReclaimedFrontier\Binaries\Win64\D3D12" >nul
 if exist "%ROOT%\Binaries\Win64\DML" xcopy /E /I /Y "%ROOT%\Binaries\Win64\DML" "%STAGE%\ReclaimedFrontier\Binaries\Win64\DML" >nul
