@@ -15,6 +15,8 @@ public class ReclaimedFrontier : ModuleRules
             "InputCore",
             "Slate",
             "SlateCore",
+            "RenderCore",
+            "RHI",
             "ProceduralMeshComponent",
             "ReclaimedFrontierCore"
         });

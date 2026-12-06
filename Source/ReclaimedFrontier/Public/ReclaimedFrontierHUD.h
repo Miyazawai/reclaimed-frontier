@@ -6,21 +6,44 @@
 
 class SReclaimedFrontierOverlay;
 
-struct FHudSnapshot
+USTRUCT()
+struct FRFHudSnapshot
 {
+    GENERATED_BODY()
+
     FText ObjectiveText;
     FText StatusLine;
     FText ToastText;
     FText VitalsText;
+    FText BodyTempText;
     FText AfflictionText;
     FText ContextPrompt;
     FText BuildBarText;
     FText PerfAndSlotsText;
     FText InventoryLineText;
-    FText MapGridText;
+    FText CompassText;
+    FText MapLegendText;
     FText JournalAndArchivesText;
+    FText GraphicsSummaryText;
+
+    float HealthFrac = 1.0f;
+    float StaminaFrac = 1.0f;
+    float HungerFrac = 1.0f;
+    float ThirstFrac = 1.0f;
+    float BodyTempFrac = 0.7f;
+    int32 ComfortLevel = 0;
+
+    int32 ActiveHotbarSlot = 0;
+    bool bBuildPreviewActive = false;
+    bool bShowHud = false;
+    bool bShowMainMenu = false;
+    bool bShowPauseMenu = false;
+    bool bShowSettings = false;
     bool bShowMap = false;
     bool bShowJournal = false;
+    bool bHasCheckpoint = false;
+
+    FText HotbarLabels[6];
 };
 
 UCLASS()
@@ -29,21 +52,51 @@ class RECLAIMEDFRONTIER_API AReclaimedFrontierHUD : public AHUD
     GENERATED_BODY()
 
 public:
+    AReclaimedFrontierHUD();
+
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void Tick(float DeltaSeconds) override;
 
     void ToggleMapOverlay();
     void ToggleJournalOverlay();
-    const FHudSnapshot& GetSnapshot() const { return Snapshot; }
+    void ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap);
+
+    // Button handlers called from Slate
+    void OnClickStartStandard();
+    void OnClickStartIronman();
+    void OnClickContinue();
+    void OnClickResume();
+    void OnClickSaveGame();
+    void OnClickReturnMainMenu();
+    void OnClickToggleSettings();
+    void OnClickCycleQuality();
+    void OnClickCycleFps();
+    void OnClickQuitGame();
+
+    const FRFHudSnapshot& GetSnapshot() const { return Snapshot; }
+    FSlateColor GetMapCellColor(int32 TileIndex) const;
+    FText GetMapCellGlyph(int32 TileIndex) const;
+
+protected:
+    void RefreshSnapshot();
 
 private:
     TSharedPtr<SReclaimedFrontierOverlay> OverlayWidget;
-    FHudSnapshot Snapshot;
-    float RefreshAccum = 0.0f;
-    float SmoothedFps = 60.0f;
+    FRFHudSnapshot Snapshot;
+    TArray<FLinearColor> MapCellColors;
+    TArray<FText> MapCellGlyphs;
+
     bool bShowMap = false;
     bool bShowJournal = false;
+    bool bShowSettings = false;
+    bool bShowcaseOverride = false;
+    bool bShowcaseMainMenu = false;
+    bool bShowcaseHud = false;
 
-    void RefreshSnapshot();
+    int32 QualityLevel = 2; // High by default
+    int32 FpsCap = 60;
+
+    float SmoothedFps = 60.0f;
+    float RefreshAccum = 0.0f;
 };

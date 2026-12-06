@@ -6,6 +6,8 @@ if not exist "D:\ReclaimedFrontier" (
 set ROOT=D:\ReclaimedFrontier
 set STUB=%ROOT%\.scratch\CookStage
 if not exist "%STUB%\Config" mkdir "%STUB%\Config"
+if exist "%STUB%\Content" rmdir /S /Q "%STUB%\Content"
+mklink /J "%STUB%\Content" "%ROOT%\Content" >nul
 copy /Y "%ROOT%\Config\DefaultEngine.ini" "%STUB%\Config\DefaultEngine.ini" >nul
 copy /Y "%ROOT%\Config\DefaultGame.ini" "%STUB%\Config\DefaultGame.ini" >nul
 copy /Y "%ROOT%\Config\DefaultInput.ini" "%STUB%\Config\DefaultInput.ini" >nul
@@ -21,7 +23,7 @@ copy /Y "%ROOT%\Config\DefaultInput.ini" "%STUB%\Config\DefaultInput.ini" >nul
 >> "%STUB%\ReclaimedFrontier.uproject" echo   ]
 >> "%STUB%\ReclaimedFrontier.uproject" echo }
 
-call "D:\UE_5\UE_5.8\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%STUB%\ReclaimedFrontier.uproject" -noP4 -platform=Win64 -clientconfig=Development -cook -stage -pak -skipiostore -skipbuild -nocompile -nocompileeditor -map=/Engine/Maps/Entry -AdditionalCookerOptions="-CookDir=/Engine/BasicShapes -CookDir=/Engine/EngineFonts" -stagingdirectory="%ROOT%\Saved\StagedBuilds" -unattended -utf8output
+call "D:\UE_5\UE_5.8\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%STUB%\ReclaimedFrontier.uproject" -noP4 -platform=Win64 -clientconfig=Development -cook -stage -pak -skipiostore -skipbuild -nocompile -nocompileeditor -map=/Engine/Maps/Entry -AdditionalCookerOptions="-CookDir=/Game/Assets -CookDir=/Engine/BasicShapes -CookDir=/Engine/EngineFonts -CookDir=/Engine/EngineSky" -stagingdirectory="%ROOT%\Saved\StagedBuilds" -unattended -utf8output
 if errorlevel 1 exit /b %errorlevel%
 
 set STAGE=%ROOT%\Saved\StagedBuilds\Windows
@@ -29,6 +31,8 @@ if not exist "%STAGE%\ReclaimedFrontier\Binaries\Win64" mkdir "%STAGE%\Reclaimed
 if not exist "%STAGE%\ReclaimedFrontier\Content\Data" mkdir "%STAGE%\ReclaimedFrontier\Content\Data"
 copy /Y "%ROOT%\Binaries\Win64\ReclaimedFrontier.exe" "%STAGE%\ReclaimedFrontier\Binaries\Win64\ReclaimedFrontier.exe" >nul
 if exist "%ROOT%\Binaries\Win64\*.dll" copy /Y "%ROOT%\Binaries\Win64\*.dll" "%STAGE%\ReclaimedFrontier\Binaries\Win64\" >nul
+if exist "%ROOT%\Binaries\Win64\D3D12" xcopy /E /I /Y "%ROOT%\Binaries\Win64\D3D12" "%STAGE%\ReclaimedFrontier\Binaries\Win64\D3D12" >nul
+if exist "%ROOT%\Binaries\Win64\DML" xcopy /E /I /Y "%ROOT%\Binaries\Win64\DML" "%STAGE%\ReclaimedFrontier\Binaries\Win64\DML" >nul
 copy /Y "%ROOT%\ReclaimedFrontier.uproject" "%STAGE%\ReclaimedFrontier\ReclaimedFrontier.uproject" >nul
 xcopy /E /I /Y "%ROOT%\Config" "%STAGE%\ReclaimedFrontier\Config" >nul
 xcopy /E /I /Y "%ROOT%\Content\Data" "%STAGE%\ReclaimedFrontier\Content\Data" >nul

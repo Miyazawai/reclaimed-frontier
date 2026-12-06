@@ -1,14 +1,21 @@
 #include "ReclaimedFrontierGameMode.h"
 
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ReclaimedFrontier/CheckpointCodec.h"
 #include "ReclaimedFrontierCharacter.h"
 #include "ReclaimedFrontierHUD.h"
 #include "RiverValleyWorld.h"
+#include "UnrealClient.h"
 
 AReclaimedFrontierGameMode::AReclaimedFrontierGameMode()
 {
@@ -30,32 +37,160 @@ void AReclaimedFrontierGameMode::BeginPlay()
         return;
     }
 
+    ValleyWorld = GetWorld()->SpawnActor<ARiverValleyWorld>(ARiverValleyWorld::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+
+    const bool bWantShowcase = FParse::Param(FCommandLine::Get(), TEXT("CaptureShowcaseShots"));
+    const bool bAutomated = IsRunningCommandlet() || FApp::IsUnattended();
+
+    if (bWantShowcase)
+    {
+        UiMode = ERFUiMode::ShowcaseCapture;
+        InitShowcaseSequence();
+        return;
+    }
+
+    InitializeStandardSession(false);
+    UiMode = bAutomated ? ERFUiMode::Playing : ERFUiMode::MainMenu;
+    ApplyInputModeForUiState();
+}
+
+void AReclaimedFrontierGameMode::InitializeStandardSession(bool bIronman)
+{
     Session = MakeUnique<ReclaimedFrontier::SurvivalSession>(Registry);
-    Session->WakeFromCryoVault(false);
+    Session->WakeFromCryoVault(bIronman);
     LastKnownEpoch = Session->GetStateEpoch();
 
-    Session->AddItem("mat_stick", 6);
-    Session->AddItem("mat_stone", 4);
-    Session->AddItem("mat_vine", 4);
-    Session->AddItem("food_clean_water", 1);
+    Session->AddItem("mat_stick", 8);
+    Session->AddItem("mat_stone", 6);
+    Session->AddItem("mat_vine", 6);
+    Session->AddItem("mat_log", 4);
+    Session->AddItem("food_clean_water", 2);
 
-    Session->SpawnWildlife("wild_deer", { 42.0f, -155.0f, 0.0f }, "deer_south_1");
-    Session->SpawnWildlife("wild_rabbit", { -22.0f, -175.0f, 0.0f }, "rabbit_south_1");
+    Session->SpawnWildlife("wild_deer", { 34.0f, -162.0f, 0.0f }, "deer_south_1");
+    Session->SpawnWildlife("wild_rabbit", { -20.0f, -172.0f, 0.0f }, "rabbit_south_1");
     Session->SpawnWildlife("wild_wolf", { 65.0f, 210.0f, 0.0f }, "wolf_north_1");
 
-    ValleyWorld = GetWorld()->SpawnActor<ARiverValleyWorld>(ARiverValleyWorld::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
     if (ValleyWorld)
     {
         ValleyWorld->UpdateFromSession(*Session);
     }
+    SyncPawnIfEpochChanged();
 
-    LastToast = TEXT("破舱苏醒：南岸森林晨雾正浓，按 H 速制工具 / E 交互 / M 测绘");
+    LastToast = bIronman
+        ? TEXT("铁人模式苏醒：仅限庇护所单次自动覆盖存档。祝你好运，苏醒者！")
+        : TEXT("破舱苏醒：南岸森林晨雾正浓，按 H 速制工具 / B 建造预览 / E 交互 / M 测绘");
+}
+
+void AReclaimedFrontierGameMode::ApplyInputModeForUiState()
+{
+    APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+    if (!PC) return;
+
+    if (UiMode == ERFUiMode::MainMenu)
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        PC->SetInputMode(Mode);
+        PC->bShowMouseCursor = true;
+    }
+    else if (UiMode == ERFUiMode::Paused)
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        PC->SetInputMode(Mode);
+        PC->bShowMouseCursor = true;
+    }
+    else if (UiMode == ERFUiMode::ShowcaseCapture)
+    {
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->bShowMouseCursor = false;
+    }
+    else
+    {
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->bShowMouseCursor = false;
+    }
+}
+
+void AReclaimedFrontierGameMode::StartNewGame(bool bIronman)
+{
+    InitializeStandardSession(bIronman);
+    UiMode = ERFUiMode::Playing;
+    ApplyInputModeForUiState();
+    if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+    {
+        PC->SetControlRotation(FRotator(-3.0f, 75.0f, 0.0f));
+    }
+}
+
+void AReclaimedFrontierGameMode::ContinueFromSave()
+{
+    if (LoadCheckpointFromDisk())
+    {
+        UiMode = ERFUiMode::Playing;
+        ApplyInputModeForUiState();
+    }
+}
+
+void AReclaimedFrontierGameMode::TogglePauseMenu()
+{
+    if (UiMode == ERFUiMode::Playing)
+    {
+        UiMode = ERFUiMode::Paused;
+        ApplyInputModeForUiState();
+    }
+    else if (UiMode == ERFUiMode::Paused)
+    {
+        UiMode = ERFUiMode::Playing;
+        ApplyInputModeForUiState();
+    }
+}
+
+void AReclaimedFrontierGameMode::ReturnToMainMenu()
+{
+    UiMode = ERFUiMode::MainMenu;
+    ApplyInputModeForUiState();
+}
+
+bool AReclaimedFrontierGameMode::HasCheckpointOnDisk() const
+{
+    const FString SavePath = FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json");
+    return FPaths::FileExists(SavePath);
 }
 
 void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (!Session) return;
+
+    if (UiMode == ERFUiMode::ShowcaseCapture)
+    {
+        TickShowcaseSequence();
+        return;
+    }
+
+    if (UiMode == ERFUiMode::MainMenu)
+    {
+        MenuOrbitTime += DeltaSeconds;
+        if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+        {
+            const float AngleRad = MenuOrbitTime * 0.08f;
+            const float VaultZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, -200.0f) * 100.0f;
+            const FVector CamPos(-2200.0f + FMath::Sin(AngleRad) * 650.0f, -22800.0f + FMath::Cos(AngleRad) * 450.0f, VaultZ + 520.0f);
+            const FRotator LookRot = (FVector(400.0f, -15000.0f, VaultZ + 120.0f) - CamPos).Rotation();
+            if (APawn* P = PC->GetPawn())
+            {
+                P->SetActorLocation(CamPos, false, nullptr, ETeleportType::TeleportPhysics);
+            }
+            PC->SetControlRotation(LookRot);
+        }
+        return;
+    }
+
+    if (UiMode == ERFUiMode::Paused)
+    {
+        return;
+    }
 
     SimAccumulator += DeltaSeconds;
     constexpr float FixedStepSec = 0.1f;
@@ -73,6 +208,222 @@ void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
             ValleyWorld->UpdateFromSession(*Session);
         }
         LatestTickMs = static_cast<float>((FPlatformTime::Seconds() - StartSec) * 1000.0);
+    }
+}
+
+void AReclaimedFrontierGameMode::PopulateShowcaseValley()
+{
+    Session = MakeUnique<ReclaimedFrontier::SurvivalSession>(Registry);
+    Session->WakeFromCryoVault(false);
+    LastKnownEpoch = Session->GetStateEpoch();
+
+    auto GroundPos = [](float Xm, float Ym) -> ReclaimedFrontier::WorldPosition {
+        return { Xm, Ym, ARiverValleyWorld::GetValleyHeightMeters(Xm, Ym) };
+    };
+    auto MustPlace = [&](const std::string& Bp, ReclaimedFrontier::WorldPosition Pos, int GX, int GY, int GZ, const std::string& Id) {
+        if (const auto* Def = Registry.FindStructure(Bp))
+        {
+            for (const auto& Cost : Def->costs)
+            {
+                const int Have = Session->GetItemCount(Cost.itemId);
+                if (Have < Cost.count) Session->AddItem(Cost.itemId, Cost.count - Have);
+            }
+        }
+        const auto R = Session->PlaceStructure(Bp, Pos, GX, GY, GZ, Id);
+        if (!R.ok)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[RF_SHOWCASE] Place %s failed: %s"), UTF8_TO_TCHAR(Id.c_str()), UTF8_TO_TCHAR(R.reason.c_str()));
+        }
+    };
+
+    Session->AddItem("mat_stone", 10);
+    Session->AddItem("mat_stick", 10);
+    Session->AddItem("mat_vine", 10);
+    Session->AddItem("mat_raw_meat", 2);
+    Session->AddItem("food_clean_water", 3);
+
+    Session->CraftRecipe("rcp_rope");
+    Session->CraftRecipe("rcp_fire_drill");
+    Session->CraftRecipe("rcp_torch");
+    Session->CraftRecipe("rcp_stone_axe");
+    Session->CraftRecipe("rcp_cook_meat");
+    Session->ConsumeItem("food_clean_water");
+    Session->ConsumeItem("food_cooked_meat");
+
+    // South Camp (near Cryo-Vault)
+    MustPlace("bp_campfire", GroundPos(2.0f, -194.0f), 1, -97, 0, "demo_south_fire");
+    Session->RefuelFire("demo_south_fire", 300.0f);
+    MustPlace("bp_lean_to", GroundPos(6.0f, -194.0f), 3, -97, 0, "demo_south_lean");
+
+    // Climb Watchtower & Cross Collapsed Bridge + Relic Tarp
+    Session->ClimbWatchtower();
+    Session->CrossCollapsedBridge();
+    Session->CollectRelic("relic_bridge_tarp");
+
+    // North Bank Cabin (Mod foundation -> walls -> Relic Tarp roof)
+    MustPlace("mod_foundation", GroundPos(24.0f, 182.0f), 12, 91, 0, "north_f1");
+    MustPlace("mod_wall",       GroundPos(24.0f, 183.4f), 12, 91, 1, "north_w1");
+    MustPlace("mod_window_wall",GroundPos(25.4f, 182.0f), 12, 91, 1, "north_ww");
+    MustPlace("mod_doorway",    GroundPos(22.6f, 182.0f), 12, 91, 1, "north_door");
+    MustPlace("mod_tarp_roof",  GroundPos(24.0f, 182.0f), 12, 91, 2, "north_tarp");
+
+    // North 4C Crafting & Farming Stations
+    Session->AddItem("seed_fiber", 4);
+    MustPlace("bp_campfire",      GroundPos(18.0f, 179.0f),  9, 89, 0, "north_fire");
+    Session->RefuelFire("north_fire", 300.0f);
+    MustPlace("fac_workbench",    GroundPos(20.0f, 184.0f), 10, 92, 0, "north_bench");
+    MustPlace("fac_forge",        GroundPos(29.0f, 184.0f), 14, 92, 0, "north_forge");
+    MustPlace("fac_smelter",      GroundPos(32.0f, 181.0f), 16, 90, 0, "north_smelter");
+    MustPlace("fac_clay_kiln",    GroundPos(29.0f, 177.0f), 14, 88, 0, "north_kiln");
+    MustPlace("bp_rain_collector",GroundPos(16.0f, 184.0f),  8, 92, 0, "north_rain");
+    MustPlace("bp_farm_plot",     GroundPos(17.0f, 174.0f),  8, 87, 0, "north_farm");
+    Session->PlantCrop("north_farm", 0, "crop_fiber");
+    Session->PlantCrop("north_farm", 1, "crop_fiber");
+    Session->PlantCrop("north_farm", 2, "crop_fiber");
+
+    // Wildlife positioned in scenic camera zones
+    Session->SpawnWildlife("wild_deer",   { 10.0f, -184.0f, 0.0f }, "deer_south_hero");
+    Session->SpawnWildlife("wild_deer",   { 16.0f, 22.0f, 0.0f },   "deer_creek_hero");
+    Session->SpawnWildlife("wild_rabbit", { -4.0f, -191.0f, 0.0f }, "rabbit_south_hero");
+    Session->SpawnWildlife("wild_wolf",   { 18.0f, 192.0f, 0.0f },  "wolf_north_hero");
+
+    // Advance slightly so crops sprout cleanly
+    Session->Tick(1800.0f);
+
+    if (ValleyWorld)
+    {
+        ValleyWorld->UpdateFromSession(*Session);
+    }
+    LastToast = TEXT("河谷求生 3A 垂直切片 · 实机实时渲染画面");
+}
+
+void AReclaimedFrontierGameMode::InitShowcaseSequence()
+{
+    ShowcaseOutputDir = FPaths::DirectoryExists(TEXT("D:/ReclaimedFrontier"))
+        ? TEXT("D:/ReclaimedFrontier/docs/screenshots")
+        : (FPaths::ProjectSavedDir() / TEXT("Screenshots"));
+    IFileManager::Get().MakeDirectory(*ShowcaseOutputDir, true);
+    if (GEngine)
+    {
+        GEngine->bEnableOnScreenDebugMessages = false;
+    }
+
+    PopulateShowcaseValley();
+
+    const float VaultZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, -200.0f) * 100.0f;
+    const float CreekZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, 30.0f) * 100.0f;
+    const float TowerZ = ARiverValleyWorld::GetValleyHeightMeters(-160.0f, -60.0f) * 100.0f;
+    const float NorthZ = ARiverValleyWorld::GetValleyHeightMeters(24.0f, 180.0f) * 100.0f;
+
+    ShowcaseShots = {
+        // 0. Main Menu Live 3D Backdrop
+        { TEXT("00_main_menu.png"),
+          FVector(-2100.0f, -22200.0f, VaultZ + 520.0f), FRotator(-10.0f, 58.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 0.0f, true, false, false },
+
+        // 1. Dawn Cryo-Vault Clearing + Campfire + Lean-To + Car Wreck + HUD
+        { TEXT("01_dawn_cryovault.png"),
+          FVector(-650.0f, -18400.0f, VaultZ + 220.0f), FRotator(-6.0f, -58.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 0.0f, false, true, false },
+
+        // 2. Flowing Translucent Creek Water + Boulders + Bridge Piers
+        { TEXT("02_creek_flowing_water.png"),
+          FVector(-4600.0f, -1500.0f, 240.0f), FRotator(-7.0f, 22.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 480.0f, false, false, false },
+
+        // 3. Timber Watchtower Ridge Panorama overlooking entire conifer valley
+        { TEXT("03_watchtower_panorama.png"),
+          FVector(-17800.0f, -8200.0f, TowerZ + 1250.0f), FRotator(-9.0f, 44.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Fog, 300.0f, false, false, false },
+
+        // 4. Rainstorm Bridge Plank Crossing & Wet Creek Reflection
+        { TEXT("04_rainstorm_bridge_cross.png"),
+          FVector(-1800.0f, -1800.0f, 920.0f), FRotator(-11.0f, 64.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Rain, 300.0f, false, false, false },
+
+        // 5. Graphical 20x20 Parchment Cartography Map HUD over camp
+        { TEXT("05_map_and_journal_hud.png"),
+          FVector(-950.0f, -20600.0f, VaultZ + 280.0f), FRotator(-5.0f, 42.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 200.0f, false, true, true },
+
+        // 6. North Homestead Twilight Warm Forge / Smelter / Kiln / Tarp Cabin
+        { TEXT("06_north_forge_farm.png"),
+          FVector(1050.0f, 16200.0f, NorthZ + 380.0f), FRotator(-12.0f, 34.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 1100.0f, false, true, false }
+    };
+
+    ShowcaseIndex = 0;
+    ShowcaseFramesAtShot = 0;
+    bShowcaseShotRequested = false;
+    bShowcaseSetupApplied = false;
+}
+
+void AReclaimedFrontierGameMode::TickShowcaseSequence()
+{
+    if (ShowcaseIndex >= ShowcaseShots.Num())
+    {
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+
+    const FShowcaseShotSpec& Shot = ShowcaseShots[ShowcaseIndex];
+    APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+    AReclaimedFrontierCharacter* Ch = PC ? Cast<AReclaimedFrontierCharacter>(PC->GetPawn()) : nullptr;
+    AReclaimedFrontierHUD* Hud = PC ? Cast<AReclaimedFrontierHUD>(PC->GetHUD()) : nullptr;
+
+    if (!bShowcaseSetupApplied)
+    {
+        bShowcaseSetupApplied = true;
+        if (Shot.AdvanceSec > 0.0f)
+        {
+            Session->Tick(Shot.AdvanceSec);
+        }
+        Session->SetWeather(Shot.Weather);
+        if (ValleyWorld) ValleyWorld->UpdateFromSession(*Session);
+
+        if (Ch)
+        {
+            Ch->SetActorLocation(Shot.CamLocCm, false, nullptr, ETeleportType::TeleportPhysics);
+            Ch->SetActorHiddenInGame(!Shot.bShowHUD);
+            if (ValleyWorld)
+            {
+                ValleyWorld->UpdateRainAnchor(Shot.CamLocCm, Shot.Weather == ReclaimedFrontier::WeatherType::Rain);
+            }
+        }
+        if (PC)
+        {
+            PC->SetControlRotation(Shot.CamRot);
+        }
+        if (Hud)
+        {
+            Hud->ForceShowcaseState(Shot.bShowMainMenu, Shot.bShowHUD, Shot.bShowMap);
+        }
+    }
+
+    // Re-assert camera lock during warmup frames
+    if (PC)
+    {
+        if (Ch) Ch->SetActorLocation(Shot.CamLocCm, false, nullptr, ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(Shot.CamRot);
+    }
+
+    ++ShowcaseFramesAtShot;
+    const int32 WarmupNeeded = (ShowcaseIndex == 0) ? 45 : 22;
+
+    if (!bShowcaseShotRequested && ShowcaseFramesAtShot >= WarmupNeeded)
+    {
+        bShowcaseShotRequested = true;
+        const FString OutPath = ShowcaseOutputDir / Shot.FileName;
+        IFileManager::Get().Delete(*OutPath);
+        FScreenshotRequest::RequestScreenshot(OutPath, Shot.bShowMainMenu || Shot.bShowHUD, false);
+        UE_LOG(LogTemp, Display, TEXT("[RF_SHOWCASE] Requested screenshot %s"), *OutPath);
+    }
+    else if (bShowcaseShotRequested && ShowcaseFramesAtShot >= WarmupNeeded + 12)
+    {
+        ++ShowcaseIndex;
+        ShowcaseFramesAtShot = 0;
+        bShowcaseShotRequested = false;
+        bShowcaseSetupApplied = false;
     }
 }
 
@@ -142,7 +493,7 @@ bool AReclaimedFrontierGameMode::LoadCheckpointFromDisk()
     }
 
     *Session = MoveTemp(Loaded);
-    LastKnownEpoch = -1; // Force SyncWorldImmediate -> SyncPawnIfEpochChanged
+    LastKnownEpoch = -1;
     SyncWorldImmediate();
     LastToast = TEXT("已恢复至上次庇护所休整存档");
     return true;

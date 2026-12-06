@@ -5,15 +5,40 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
+#include "Misc/PackageName.h"
 #include "ReclaimedFrontierGameMode.h"
 #include "ReclaimedFrontierHUD.h"
 #include "RiverValleyWorld.h"
-#include "Sound/SoundWaveProcedural.h"
+#include "Sound/SoundBase.h"
+
+namespace {
+
+template <typename T>
+T* SafeLoadCharAsset(const TCHAR* ObjectPath)
+{
+    FString Pkg(ObjectPath);
+    int32 Dot = INDEX_NONE;
+    if (Pkg.FindChar(TEXT('.'), Dot)) Pkg.LeftInline(Dot);
+    if (!FPackageName::DoesPackageExist(Pkg)) return nullptr;
+    return LoadObject<T>(nullptr, ObjectPath);
+}
+
+bool CanPlayCharAudio()
+{
+    return !IsRunningCommandlet() && !FApp::IsUnattended() && GEngine && GEngine->UseSound();
+}
+
+} // namespace
 
 AReclaimedFrontierCharacter::AReclaimedFrontierCharacter()
 {
@@ -26,20 +51,47 @@ AReclaimedFrontierCharacter::AReclaimedFrontierCharacter()
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f));
     FirstPersonCamera->bUsePawnControlRotation = true;
 
+    HeldGearMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldGearMesh"));
+    HeldGearMesh->SetupAttachment(FirstPersonCamera);
+    HeldGearMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HeldGearMesh->SetCastShadow(false);
+    HeldGearMesh->SetRelativeLocation(FVector(36.0f, 22.0f, -18.0f));
+
+    HeldFlameMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldFlameMesh"));
+    HeldFlameMesh->SetupAttachment(HeldGearMesh);
+    HeldFlameMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HeldFlameMesh->SetCastShadow(false);
+    HeldFlameMesh->SetVisibility(false);
+
     TorchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("TorchLight"));
     TorchLight->SetupAttachment(FirstPersonCamera);
-    TorchLight->SetRelativeLocation(FVector(36.0f, 24.0f, -12.0f));
+    TorchLight->SetRelativeLocation(FVector(42.0f, 24.0f, -6.0f));
     TorchLight->SetLightColor(FLinearColor(1.0f, 0.56f, 0.18f));
-    TorchLight->SetIntensity(3600.0f);
-    TorchLight->SetAttenuationRadius(1200.0f);
+    TorchLight->SetIntensity(3800.0f);
+    TorchLight->SetAttenuationRadius(1300.0f);
     TorchLight->SetCastShadows(false);
     TorchLight->SetVisibility(false);
 
-    AmbientAudioComp = CreateDefaultSubobject<UAudioComponent>(TEXT("AmbientAudioComp"));
-    AmbientAudioComp->SetupAttachment(GetCapsuleComponent());
-    AmbientAudioComp->bAutoActivate = false;
-    AmbientAudioComp->bAllowSpatialization = false;
-    AmbientAudioComp->SetVolumeMultiplier(0.18f);
+    BuildGhostMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BuildGhostMesh"));
+    BuildGhostMesh->SetupAttachment(GetCapsuleComponent());
+    BuildGhostMesh->SetUsingAbsoluteLocation(true);
+    BuildGhostMesh->SetUsingAbsoluteRotation(true);
+    BuildGhostMesh->SetUsingAbsoluteScale(true);
+    BuildGhostMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    BuildGhostMesh->SetCastShadow(false);
+    BuildGhostMesh->SetVisibility(false);
+
+    WindAudioComp = CreateDefaultSubobject<UAudioComponent>(TEXT("WindAudioComp"));
+    WindAudioComp->SetupAttachment(GetCapsuleComponent());
+    WindAudioComp->bAutoActivate = false;
+    WindAudioComp->bAllowSpatialization = false;
+    WindAudioComp->SetVolumeMultiplier(0.24f);
+
+    RainAudioComp = CreateDefaultSubobject<UAudioComponent>(TEXT("RainAudioComp"));
+    RainAudioComp->SetupAttachment(GetCapsuleComponent());
+    RainAudioComp->bAutoActivate = false;
+    RainAudioComp->bAllowSpatialization = false;
+    RainAudioComp->SetVolumeMultiplier(0.0f);
 
     if (UCharacterMovementComponent* Move = GetCharacterMovement())
     {
@@ -98,51 +150,72 @@ void AReclaimedFrontierCharacter::BeginPlay()
 
     const float GroundZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, -200.0f) * 100.0f;
     SetActorLocation(FVector(0.0f, -20000.0f, GroundZ + 110.0f));
+    PrevTickLoc = GetActorLocation();
 
-    if (APlayerController* PC = Cast<APlayerController>(GetController()))
-    {
-        PC->SetInputMode(FInputModeGameOnly());
-        PC->bShowMouseCursor = false;
-    }
-
-    InitAmbientAudio();
+    LoadAudioAndGearAssets();
+    UpdateHeldGearVisual(0.0f);
 }
 
-void AReclaimedFrontierCharacter::InitAmbientAudio()
+void AReclaimedFrontierCharacter::LoadAudioAndGearAssets()
 {
-    if (IsRunningCommandlet() || FApp::IsUnattended() || !GEngine || !GEngine->UseSound())
+    CubeAsset    = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    PlaneAsset   = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+    HandsawAsset = SafeLoadCharAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/handsaw_wood/StaticMeshes/handsaw_wood.handsaw_wood"));
+    HammerAsset  = SafeLoadCharAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/cross_pein_hammer/StaticMeshes/cross_pein_hammer.cross_pein_hammer"));
+
+    if (UMaterialInterface* GhostMat = SafeLoadCharAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_BuildGhost.M_BuildGhost")))
     {
-        return;
+        BuildGhostMID = UMaterialInstanceDynamic::Create(GhostMat, this);
+        if (BuildGhostMesh && BuildGhostMID)
+        {
+            BuildGhostMesh->SetMaterial(0, BuildGhostMID);
+        }
+    }
+    if (UMaterialInterface* FlameMat = SafeLoadCharAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_FlameEmissive.M_FlameEmissive")))
+    {
+        if (HeldFlameMesh && PlaneAsset)
+        {
+            HeldFlameMesh->SetStaticMesh(PlaneAsset);
+            HeldFlameMesh->SetMaterial(0, FlameMat);
+        }
     }
 
-    AmbientWave = NewObject<USoundWaveProcedural>(this);
-    if (!AmbientWave) return;
+    SfxWind        = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_ForestWind.SFX_ForestWind"));
+    SfxRain        = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_RainLoop.SFX_RainLoop"));
+    SfxFootDirt    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_FootstepDirt.SFX_FootstepDirt"));
+    SfxFootWater   = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_FootstepWater.SFX_FootstepWater"));
+    SfxChop        = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_AxeChop.SFX_AxeChop"));
+    SfxBuildSnap   = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_BuildSnap.SFX_BuildSnap"));
+    SfxPaperRustle = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_PaperRustle.SFX_PaperRustle"));
+    SfxBowShoot    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_BowShoot.SFX_BowShoot"));
+    SfxWolfHowl    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_WolfHowl.SFX_WolfHowl"));
 
-    constexpr int32 SampleRate = 16000;
-    constexpr int32 NumSamples = SampleRate / 2;
-    AmbientWave->SetSampleRate(SampleRate);
-    AmbientWave->NumChannels = 1;
-    AmbientWave->Duration = INDEFINITELY_LOOPING_DURATION;
-    AmbientWave->SoundGroup = SOUNDGROUP_Default;
-    AmbientWave->bLooping = true;
-
-    AmbientPcmLoop.SetNumUninitialized(NumSamples * sizeof(int16));
-    int16* Out = reinterpret_cast<int16*>(AmbientPcmLoop.GetData());
-    float Smooth = 0.0f;
-    FRandomStream Rng(4242);
-    for (int32 i = 0; i < NumSamples; ++i)
+    if (CanPlayCharAudio())
     {
-        const float White = Rng.FRandRange(-1.0f, 1.0f);
-        Smooth = 0.94f * Smooth + 0.06f * White;
-        const float Sample = FMath::Clamp(Smooth * 0.25f, -0.5f, 0.5f);
-        Out[i] = static_cast<int16>(Sample * 16000.0f);
+        if (SfxWind && WindAudioComp)
+        {
+            WindAudioComp->SetSound(SfxWind);
+            WindAudioComp->SetLowPassFilterEnabled(true);
+            WindAudioComp->SetLowPassFilterFrequency(18000.0f);
+            WindAudioComp->Play();
+        }
+        if (SfxRain && RainAudioComp)
+        {
+            RainAudioComp->SetSound(SfxRain);
+            RainAudioComp->SetLowPassFilterEnabled(true);
+            RainAudioComp->SetLowPassFilterFrequency(18000.0f);
+            RainAudioComp->SetVolumeMultiplier(0.01f);
+            RainAudioComp->Play();
+        }
     }
+}
 
-    AmbientWave->QueueAudio(AmbientPcmLoop.GetData(), AmbientPcmLoop.Num());
-    AmbientAudioComp->SetSound(AmbientWave);
-    AmbientAudioComp->SetLowPassFilterEnabled(true);
-    AmbientAudioComp->SetLowPassFilterFrequency(18000.0f);
-    AmbientAudioComp->Play();
+void AReclaimedFrontierCharacter::PlayFoley2D(USoundBase* Sound, float Volume)
+{
+    if (Sound && CanPlayCharAudio())
+    {
+        UGameplayStatics::PlaySound2D(this, Sound, Volume);
+    }
 }
 
 void AReclaimedFrontierCharacter::SyncVisualStateToSession()
@@ -153,16 +226,21 @@ void AReclaimedFrontierCharacter::SyncVisualStateToSession()
 
     const FVector TargetLoc = ARiverValleyWorld::MetersToUE(Aw.position) + FVector(0.0f, 0.0f, 95.0f);
     SetActorLocation(TargetLoc, false, nullptr, ETeleportType::TeleportPhysics);
+    PrevTickLoc = TargetLoc;
     TorchLight->SetVisibility(Aw.holdingLitTorch);
     if (Aw.crouching && !bIsCrouched) Crouch();
     else if (!Aw.crouching && bIsCrouched) UnCrouch();
+    UpdateHeldGearVisual(0.0f);
 }
 
 void AReclaimedFrontierCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
-    if (GetCharacterMovement() && GetCharacterMovement()->IsFalling())
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    const bool bPlaying = GM && GM->IsPlayingMode();
+
+    if (bPlaying && GetCharacterMovement() && GetCharacterMovement()->IsFalling())
     {
         if (!bWasFalling)
         {
@@ -175,11 +253,140 @@ void AReclaimedFrontierCharacter::Tick(float DeltaSeconds)
         }
     }
 
+    if (bPlaying)
+    {
+        const FVector CurLoc = GetActorLocation();
+        const float StepDist = FVector::Dist2D(CurLoc, PrevTickLoc);
+        PrevTickLoc = CurLoc;
+        if (GetCharacterMovement() && !GetCharacterMovement()->IsFalling() && StepDist > 0.5f)
+        {
+            StrideAccum += StepDist;
+            WalkBobPhase += StepDist * 0.032f;
+            if (StrideAccum >= 115.0f)
+            {
+                StrideAccum = 0.0f;
+                const bool bInWater = CurLoc.Z < -15.0f;
+                PlayFoley2D(bInWater ? SfxFootWater.Get() : SfxFootDirt.Get(), 0.42f);
+            }
+        }
+    }
+
+    if (SwingTimer > 0.0f)
+    {
+        SwingTimer = FMath::Max(0.0f, SwingTimer - DeltaSeconds * 3.8f);
+    }
+
+    UpdateHeldGearVisual(DeltaSeconds);
+    if (bBuildPreviewActive && bPlaying)
+    {
+        UpdateBuildGhost();
+    }
+    else if (BuildGhostMesh)
+    {
+        BuildGhostMesh->SetVisibility(false);
+    }
+
     PromptAccum += DeltaSeconds;
     if (PromptAccum >= 0.1f)
     {
         PromptAccum = 0.0f;
         UpdateAmbientAudioAndContext(0.1f);
+    }
+}
+
+void AReclaimedFrontierCharacter::UpdateHeldGearVisual(float)
+{
+    if (!HeldGearMesh) return;
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->GetSession() || GM->GetUiMode() == ERFUiMode::MainMenu)
+    {
+        HeldGearMesh->SetVisibility(false);
+        if (HeldFlameMesh) HeldFlameMesh->SetVisibility(false);
+        return;
+    }
+
+    const auto* Session = GM->GetSession();
+    const bool bTorch = Session->GetAwakener().holdingLitTorch;
+    const float BobY = FMath::Sin(WalkBobPhase) * 1.4f;
+    const float BobZ = FMath::Abs(FMath::Cos(WalkBobPhase)) * 1.1f;
+    const float SwingAngle = FMath::Sin(SwingTimer * PI) * 42.0f;
+
+    HeldGearMesh->SetVisibility(true);
+    if (bTorch)
+    {
+        if (CubeAsset) HeldGearMesh->SetStaticMesh(CubeAsset);
+        HeldGearMesh->SetRelativeLocation(FVector(36.0f, 22.0f + BobY, -16.0f + BobZ));
+        HeldGearMesh->SetRelativeRotation(FRotator(18.0f - SwingAngle, 0.0f, -8.0f));
+        HeldGearMesh->SetRelativeScale3D(FVector(0.045f, 0.045f, 0.42f));
+        if (UMaterialInterface* BarkMat = SafeLoadCharAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/MI_BarkLog.MI_BarkLog")))
+            HeldGearMesh->SetMaterial(0, BarkMat);
+        if (HeldFlameMesh)
+        {
+            HeldFlameMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
+            HeldFlameMesh->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
+            HeldFlameMesh->SetRelativeScale3D(FVector(2.8f, 2.8f, 3.6f));
+            HeldFlameMesh->SetVisibility(true);
+        }
+    }
+    else if (HandsawAsset || HammerAsset)
+    {
+        const bool bUseHammer = (BuildIndex > 5 && HammerAsset != nullptr);
+        HeldGearMesh->SetStaticMesh(bUseHammer ? HammerAsset.Get() : HandsawAsset.Get());
+        HeldGearMesh->SetMaterial(0, nullptr);
+        HeldGearMesh->SetRelativeLocation(FVector(34.0f, 21.0f + BobY, -18.0f + BobZ));
+        HeldGearMesh->SetRelativeRotation(bUseHammer ? FRotator(22.0f - SwingAngle, 15.0f, -8.0f) : FRotator(8.0f - SwingAngle, -82.0f, -14.0f));
+        HeldGearMesh->SetRelativeScale3D(FVector(0.75f));
+        if (HeldFlameMesh) HeldFlameMesh->SetVisibility(false);
+    }
+    else
+    {
+        HeldGearMesh->SetVisibility(false);
+        if (HeldFlameMesh) HeldFlameMesh->SetVisibility(false);
+    }
+}
+
+bool AReclaimedFrontierCharacter::IsBlueprintAffordable(const FString& BpId) const
+{
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->GetSession()) return false;
+    const auto* Session = GM->GetSession();
+    const ReclaimedFrontier::StructureDef* Def = Session->GetRegistry().FindStructure(TCHAR_TO_UTF8(*BpId));
+    if (!Def) return false;
+    for (const auto& Ing : Def->costs)
+    {
+        if (Session->GetItemCount(Ing.itemId) < Ing.count) return false;
+    }
+    return true;
+}
+
+void AReclaimedFrontierCharacter::UpdateBuildGhost()
+{
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->GetValleyWorld() || !BuildGhostMesh) return;
+
+    const FString& BpId = GetActiveBlueprintId();
+    const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+    const FVector PlaceLocCm = GetActorLocation() + Forward * 280.0f;
+    const int GridX = FMath::RoundToInt(static_cast<float>(PlaceLocCm.X / 100.0) / 2.0f);
+    const int GridY = FMath::RoundToInt(static_cast<float>(PlaceLocCm.Y / 100.0) / 2.0f);
+    const float SnappedXm = GridX * 2.0f;
+    const float SnappedYm = GridY * 2.0f;
+    const float GroundZ = ARiverValleyWorld::GetValleyHeightMeters(SnappedXm, SnappedYm) * 100.0f;
+
+    FVector PreviewScale;
+    float ZOff = 0.0f;
+    UStaticMesh* PreviewMesh = GM->GetValleyWorld()->GetPreviewMeshForBlueprint(BpId, PreviewScale, ZOff);
+    BuildGhostMesh->SetStaticMesh(PreviewMesh ? PreviewMesh : CubeAsset.Get());
+    BuildGhostMesh->SetWorldLocation(FVector(SnappedXm * 100.0f, SnappedYm * 100.0f, GroundZ + ZOff));
+    BuildGhostMesh->SetWorldRotation(FRotator::ZeroRotator);
+    BuildGhostMesh->SetWorldScale3D(PreviewScale);
+    BuildGhostMesh->SetVisibility(true);
+
+    if (BuildGhostMID)
+    {
+        const bool bValid = IsBlueprintAffordable(BpId);
+        BuildGhostMID->SetVectorParameterValue(TEXT("TintColor"), bValid ? FLinearColor(0.12f, 0.92f, 0.38f, 1.0f) : FLinearColor(0.95f, 0.18f, 0.16f, 1.0f));
+        BuildGhostMID->SetScalarParameterValue(TEXT("Opacity"), 0.42f);
     }
 }
 
@@ -330,22 +537,38 @@ void AReclaimedFrontierCharacter::UpdateAmbientAudioAndContext(float)
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (!GM || !GM->GetSession()) return;
 
-    GM->SyncPawnIfEpochChanged();
     ReclaimedFrontier::SurvivalSession* Session = GM->GetSession();
     const FVector Loc = GetActorLocation();
-    Session->SetPlayerPosition(ARiverValleyWorld::UEToMeters(Loc));
-    Session->SetCrouching(bIsCrouched);
-    Session->SetElevationMeters(static_cast<float>(Loc.Z / 100.0) + 58.0f);
 
-    if (AmbientWave && AmbientAudioComp && AmbientAudioComp->IsPlaying())
+    if (GM->IsPlayingMode())
     {
-        if (AmbientWave->GetAvailableAudioByteCount() < AmbientPcmLoop.Num())
-        {
-            AmbientWave->QueueAudio(AmbientPcmLoop.GetData(), AmbientPcmLoop.Num());
-        }
-        const bool bSheltered = Session->IsPlayerInShelter();
-        AmbientAudioComp->SetLowPassFilterFrequency(bSheltered ? 650.0f : 18000.0f);
+        GM->SyncPawnIfEpochChanged();
+        Session->SetPlayerPosition(ARiverValleyWorld::UEToMeters(Loc));
+        Session->SetCrouching(bIsCrouched);
+        Session->SetElevationMeters(static_cast<float>(Loc.Z / 100.0) + 58.0f);
     }
+
+    const bool bSheltered = Session->IsPlayerInShelter();
+    const float LpfFreq = bSheltered ? 650.0f : 18000.0f;
+    const bool bRaining = Session->GetWeather() == ReclaimedFrontier::WeatherType::Rain;
+
+    if (WindAudioComp) WindAudioComp->SetLowPassFilterFrequency(LpfFreq);
+    if (RainAudioComp)
+    {
+        RainAudioComp->SetLowPassFilterFrequency(LpfFreq);
+        RainAudioComp->SetVolumeMultiplier(bRaining ? 0.55f : 0.0f);
+    }
+    if (GM->GetValleyWorld())
+    {
+        GM->GetValleyWorld()->UpdateRainAnchor(Loc, bRaining);
+    }
+
+    const bool bNightNow = Session->IsNight();
+    if (bNightNow && !bWasNight)
+    {
+        PlayFoley2D(SfxWolfHowl, 0.50f);
+    }
+    bWasNight = bNightNow;
 
     ContextPrompt = FindNearestInteractable().PromptText;
 }
@@ -357,8 +580,8 @@ void AReclaimedFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Pla
 
     PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &AReclaimedFrontierCharacter::MoveForward);
     PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &AReclaimedFrontierCharacter::MoveRight);
-    PlayerInputComponent->BindAxis(TEXT("Turn"), this, &APawn::AddControllerYawInput);
-    PlayerInputComponent->BindAxis(TEXT("LookUp"), this, &APawn::AddControllerPitchInput);
+    PlayerInputComponent->BindAxis(TEXT("Turn"), this, &AReclaimedFrontierCharacter::TurnInput);
+    PlayerInputComponent->BindAxis(TEXT("LookUp"), this, &AReclaimedFrontierCharacter::LookUpInput);
 
     PlayerInputComponent->BindAction(TEXT("Jump"), IE_Pressed, this, &AReclaimedFrontierCharacter::StartJumpAction);
     PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Pressed, this, &AReclaimedFrontierCharacter::StartSprint);
@@ -366,6 +589,9 @@ void AReclaimedFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Pla
     PlayerInputComponent->BindAction(TEXT("Crouch"), IE_Pressed, this, &AReclaimedFrontierCharacter::ToggleCrouchAction);
     PlayerInputComponent->BindAction(TEXT("ToggleTorch"), IE_Pressed, this, &AReclaimedFrontierCharacter::ToggleTorchAction);
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &AReclaimedFrontierCharacter::InteractAction);
+    PlayerInputComponent->BindAction(TEXT("PrimaryAction"), IE_Pressed, this, &AReclaimedFrontierCharacter::PrimaryAction);
+    PlayerInputComponent->BindAction(TEXT("CancelBuild"), IE_Pressed, this, &AReclaimedFrontierCharacter::CancelBuildAction);
+    PlayerInputComponent->BindAction(TEXT("TogglePause"), IE_Pressed, this, &AReclaimedFrontierCharacter::TogglePauseAction);
     PlayerInputComponent->BindAction(TEXT("CycleBlueprint"), IE_Pressed, this, &AReclaimedFrontierCharacter::CycleBlueprintAction);
     PlayerInputComponent->BindAction(TEXT("PlaceStructure"), IE_Pressed, this, &AReclaimedFrontierCharacter::PlaceStructureAction);
     PlayerInputComponent->BindAction(TEXT("DismantleNearest"), IE_Pressed, this, &AReclaimedFrontierCharacter::DismantleNearestAction);
@@ -401,16 +627,36 @@ AReclaimedFrontierHUD* AReclaimedFrontierCharacter::GetRFHUD() const
 
 void AReclaimedFrontierCharacter::MoveForward(float Value)
 {
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (GM && !GM->IsPlayingMode()) return;
     if (Value != 0.0f) AddMovementInput(GetActorForwardVector(), Value);
 }
 
 void AReclaimedFrontierCharacter::MoveRight(float Value)
 {
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (GM && !GM->IsPlayingMode()) return;
     if (Value != 0.0f) AddMovementInput(GetActorRightVector(), Value);
+}
+
+void AReclaimedFrontierCharacter::TurnInput(float Value)
+{
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (GM && !GM->IsPlayingMode()) return;
+    AddControllerYawInput(Value);
+}
+
+void AReclaimedFrontierCharacter::LookUpInput(float Value)
+{
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (GM && !GM->IsPlayingMode()) return;
+    AddControllerPitchInput(Value);
 }
 
 void AReclaimedFrontierCharacter::StartJumpAction()
 {
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (GM && !GM->IsPlayingMode()) return;
     Jump();
 }
 
@@ -437,19 +683,18 @@ void AReclaimedFrontierCharacter::StopSprint()
 
 void AReclaimedFrontierCharacter::ToggleCrouchAction()
 {
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->IsPlayingMode() || !GM->GetSession()) return;
     const bool bTargetCrouch = !bIsCrouched;
     if (bTargetCrouch) Crouch(); else UnCrouch();
-    if (AReclaimedFrontierGameMode* GM = GetRFGameMode(); GM && GM->GetSession())
-    {
-        GM->GetSession()->SetCrouching(bTargetCrouch);
-        GM->SetLastToast(bTargetCrouch ? TEXT("潜行蹲伏：可安静靠近梅花鹿而不被惊走") : TEXT("恢复站立姿态"));
-    }
+    GM->GetSession()->SetCrouching(bTargetCrouch);
+    GM->SetLastToast(bTargetCrouch ? TEXT("潜行蹲伏：可安静靠近梅花鹿而不被惊走") : TEXT("恢复站立姿态"));
 }
 
 void AReclaimedFrontierCharacter::ToggleTorchAction()
 {
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
-    if (!GM || !GM->GetSession()) return;
+    if (!GM || !GM->IsPlayingMode() || !GM->GetSession()) return;
     auto* Session = GM->GetSession();
 
     const bool bNextLit = !Session->GetAwakener().holdingLitTorch;
@@ -461,6 +706,7 @@ void AReclaimedFrontierCharacter::ToggleTorchAction()
 
     Session->SetHoldingLitTorch(bNextLit);
     TorchLight->SetVisibility(bNextLit);
+    UpdateHeldGearVisual(0.0f);
     if (bNextLit)
     {
         const auto Repel = Session->RepelWolvesWithTorch();
@@ -473,23 +719,58 @@ void AReclaimedFrontierCharacter::ToggleTorchAction()
     }
 }
 
+void AReclaimedFrontierCharacter::PrimaryAction()
+{
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->IsPlayingMode()) return;
+    if (bBuildPreviewActive)
+    {
+        PlaceStructureAction();
+    }
+    else
+    {
+        InteractAction();
+    }
+}
+
+void AReclaimedFrontierCharacter::CancelBuildAction()
+{
+    if (bBuildPreviewActive)
+    {
+        bBuildPreviewActive = false;
+        if (BuildGhostMesh) BuildGhostMesh->SetVisibility(false);
+        if (auto* GM = GetRFGameMode()) GM->SetLastToast(TEXT("已收起建造预览（按 B 重新开启）"));
+    }
+}
+
+void AReclaimedFrontierCharacter::TogglePauseAction()
+{
+    if (auto* GM = GetRFGameMode())
+    {
+        GM->TogglePauseMenu();
+    }
+}
+
 void AReclaimedFrontierCharacter::InteractAction()
 {
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
-    if (!GM || !GM->GetSession()) return;
+    if (!GM || !GM->IsPlayingMode() || !GM->GetSession()) return;
     auto* Session = GM->GetSession();
+    SwingTimer = 1.0f;
 
     const FInteractCandidate Cand = FindNearestInteractable();
     switch (Cand.Kind)
     {
         case EInteractKind::Watchtower:
             Session->ClimbWatchtower();
+            PlayFoley2D(SfxPaperRustle, 0.8f);
             GM->SyncWorldImmediate();
             GM->SetLastToast(TEXT("登顶林地瞭望塔！整片河谷地图已绘入草图，新手指引圆满完成，去跨过断桥探索北岸吧！"));
             return;
 
         case EInteractKind::BridgeGap:
             Session->CrossCollapsedBridge();
+            PlayFoley2D(SfxBuildSnap, 0.85f);
             GM->SyncWorldImmediate();
             GM->SetLastToast(TEXT("木跳板已架设！坍塌公路桥通道打通，北端尽头有旧世防水篷布！"));
             return;
@@ -497,6 +778,7 @@ void AReclaimedFrontierCharacter::InteractAction()
         case EInteractKind::BridgeRelic:
             if (Session->CollectRelic("relic_bridge_tarp").ok)
             {
+                PlayFoley2D(SfxPaperRustle, 0.7f);
                 GM->SyncWorldImmediate();
                 GM->SetLastToast(TEXT("获得旧世残骸：防水篷布残件！现可切换到 [mod_tarp_roof] 建造永久免维修防水屋顶"));
             }
@@ -506,6 +788,7 @@ void AReclaimedFrontierCharacter::InteractAction()
         {
             const std::string ArcIdStr = TCHAR_TO_UTF8(*Cand.TargetId);
             Session->DiscoverArchive(ArcIdStr);
+            PlayFoley2D(SfxPaperRustle, 0.75f);
             FString ArcText = TEXT("档案内容已记录到手记 [J]");
             for (const auto& Def : Session->GetRegistry().archives)
             {
@@ -524,10 +807,12 @@ void AReclaimedFrontierCharacter::InteractAction()
             const std::string FarmId = TCHAR_TO_UTF8(*Cand.TargetId);
             if (Session->HarvestCrop(FarmId, 0).ok)
             {
+                PlayFoley2D(SfxChop, 0.55f);
                 GM->SetLastToast(TEXT("已收获露天田垄作物！"));
             }
             else if (Session->PlantCrop(FarmId, 0, "crop_fiber").ok)
             {
+                PlayFoley2D(SfxChop, 0.45f);
                 GM->SetLastToast(TEXT("已在田垄第 1 格播下纤维草种子"));
             }
             else
@@ -542,6 +827,7 @@ void AReclaimedFrontierCharacter::InteractAction()
             const std::string StId = TCHAR_TO_UTF8(*Cand.TargetId);
             if (Session->CollectPassiveOutputs(StId).ok)
             {
+                PlayFoley2D(SfxBuildSnap, 0.6f);
                 GM->SetLastToast(TEXT("已收取被动加工产物！"));
             }
             else if (Session->StartPassiveJob(StId, "rcp_make_jerky").ok || Session->StartPassiveJob(StId, "rcp_tan_hide").ok)
@@ -564,6 +850,7 @@ void AReclaimedFrontierCharacter::InteractAction()
                 if (S.placedId == DoorId) { bNowOpen = !S.doorOpen; break; }
             }
             Session->ToggleDoor(DoorId, bNowOpen);
+            PlayFoley2D(SfxBuildSnap, 0.65f);
             GM->SyncWorldImmediate();
             GM->SetLastToast(bNowOpen ? TEXT("木门已打开（可自由穿行）") : TEXT("木门已关闭（恢复密闭庇护所保暖）"));
             return;
@@ -572,6 +859,7 @@ void AReclaimedFrontierCharacter::InteractAction()
         case EInteractKind::ResourceNode:
         {
             const auto Res = Session->GatherWorldNode(TCHAR_TO_UTF8(*Cand.TargetId));
+            if (Res.ok) PlayFoley2D(SfxChop, 0.72f);
             GM->SyncWorldImmediate();
             GM->SetLastToast(Res.ok ? TEXT("采集资源成功") : UTF8_TO_TCHAR(Res.reason.c_str()));
             return;
@@ -582,6 +870,7 @@ void AReclaimedFrontierCharacter::InteractAction()
             const bool bHasBow = Session->GetItemCount("wpn_simple_bow") > 0 && Session->GetItemCount("ammo_bone_arrow") > 0;
             const std::string Weapon = bHasBow ? "wpn_simple_bow"
                 : (Session->GetItemCount("wpn_wood_spear") > 0 ? "wpn_wood_spear" : "");
+            PlayFoley2D(bHasBow ? SfxBowShoot.Get() : SfxChop.Get(), 0.75f);
             const auto Res = Session->AttackWildlife(TCHAR_TO_UTF8(*Cand.TargetId), Weapon, Cand.DistM);
             GM->SyncWorldImmediate();
             GM->SetLastToast(Res.ok ? TEXT("狩猎命中！") : UTF8_TO_TCHAR(Res.reason.c_str()));
@@ -594,6 +883,7 @@ void AReclaimedFrontierCharacter::InteractAction()
             return;
 
         default:
+            PlayFoley2D(SfxChop, 0.52f);
             Session->GatherResource("mat_stick", 2, false);
             Session->GatherResource("mat_stone", 2, false);
             Session->GatherResource("mat_vine", 2, false);
@@ -604,26 +894,29 @@ void AReclaimedFrontierCharacter::InteractAction()
 
 void AReclaimedFrontierCharacter::CycleBlueprintAction()
 {
-    if (BuildBlueprints.Num() == 0) return;
-    BuildIndex = (BuildIndex + 1) % BuildBlueprints.Num();
-    if (AReclaimedFrontierGameMode* GM = GetRFGameMode())
+    AReclaimedFrontierGameMode* GM = GetRFGameMode();
+    if (!GM || !GM->IsPlayingMode() || BuildBlueprints.Num() == 0) return;
+    if (!bBuildPreviewActive)
     {
-        GM->SetLastToast(FString::Printf(TEXT("切换建造蓝图：%s（按 G 放置 / X 原价拆解）"), *BuildBlueprints[BuildIndex]));
+        bBuildPreviewActive = true;
     }
+    else
+    {
+        BuildIndex = (BuildIndex + 1) % BuildBlueprints.Num();
+    }
+    GM->SetLastToast(FString::Printf(TEXT("建造蓝图：%s（左键/G 放置 | 右键取消 | X 原价拆解）"), *BuildBlueprints[BuildIndex]));
 }
 
 void AReclaimedFrontierCharacter::PlaceStructureAction()
 {
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
-    if (!GM || !GM->GetSession()) return;
+    if (!GM || !GM->IsPlayingMode() || !GM->GetSession()) return;
 
     const FString& BpId = GetActiveBlueprintId();
     const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
-    const FVector PlaceLocCm = GetActorLocation() + Forward * 260.0f;
-    const float RawXm = static_cast<float>(PlaceLocCm.X / 100.0);
-    const float RawYm = static_cast<float>(PlaceLocCm.Y / 100.0);
-    const int GridX = FMath::RoundToInt(RawXm / 2.0f);
-    const int GridY = FMath::RoundToInt(RawYm / 2.0f);
+    const FVector PlaceLocCm = GetActorLocation() + Forward * 280.0f;
+    const int GridX = FMath::RoundToInt(static_cast<float>(PlaceLocCm.X / 100.0) / 2.0f);
+    const int GridY = FMath::RoundToInt(static_cast<float>(PlaceLocCm.Y / 100.0) / 2.0f);
     const bool bWall = (BpId == TEXT("mod_wall") || BpId == TEXT("mod_window_wall") || BpId == TEXT("mod_doorway"));
     const bool bRoof = (BpId == TEXT("mod_roof") || BpId == TEXT("mod_tarp_roof"));
     const int GridZ = bWall ? 1 : (bRoof ? 2 : 0);
@@ -636,6 +929,7 @@ void AReclaimedFrontierCharacter::PlaceStructureAction()
     };
 
     const auto Res = GM->GetSession()->PlaceStructure(TCHAR_TO_UTF8(*BpId), PosM, GridX, GridY, GridZ);
+    if (Res.ok) PlayFoley2D(SfxBuildSnap, 0.78f);
     GM->SyncWorldImmediate();
     GM->SetLastToast(Res.ok
         ? FString::Printf(TEXT("已建造：%s"), *BpId)
@@ -645,7 +939,7 @@ void AReclaimedFrontierCharacter::PlaceStructureAction()
 void AReclaimedFrontierCharacter::DismantleNearestAction()
 {
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
-    if (!GM || !GM->GetSession()) return;
+    if (!GM || !GM->IsPlayingMode() || !GM->GetSession()) return;
     auto* Session = GM->GetSession();
 
     const FVector Loc = GetActorLocation();
@@ -667,6 +961,7 @@ void AReclaimedFrontierCharacter::DismantleNearestAction()
     }
 
     const auto Res = Session->DismantleStructure(BestId);
+    if (Res.ok) PlayFoley2D(SfxBuildSnap, 0.6f);
     GM->SyncWorldImmediate();
     GM->SetLastToast(Res.ok ? TEXT("已拆解构筑：100% 材料已无损退还") : UTF8_TO_TCHAR(Res.reason.c_str()));
 }
@@ -674,10 +969,11 @@ void AReclaimedFrontierCharacter::DismantleNearestAction()
 void AReclaimedFrontierCharacter::QuickCraftAction()
 {
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
-    if (!GM || !GM->GetSession() || QuickCraftOrder.Num() == 0) return;
+    if (!GM || !GM->IsPlayingMode() || !GM->GetSession() || QuickCraftOrder.Num() == 0) return;
 
     const FString& RecipeId = QuickCraftOrder[CraftIndex];
     const auto Res = GM->GetSession()->CraftRecipe(TCHAR_TO_UTF8(*RecipeId));
+    if (Res.ok) PlayFoley2D(SfxBuildSnap, 0.7f);
     CraftIndex = (CraftIndex + 1) % QuickCraftOrder.Num();
 
     GM->SetLastToast(Res.ok
@@ -697,6 +993,7 @@ void AReclaimedFrontierCharacter::ToggleMapAction()
 {
     if (AReclaimedFrontierHUD* Hud = GetRFHUD())
     {
+        PlayFoley2D(SfxPaperRustle, 0.7f);
         Hud->ToggleMapOverlay();
     }
 }
@@ -705,6 +1002,7 @@ void AReclaimedFrontierCharacter::ToggleJournalAction()
 {
     if (AReclaimedFrontierHUD* Hud = GetRFHUD())
     {
+        PlayFoley2D(SfxPaperRustle, 0.7f);
         Hud->ToggleJournalOverlay();
     }
 }
@@ -712,7 +1010,7 @@ void AReclaimedFrontierCharacter::ToggleJournalAction()
 void AReclaimedFrontierCharacter::DropMarkerAction()
 {
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
-    if (!GM || !GM->GetSession()) return;
+    if (!GM || !GM->IsPlayingMode() || !GM->GetSession()) return;
     auto* Session = GM->GetSession();
     const auto PosM = ARiverValleyWorld::UEToMeters(GetActorLocation());
 
@@ -728,24 +1026,26 @@ void AReclaimedFrontierCharacter::DropMarkerAction()
     }
 
     Session->AddMapMarker("路标", PosM);
+    PlayFoley2D(SfxPaperRustle, 0.65f);
     GM->SetLastToast(FString::Printf(TEXT("已在测绘地图标记坐标 (%.0f, %.0f) [同点再按K取消]"), PosM.x, PosM.y));
 }
 
-void AReclaimedFrontierCharacter::QuickConsumeItem(const char* ItemId, const TCHAR* Label)
+void AReclaimedFrontierCharacter::QuickConsumeItem(const char* ItemId, const TCHAR* Label, int32 SlotIdx)
 {
-    if (AReclaimedFrontierGameMode* GM = GetRFGameMode(); GM && GM->GetSession())
+    ActiveHotbarSlot = SlotIdx;
+    if (AReclaimedFrontierGameMode* GM = GetRFGameMode(); GM && GM->IsPlayingMode() && GM->GetSession())
     {
         const auto Res = GM->GetSession()->ConsumeItem(ItemId);
         GM->SetLastToast(Res.ok ? FString::Printf(TEXT("已使用：%s"), Label) : FString::Printf(TEXT("背包中暂无 %s"), Label));
     }
 }
 
-void AReclaimedFrontierCharacter::QuickEatMeat() { QuickConsumeItem("food_cooked_meat", TEXT("烤肉")); }
-void AReclaimedFrontierCharacter::QuickEatBerry() { QuickConsumeItem("mat_berry", TEXT("浆果")); }
-void AReclaimedFrontierCharacter::QuickDrinkWater() { QuickConsumeItem("food_clean_water", TEXT("洁净饮水")); }
-void AReclaimedFrontierCharacter::QuickBandage() { QuickConsumeItem("med_bandage", TEXT("草药绷带")); }
-void AReclaimedFrontierCharacter::QuickSplint() { QuickConsumeItem("med_splint", TEXT("木夹板")); }
-void AReclaimedFrontierCharacter::QuickStew() { QuickConsumeItem("stew_ginger_meat", TEXT("热姜肉汤")); }
+void AReclaimedFrontierCharacter::QuickEatMeat()   { QuickConsumeItem("food_cooked_meat", TEXT("烤肉"), 0); }
+void AReclaimedFrontierCharacter::QuickEatBerry()  { QuickConsumeItem("mat_berry", TEXT("浆果"), 1); }
+void AReclaimedFrontierCharacter::QuickDrinkWater(){ QuickConsumeItem("food_clean_water", TEXT("洁净饮水"), 2); }
+void AReclaimedFrontierCharacter::QuickBandage()   { QuickConsumeItem("med_bandage", TEXT("草药绷带"), 3); }
+void AReclaimedFrontierCharacter::QuickSplint()    { QuickConsumeItem("med_splint", TEXT("木夹板"), 4); }
+void AReclaimedFrontierCharacter::QuickStew()      { QuickConsumeItem("stew_ginger_meat", TEXT("热姜肉汤"), 5); }
 
 void AReclaimedFrontierCharacter::SaveAction() { RestAndSaveAction(); }
 void AReclaimedFrontierCharacter::LoadAction() { if (auto* GM = GetRFGameMode()) GM->LoadCheckpointFromDisk(); }

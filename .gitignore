@@ -24,6 +24,9 @@ Saved/
 *.suo
 *.log
 
+# Local imported CC0 binary .uasset cache (regenerate via scripts/fetch_cc0_assets.py + import_ue5_assets.py)
+Content/Assets/
+
 # Local scratch & OS
 .scratch/
 .DS_Store
