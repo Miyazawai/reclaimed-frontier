@@ -14,6 +14,7 @@
 #include "ReclaimedFrontier/CheckpointCodec.h"
 #include "ReclaimedFrontierCharacter.h"
 #include "ReclaimedFrontierHUD.h"
+#include "RHI.h"
 #include "RiverValleyWorld.h"
 #include "UnrealClient.h"
 
@@ -41,12 +42,20 @@ void AReclaimedFrontierGameMode::BeginPlay()
     ValleyWorld = GetWorld()->SpawnActor<ARiverValleyWorld>(ARiverValleyWorld::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
 
     const bool bWantShowcase = FParse::Param(FCommandLine::Get(), TEXT("CaptureShowcaseShots"));
-    const bool bAutomated = IsRunningCommandlet() || FApp::IsUnattended();
+    const bool bWantBench2K  = FParse::Param(FCommandLine::Get(), TEXT("Benchmark2K"));
+    const bool bAutomated    = IsRunningCommandlet() || FApp::IsUnattended();
 
     if (bWantShowcase)
     {
         UiMode = ERFUiMode::ShowcaseCapture;
         InitShowcaseSequence();
+        return;
+    }
+
+    if (bWantBench2K)
+    {
+        UiMode = ERFUiMode::Benchmark2K;
+        InitBenchmark2K();
         return;
     }
 
@@ -103,7 +112,7 @@ void AReclaimedFrontierGameMode::ApplyInputModeForUiState()
         PC->SetInputMode(Mode);
         PC->bShowMouseCursor = true;
     }
-    else if (UiMode == ERFUiMode::ShowcaseCapture)
+    else if (UiMode == ERFUiMode::ShowcaseCapture || UiMode == ERFUiMode::Benchmark2K)
     {
         PC->SetInputMode(FInputModeGameOnly());
         PC->bShowMouseCursor = false;
@@ -197,6 +206,12 @@ void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
     if (UiMode == ERFUiMode::ShowcaseCapture)
     {
         TickShowcaseSequence();
+        return;
+    }
+
+    if (UiMode == ERFUiMode::Benchmark2K)
+    {
+        TickBenchmark2K(DeltaSeconds);
         return;
     }
 
@@ -481,6 +496,159 @@ void AReclaimedFrontierGameMode::TickShowcaseSequence()
         ShowcaseFramesAtShot = 0;
         bShowcaseShotRequested = false;
         bShowcaseSetupApplied = false;
+    }
+}
+
+void AReclaimedFrontierGameMode::InitBenchmark2K()
+{
+    if (GEngine)
+    {
+        GEngine->bEnableOnScreenDebugMessages = false;
+        GEngine->Exec(GetWorld(), TEXT("t.MaxFPS 0"));
+        GEngine->Exec(GetWorld(), TEXT("r.VSync 0"));
+    }
+    PopulateShowcaseValley();
+
+    const float VaultZ = ARiverValleyWorld::GetValleyHeightMeters(0.0f, -200.0f) * 100.0f;
+    const float TowerZ = ARiverValleyWorld::GetValleyHeightMeters(-160.0f, -60.0f) * 100.0f;
+    const float NorthZ = ARiverValleyWorld::GetValleyHeightMeters(24.0f, 180.0f) * 100.0f;
+
+    BenchWaypoints = {
+        { FVector(  620.0f, -18950.0f, VaultZ + 175.0f), FRotator( -5.0f, -116.0f, 0.0f) },
+        { FVector(-4100.0f,  -1350.0f, 240.0f),          FRotator(-10.0f,   24.0f, 0.0f) },
+        { FVector(-14350.0f, -7350.0f, TowerZ + 620.0f), FRotator( -4.0f,  142.0f, 0.0f) },
+        { FVector(-1650.0f,  -1050.0f, 840.0f),          FRotator(-11.0f,   65.0f, 0.0f) },
+        { FVector( 1850.0f,  16900.0f, NorthZ + 250.0f), FRotator(-11.0f,   44.0f, 0.0f) }
+    };
+
+    BenchElapsedSec = 0.0f;
+    bBenchCapturing = false;
+    BenchFrameMs.Reset();
+    BenchGameThreadMs.Reset();
+    BenchRenderThreadMs.Reset();
+    BenchGpuMs.Reset();
+    ApplyInputModeForUiState();
+    UE_LOG(LogTemp, Display, TEXT("[RF_BENCH2K] Initialized 3s warmup + 15s native 2K flythrough (Quality=%d)"), UserSettings.QualityLevel);
+}
+
+void AReclaimedFrontierGameMode::TickBenchmark2K(float DeltaSeconds)
+{
+    constexpr float WarmupSec = 3.0f;
+    constexpr float RunSec = 15.0f;
+
+    BenchElapsedSec += DeltaSeconds;
+    const float FlyT = FMath::Clamp((BenchElapsedSec - WarmupSec) / RunSec, 0.0f, 1.0f);
+
+    if (BenchWaypoints.Num() >= 2)
+    {
+        const float SegScaled = FlyT * static_cast<float>(BenchWaypoints.Num() - 1);
+        const int32 IdxA = FMath::Clamp(FMath::FloorToInt(SegScaled), 0, BenchWaypoints.Num() - 2);
+        const int32 IdxB = IdxA + 1;
+        const float Alpha = FMath::SmoothStep(0.0f, 1.0f, SegScaled - static_cast<float>(IdxA));
+        const FVector Loc = FMath::Lerp(BenchWaypoints[IdxA].LocCm, BenchWaypoints[IdxB].LocCm, Alpha);
+        const FRotator Rot = FMath::Lerp(BenchWaypoints[IdxA].Rot, BenchWaypoints[IdxB].Rot, Alpha);
+
+        if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+        {
+            if (APawn* P = PC->GetPawn())
+            {
+                P->SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
+            }
+            PC->SetControlRotation(Rot);
+            if (AReclaimedFrontierHUD* Hud = Cast<AReclaimedFrontierHUD>(PC->GetHUD()))
+            {
+                Hud->ForceShowcaseState(false, true, false, false, false);
+            }
+        }
+    }
+
+    // Exercise normal fixed-step simulation + dynamic valley updates during the benchmark
+    SimAccumulator += DeltaSeconds;
+    constexpr float FixedStepSec = 0.1f;
+    if (SimAccumulator >= FixedStepSec)
+    {
+        while (SimAccumulator >= FixedStepSec)
+        {
+            Session->Tick(FixedStepSec);
+            SimAccumulator -= FixedStepSec;
+        }
+        if (ValleyWorld)
+        {
+            ValleyWorld->UpdateFromSession(*Session);
+        }
+    }
+
+    if (BenchElapsedSec >= WarmupSec && BenchElapsedSec < (WarmupSec + RunSec))
+    {
+        bBenchCapturing = true;
+        const float FrameMs = FMath::Max(0.05f, DeltaSeconds * 1000.0f);
+        BenchFrameMs.Add(FrameMs);
+        BenchGameThreadMs.Add(FPlatformTime::ToMilliseconds(GGameThreadTime));
+        BenchRenderThreadMs.Add(FPlatformTime::ToMilliseconds(GRenderThreadTime));
+        BenchGpuMs.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
+        return;
+    }
+
+    if (BenchElapsedSec >= (WarmupSec + RunSec) && bBenchCapturing)
+    {
+        bBenchCapturing = false;
+        const int32 N = BenchFrameMs.Num();
+        if (N > 0)
+        {
+            double SumMs = 0.0, SumGT = 0.0, SumRT = 0.0, SumGpu = 0.0;
+            for (int32 i = 0; i < N; ++i)
+            {
+                SumMs  += BenchFrameMs[i];
+                SumGT  += BenchGameThreadMs[i];
+                SumRT  += BenchRenderThreadMs[i];
+                SumGpu += BenchGpuMs[i];
+            }
+            TArray<float> SortedMs = BenchFrameMs;
+            SortedMs.Sort();
+
+            const float AvgMs = static_cast<float>(SumMs / N);
+            const float MedianMs = SortedMs[N / 2];
+            const float P99Ms = SortedMs[FMath::Clamp(FMath::FloorToInt((N - 1) * 0.99f), 0, N - 1)];
+            const float MaxMs = SortedMs.Last();
+            const float AvgFps = static_cast<float>((N * 1000.0) / FMath::Max(1.0, SumMs));
+            const float MedianFps = 1000.0f / FMath::Max(0.05f, MedianMs);
+            const float Low1PctFps = 1000.0f / FMath::Max(0.05f, P99Ms);
+            const float AvgGt = static_cast<float>(SumGT / N);
+            const float AvgRt = static_cast<float>(SumRT / N);
+            const float AvgGpu = static_cast<float>(SumGpu / N);
+
+            int32 ResX = 2560, ResY = 1440;
+            if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
+            {
+                const FIntPoint Sz = GEngine->GameViewport->Viewport->GetSizeXY();
+                ResX = Sz.X;
+                ResY = Sz.Y;
+            }
+
+            UE_LOG(LogTemp, Display,
+                TEXT("[RF_BENCH2K] Res=%dx%d Frames=%d AvgFPS=%.2f MedianFPS=%.2f Low1%%FPS=%.2f AvgMs=%.2f MedianMs=%.2f P99Ms=%.2f MaxMs=%.2f GT=%.2fms RT=%.2fms GPU=%.2fms"),
+                ResX, ResY, N, AvgFps, MedianFps, Low1PctFps, AvgMs, MedianMs, P99Ms, MaxMs, AvgGt, AvgRt, AvgGpu);
+
+            const FString JsonBody = FString::Printf(
+                TEXT("{\n  \"resolution\": \"%dx%d\",\n  \"quality_preset\": %d,\n  \"frames\": %d,\n  \"duration_sec\": %.2f,\n  \"avg_fps\": %.2f,\n  \"median_fps\": %.2f,\n  \"low_1pct_fps\": %.2f,\n  \"avg_frame_ms\": %.2f,\n  \"median_frame_ms\": %.2f,\n  \"p99_frame_ms\": %.2f,\n  \"max_frame_ms\": %.2f,\n  \"avg_game_thread_ms\": %.2f,\n  \"avg_render_thread_ms\": %.2f,\n  \"avg_gpu_ms\": %.2f\n}\n"),
+                ResX, ResY, UserSettings.QualityLevel, N, SumMs / 1000.0, AvgFps, MedianFps, Low1PctFps, AvgMs, MedianMs, P99Ms, MaxMs, AvgGt, AvgRt, AvgGpu);
+
+            const FString BenchDir = FPaths::DirectoryExists(TEXT("D:/ReclaimedFrontier"))
+                ? TEXT("D:/ReclaimedFrontier/Saved/Benchmarks")
+                : (FPaths::ProjectSavedDir() / TEXT("Benchmarks"));
+            IFileManager::Get().MakeDirectory(*BenchDir, true);
+            FFileHelper::SaveStringToFile(JsonBody, *(BenchDir / TEXT("benchmark_2k.json")));
+        }
+        if (GEngine && FParse::Param(FCommandLine::Get(), TEXT("ProfileGPU")))
+        {
+            GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));
+            return;
+        }
+        FPlatformMisc::RequestExit(false);
+    }
+    if (BenchElapsedSec >= (WarmupSec + RunSec + 0.15f))
+    {
+        FPlatformMisc::RequestExit(false);
     }
 }
 

@@ -101,39 +101,49 @@ ARiverValleyWorld::ARiverValleyWorld()
     WaterRibbon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     WaterRibbon->SetCastShadow(false);
 
-    auto MakeHISM = [this](const TCHAR* Name, float CullMin, float CullMax, bool bCastShadow) {
+    auto MakeHISM = [this](const TCHAR* Name, float CullMin, float CullMax, bool bCastShadow, int32 WpoDisableDist = 0) {
         UHierarchicalInstancedStaticMeshComponent* Comp = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(Name);
         Comp->SetupAttachment(RootScene);
         Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Comp->SetCullDistances(static_cast<int32>(CullMin), static_cast<int32>(CullMax));
         Comp->SetCastShadow(bCastShadow);
+        if (!bCastShadow)
+        {
+            Comp->bAffectDynamicIndirectLighting = false;
+            Comp->bAffectDistanceFieldLighting = false;
+            Comp->bCastContactShadow = false;
+        }
+        if (WpoDisableDist > 0)
+        {
+            Comp->WorldPositionOffsetDisableDistance = WpoDisableDist;
+        }
         return Comp;
     };
 
-    TallConiferHISM   = MakeHISM(TEXT("TallConiferHISM"),   18000.0f, 48000.0f, true);
-    MedConiferHISM    = MakeHISM(TEXT("MedConiferHISM"),    15000.0f, 44000.0f, true);
-    PineTreeHISM      = MakeHISM(TEXT("PineTreeHISM"),      18000.0f, 48000.0f, true);
-    PineMedHISM       = MakeHISM(TEXT("PineMedHISM"),       15000.0f, 42000.0f, true);
-    BroadleafTreeHISM = MakeHISM(TEXT("BroadleafTreeHISM"), 16000.0f, 44000.0f, true);
-    SecondaryTreeHISM = MakeHISM(TEXT("SecondaryTreeHISM"), 13000.0f, 36000.0f, true);
-    JacarandaHISM     = MakeHISM(TEXT("JacarandaHISM"),     15000.0f, 40000.0f, true);
-    SaplingHISM       = MakeHISM(TEXT("SaplingHISM"),        7000.0f, 18000.0f, false);
-    PineSaplingHISM   = MakeHISM(TEXT("PineSaplingHISM"),    7000.0f, 18000.0f, false);
-    ShrubHISM         = MakeHISM(TEXT("ShrubHISM"),          5500.0f, 14500.0f, false);
-    FernHISM          = MakeHISM(TEXT("FernHISM"),           4500.0f, 11500.0f, false);
-    BroadleafPlantHISM= MakeHISM(TEXT("BroadleafPlantHISM"), 4000.0f,  9500.0f, false);
-    AnthuriumHISM     = MakeHISM(TEXT("AnthuriumHISM"),      3600.0f,  8500.0f, false);
-    ForestFlowerHISM  = MakeHISM(TEXT("ForestFlowerHISM"),   2800.0f,  6200.0f, false);
-    GrassHISM         = MakeHISM(TEXT("GrassHISM"),          3000.0f,  7200.0f, false);
-    GrassDetailHISM   = MakeHISM(TEXT("GrassDetailHISM"),    3000.0f,  7200.0f, false);
-    NettleHISM        = MakeHISM(TEXT("NettleHISM"),         2600.0f,  6400.0f, false);
-    BoulderHISM       = MakeHISM(TEXT("BoulderHISM"),       14000.0f, 38000.0f, true);
-    MossRockHISM      = MakeHISM(TEXT("MossRockHISM"),       7500.0f, 19000.0f, true);
-    CoastRockHISM     = MakeHISM(TEXT("CoastRockHISM"),     16000.0f, 44000.0f, true);
-    StumpHISM         = MakeHISM(TEXT("StumpHISM"),          8500.0f, 22000.0f, true);
-    RootHISM          = MakeHISM(TEXT("RootHISM"),           5500.0f, 14500.0f, false);
-    FallenLogHISM     = MakeHISM(TEXT("FallenLogHISM"),     11000.0f, 28000.0f, true);
-    DryBranchHISM     = MakeHISM(TEXT("DryBranchHISM"),      3500.0f,  8000.0f, false);
+    TallConiferHISM   = MakeHISM(TEXT("TallConiferHISM"),   16000.0f, 42000.0f, true,  2400);
+    MedConiferHISM    = MakeHISM(TEXT("MedConiferHISM"),    11000.0f, 28000.0f, false, 2000);
+    PineTreeHISM      = MakeHISM(TEXT("PineTreeHISM"),      16000.0f, 42000.0f, true,  2400);
+    PineMedHISM       = MakeHISM(TEXT("PineMedHISM"),       11000.0f, 28000.0f, false, 2000);
+    BroadleafTreeHISM = MakeHISM(TEXT("BroadleafTreeHISM"), 14000.0f, 36000.0f, true,  2400);
+    SecondaryTreeHISM = MakeHISM(TEXT("SecondaryTreeHISM"), 10000.0f, 26000.0f, false, 2000);
+    JacarandaHISM     = MakeHISM(TEXT("JacarandaHISM"),     11000.0f, 28000.0f, false, 2000);
+    SaplingHISM       = MakeHISM(TEXT("SaplingHISM"),        4500.0f, 11000.0f, false, 1600);
+    PineSaplingHISM   = MakeHISM(TEXT("PineSaplingHISM"),    4500.0f, 11000.0f, false, 1600);
+    ShrubHISM         = MakeHISM(TEXT("ShrubHISM"),          3200.0f,  7800.0f, false, 1600);
+    FernHISM          = MakeHISM(TEXT("FernHISM"),           2400.0f,  5600.0f, false, 1500);
+    BroadleafPlantHISM= MakeHISM(TEXT("BroadleafPlantHISM"), 2200.0f,  5200.0f, false, 1500);
+    AnthuriumHISM     = MakeHISM(TEXT("AnthuriumHISM"),      2200.0f,  5200.0f, false, 1500);
+    ForestFlowerHISM  = MakeHISM(TEXT("ForestFlowerHISM"),   1800.0f,  4200.0f, false, 1400);
+    GrassHISM         = MakeHISM(TEXT("GrassHISM"),          1800.0f,  4200.0f, false, 1400);
+    GrassDetailHISM   = MakeHISM(TEXT("GrassDetailHISM"),    1800.0f,  4200.0f, false, 1400);
+    NettleHISM        = MakeHISM(TEXT("NettleHISM"),         1800.0f,  4200.0f, false, 1400);
+    BoulderHISM       = MakeHISM(TEXT("BoulderHISM"),       14000.0f, 36000.0f, true);
+    MossRockHISM      = MakeHISM(TEXT("MossRockHISM"),       6500.0f, 16000.0f, false);
+    CoastRockHISM     = MakeHISM(TEXT("CoastRockHISM"),     15000.0f, 40000.0f, true);
+    StumpHISM         = MakeHISM(TEXT("StumpHISM"),          7000.0f, 18000.0f, false);
+    RootHISM          = MakeHISM(TEXT("RootHISM"),           4500.0f, 12000.0f, false);
+    FallenLogHISM     = MakeHISM(TEXT("FallenLogHISM"),      9000.0f, 22000.0f, false);
+    DryBranchHISM     = MakeHISM(TEXT("DryBranchHISM"),      2200.0f,  4800.0f, false);
 
     SunLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("SunLight"));
     SunLight->SetupAttachment(RootScene);
@@ -155,7 +165,7 @@ ARiverValleyWorld::ARiverValleyWorld()
 
     SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
     SkyLight->SetupAttachment(RootScene);
-    SkyLight->bRealTimeCapture = true;
+    SkyLight->bRealTimeCapture = false;
     SkyLight->Intensity = 1.45f;
 
     ValleyFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("ValleyFog"));
@@ -165,7 +175,7 @@ ARiverValleyWorld::ARiverValleyWorld()
     ValleyFog->SetVolumetricFog(true);
     ValleyFog->SetVolumetricFogScatteringDistribution(0.82f);
     ValleyFog->SetVolumetricFogExtinctionScale(1.45f);
-    ValleyFog->SetVolumetricFogDistance(14000.0f);
+    ValleyFog->SetVolumetricFogDistance(8500.0f);
 
     PostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostProcess"));
     PostProcess->SetupAttachment(RootScene);
@@ -242,44 +252,56 @@ void ARiverValleyWorld::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     VisualTimeAccum += DeltaSeconds;
 
-    for (auto& Pair : StructureGroups)
+    AmbienceTransformAccum += DeltaSeconds;
+    const bool bUpdateAmbienceFx = (AmbienceTransformAccum >= 0.05f);
+    if (bUpdateAmbienceFx)
     {
-        if (Pair.Value.Light && Pair.Value.Light->IsVisible())
+        AmbienceTransformAccum = 0.0f;
+        for (auto& Pair : StructureGroups)
         {
-            const float Flicker = 1.0f + 0.16f * FMath::Sin(VisualTimeAccum * 13.7f + static_cast<float>(GetTypeHash(Pair.Key) % 17));
-            Pair.Value.Light->SetIntensity(8500.0f * Flicker);
-        }
-        const bool bSmoking = Pair.Value.Light && Pair.Value.Light->IsVisible();
-        for (int32 s = 0; s < Pair.Value.SmokePlanes.Num(); ++s)
-        {
-            if (UStaticMeshComponent* Smk = Pair.Value.SmokePlanes[s])
+            if (Pair.Value.Light && Pair.Value.Light->IsVisible())
             {
-                Smk->SetVisibility(bSmoking);
-                if (bSmoking && s < Pair.Value.SmokeBaseLocs.Num())
+                const float Flicker = 1.0f + 0.16f * FMath::Sin(VisualTimeAccum * 13.7f + static_cast<float>(GetTypeHash(Pair.Key) % 17));
+                Pair.Value.Light->SetIntensity(8500.0f * Flicker);
+            }
+            const bool bSmoking = Pair.Value.Light && Pair.Value.Light->IsVisible();
+            for (int32 s = 0; s < Pair.Value.SmokePlanes.Num(); ++s)
+            {
+                if (UStaticMeshComponent* Smk = Pair.Value.SmokePlanes[s])
                 {
-                    const float Phase = FMath::Fmod(VisualTimeAccum * 0.24f + s * 0.25f, 1.0f);
-                    FVector Loc = Pair.Value.SmokeBaseLocs[s];
-                    Loc.Z += Phase * 220.0f;
-                    Loc.X += FMath::Sin(VisualTimeAccum * 0.8f + s * 2.1f) * (12.0f + Phase * 26.0f);
-                    Loc.Y += FMath::Cos(VisualTimeAccum * 0.6f + s * 1.4f) * (10.0f + Phase * 18.0f);
-                    const float Grow = FMath::Lerp(0.32f, 0.88f, Phase);
-                    Smk->SetWorldLocationAndRotation(Loc, FRotator(90.0f, VisualTimeAccum * 12.0f + s * 45.0f, 0.0f));
-                    Smk->SetWorldScale3D(FVector(Grow));
+                    Smk->SetVisibility(bSmoking);
+                    if (bSmoking && s < Pair.Value.SmokeBaseLocs.Num())
+                    {
+                        const float Phase = FMath::Fmod(VisualTimeAccum * 0.24f + s * 0.25f, 1.0f);
+                        FVector Loc = Pair.Value.SmokeBaseLocs[s];
+                        Loc.Z += Phase * 220.0f;
+                        Loc.X += FMath::Sin(VisualTimeAccum * 0.8f + s * 2.1f) * (12.0f + Phase * 26.0f);
+                        Loc.Y += FMath::Cos(VisualTimeAccum * 0.6f + s * 1.4f) * (10.0f + Phase * 18.0f);
+                        const float Grow = FMath::Lerp(0.32f, 0.88f, Phase);
+                        Smk->SetWorldLocationAndRotation(Loc, FRotator(90.0f, VisualTimeAccum * 12.0f + s * 45.0f, 0.0f));
+                        Smk->SetWorldScale3D(FVector(Grow));
+                    }
                 }
             }
         }
-    }
 
-    for (int32 m = 0; m < DustMotePlanes.Num(); ++m)
-    {
-        if (DustMotePlanes[m] && m < DustMoteBasePos.Num())
+        for (int32 m = 0; m < DustMotePlanes.Num(); ++m)
         {
-            FVector Loc = DustMoteBasePos[m];
-            const float F = static_cast<float>(m);
-            Loc.X += FMath::Sin(VisualTimeAccum * 0.42f + F * 1.3f) * 85.0f;
-            Loc.Y += FMath::Cos(VisualTimeAccum * 0.36f + F * 0.9f) * 85.0f;
-            Loc.Z += FMath::Sin(VisualTimeAccum * 0.65f + F * 1.7f) * 45.0f;
-            DustMotePlanes[m]->SetWorldLocationAndRotation(Loc, FRotator(90.0f, F * 27.0f + VisualTimeAccum * 8.0f, 0.0f));
+            if (DustMotePlanes[m] && m < DustMoteBasePos.Num())
+            {
+                FVector Loc = DustMoteBasePos[m];
+                const float F = static_cast<float>(m);
+                Loc.X += FMath::Sin(VisualTimeAccum * 0.42f + F * 1.3f) * 85.0f;
+                Loc.Y += FMath::Cos(VisualTimeAccum * 0.36f + F * 0.9f) * 85.0f;
+                Loc.Z += FMath::Sin(VisualTimeAccum * 0.65f + F * 1.7f) * 45.0f;
+                DustMotePlanes[m]->SetWorldLocationAndRotation(Loc, FRotator(90.0f, F * 27.0f + VisualTimeAccum * 8.0f, 0.0f));
+            }
+        }
+
+        if (HeliBeaconLight)
+        {
+            const float Blink = (FMath::Fmod(VisualTimeAccum, 2.2f) < 0.35f) ? 4200.0f : 350.0f;
+            HeliBeaconLight->SetIntensity(Blink);
         }
     }
 
@@ -311,12 +333,19 @@ void ARiverValleyWorld::Tick(float DeltaSeconds)
     if (LightningFlashRemaining > 0.0f)
     {
         LightningFlashRemaining -= DeltaSeconds;
-        if (SunLight)
+        if (LightningFlashRemaining <= 0.0f)
         {
-            SunLight->SetIntensity(32.0f);
-            SunLight->SetLightColor(FLinearColor(0.75f, 0.88f, 1.0f));
+            bAtmosphereInitialized = false;
         }
-        if (SkyLight) SkyLight->SetIntensity(3.4f);
+        else
+        {
+            if (SunLight)
+            {
+                SunLight->SetIntensity(32.0f);
+                SunLight->SetLightColor(FLinearColor(0.75f, 0.88f, 1.0f));
+            }
+            if (SkyLight) SkyLight->SetIntensity(3.4f);
+        }
     }
     if (PendingThunderTimer >= 0.0f)
     {
@@ -326,11 +355,7 @@ void ARiverValleyWorld::Tick(float DeltaSeconds)
             UGameplayStatics::PlaySound2D(this, ThunderSound, 0.75f);
         }
     }
-    if (HeliBeaconLight)
-    {
-        const float Blink = (FMath::Fmod(VisualTimeAccum, 2.2f) < 0.35f) ? 4200.0f : 350.0f;
-        HeliBeaconLight->SetIntensity(Blink);
-    }
+    // Beacon blink handled cleanly at 20 Hz above
 
     // 1A: Node chop shake & felled-tree collapse animation
     TArray<FString> FinishedShakes;
@@ -910,6 +935,11 @@ UStaticMeshComponent* ARiverValleyWorld::SpawnMeshPart(
 
     UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this, NAME_None);
     if (!Comp) return nullptr;
+    if (Chosen == CustomClayKilnMesh.Get() || Chosen == CustomBloomeryMesh.Get() || Chosen == CustomStoneForgeMesh.Get())
+    {
+        Comp->bDisallowNanite = true;
+        Comp->SetForceDisableNanite(true);
+    }
     Comp->SetStaticMesh(Chosen);
     Comp->SetWorldLocationAndRotation(LocationCm, Rotation);
     Comp->SetWorldScale3D(Scale);
@@ -1234,16 +1264,16 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         }
     };
 
-    // 1. Dense Multi-Story Primeval Conifer Canopy (~9,200+ trees covering slopes, clearings & 360 skyline)
-    ScatterCanopyRing(TallConiferHISM,   2100, 0.34f, 0.92f, 1.56f, 16.0f, true);
-    ScatterCanopyRing(PineTreeHISM,      1950, 0.34f, 0.92f, 1.58f, 16.0f, true);
-    ScatterCanopyRing(MedConiferHISM,    1750, 0.44f, 0.85f, 1.42f, 12.0f, true);
-    ScatterCanopyRing(PineMedHISM,       1200, 0.46f, 0.85f, 1.38f, 12.0f, true);
-    ScatterCanopyRing(BroadleafTreeHISM,  700, 0.50f, 1.05f, 1.65f, 14.0f, true);
-    ScatterCanopyRing(SecondaryTreeHISM,  600, 0.52f, 0.95f, 1.45f, 12.0f, false);
-    ScatterCanopyRing(JacarandaHISM,      180, 0.45f, 0.55f, 0.92f, 14.0f, false);
-    ScatterCanopyRing(SaplingHISM,        550, 0.65f, 1.15f, 2.25f,  6.0f, false);
-    ScatterCanopyRing(PineSaplingHISM,    550, 0.65f, 1.15f, 2.20f,  6.0f, false);
+    // 1. Dense Multi-Story Primeval Conifer Canopy (OPT-2 pruned secondary shadow casters + WPO cutoff)
+    ScatterCanopyRing(TallConiferHISM,   1850, 0.34f, 0.92f, 1.56f, 16.0f, true);
+    ScatterCanopyRing(PineTreeHISM,      1700, 0.34f, 0.92f, 1.58f, 16.0f, true);
+    ScatterCanopyRing(MedConiferHISM,    1350, 0.44f, 0.85f, 1.42f, 12.0f, true);
+    ScatterCanopyRing(PineMedHISM,        950, 0.46f, 0.85f, 1.38f, 12.0f, true);
+    ScatterCanopyRing(BroadleafTreeHISM,  600, 0.50f, 1.05f, 1.65f, 14.0f, true);
+    ScatterCanopyRing(SecondaryTreeHISM,  450, 0.52f, 0.95f, 1.45f, 12.0f, false);
+    ScatterCanopyRing(JacarandaHISM,      140, 0.45f, 0.55f, 0.92f, 14.0f, false);
+    ScatterCanopyRing(SaplingHISM,        420, 0.65f, 1.15f, 2.25f,  6.0f, false);
+    ScatterCanopyRing(PineSaplingHISM,    420, 0.65f, 1.15f, 2.20f,  6.0f, false);
 
     // 2. Dense Forest Undergrowth & Hero-Zone Wild Ground Carpet (ZERO bald green lawns)
     auto ScatterUndergrowth = [&](UHierarchicalInstancedStaticMeshComponent* Comp, int32 Count,
@@ -1294,15 +1324,15 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         }
     };
 
-    ScatterUndergrowth(ShrubHISM,          2400, 0.90f, 1.65f,  6.0f, true, false);
-    ScatterUndergrowth(FernHISM,           4200, 1.25f, 2.35f,  3.0f, true, false);
-    ScatterUndergrowth(BroadleafPlantHISM, 2200, 1.85f, 3.30f,  2.0f, true, false);
-    ScatterUndergrowth(AnthuriumHISM,      1800, 1.55f, 2.90f,  2.0f, true, false);
-    ScatterUndergrowth(GrassHISM,          6500, 2.40f, 4.10f,  2.0f, false, false);
-    ScatterUndergrowth(GrassDetailHISM,    6800, 2.50f, 4.30f,  2.0f, false, false);
-    ScatterUndergrowth(NettleHISM,         2200, 1.90f, 3.20f,  2.0f, false, false);
-    ScatterUndergrowth(ForestFlowerHISM,   1200, 2.40f, 4.20f,  2.0f, true, false);
-    ScatterUndergrowth(DryBranchHISM,       950, 2.00f, 3.60f,  1.5f, false, false);
+    ScatterUndergrowth(ShrubHISM,          1600, 0.98f, 1.75f,  6.0f, true, false);
+    ScatterUndergrowth(FernHISM,           2600, 1.38f, 2.55f,  3.0f, true, false);
+    ScatterUndergrowth(BroadleafPlantHISM, 1300, 2.00f, 3.50f,  2.0f, true, false);
+    ScatterUndergrowth(AnthuriumHISM,      1000, 1.70f, 3.10f,  2.0f, true, false);
+    ScatterUndergrowth(GrassHISM,          3800, 2.65f, 4.45f,  2.0f, false, false);
+    ScatterUndergrowth(GrassDetailHISM,    3800, 2.75f, 4.65f,  2.0f, false, false);
+    ScatterUndergrowth(NettleHISM,         1200, 2.10f, 3.40f,  2.0f, false, false);
+    ScatterUndergrowth(ForestFlowerHISM,    750, 2.50f, 4.30f,  2.0f, true, false);
+    ScatterUndergrowth(DryBranchHISM,       650, 2.00f, 3.60f,  1.5f, false, false);
 
     // 3. Boulders (> 100 automation guarantee), Mossy Stream Stones, Stumps, Roots & Fallen Trunks (cleared outside yards!)
     for (int32 i = 0; i < 480; ++i)
@@ -1635,7 +1665,7 @@ void ARiverValleyWorld::BuildForestDustMotes()
     if (!PlaneMesh || !DustMoteMat) return;
     FRandomStream Rng(4409);
     const FVector2D Zones[2] = { FVector2D(1.0f, -196.0f), FVector2D(24.0f, 180.0f) };
-    for (int32 i = 0; i < 48; ++i)
+    for (int32 i = 0; i < 20; ++i)
     {
         const FVector2D Zone = Zones[i % 2];
         const float Xm = Zone.X + Rng.FRandRange(-16.0f, 16.0f);
@@ -1737,11 +1767,16 @@ void ARiverValleyWorld::UpdateAtmosphere(const ReclaimedFrontier::SurvivalSessio
             break;
     }
 
-    if (RainStreakMat)
+    const int32 CurWeatherInt = static_cast<int32>(Session.GetWeather());
+    const bool bWeatherChanged = !bAtmosphereInitialized || (CurWeatherInt != LastWeatherEnum) || (bNight != bLastNightState);
+    const bool bSunMoved = !bAtmosphereInitialized || FMath::Abs(SunPitch - LastSunPitch) > 0.35f || FMath::Abs(SunYaw - LastSunYaw) > 0.35f;
+    const bool bSkyNeedsRecapture = !bAtmosphereInitialized || bWeatherChanged || FMath::Abs(SunPitch - LastSkyRecapturePitch) > 2.5f;
+
+    if (RainStreakMat && bWeatherChanged)
     {
         RainStreakMat->SetScalarParameterValue(TEXT("Opacity"), (RainLevel > 0.6f) ? 0.28f : 0.16f);
     }
-    if (SkyAtmosphere)
+    if (SkyAtmosphere && bWeatherChanged)
     {
         SkyAtmosphere->SetMultiScatteringFactor(AtmoMultiScatter);
     }
@@ -1756,16 +1791,24 @@ void ARiverValleyWorld::UpdateAtmosphere(const ReclaimedFrontier::SurvivalSessio
 
     if (SunLight && LightningFlashRemaining <= 0.0f)
     {
-        SunLight->SetRelativeRotation(FRotator(SunPitch, SunYaw, 0.0f));
-        SunLight->SetIntensity(Intensity);
-        SunLight->SetLightColor(LightColor);
+        if (bSunMoved)
+        {
+            SunLight->SetRelativeRotation(FRotator(SunPitch, SunYaw, 0.0f));
+        }
+        if (bSunMoved || bWeatherChanged)
+        {
+            SunLight->SetIntensity(Intensity);
+            SunLight->SetLightColor(LightColor);
+        }
     }
-    if (SkyLight)
+    if (SkyLight && bSkyNeedsRecapture)
     {
         SkyLight->SetIntensity(SkyIntensity);
         SkyLight->SetLightColor(SkyColor);
+        SkyLight->RecaptureSky();
+        LastSkyRecapturePitch = SunPitch;
     }
-    if (ValleyFog)
+    if (ValleyFog && bWeatherChanged)
     {
         ValleyFog->SetFogDensity(FogDensity);
         ValleyFog->SetFogInscatteringColor(FogInscatter);
@@ -1775,6 +1818,15 @@ void ARiverValleyWorld::UpdateAtmosphere(const ReclaimedFrontier::SurvivalSessio
         SecFog.FogHeightOffset = -120.0f;
         ValleyFog->SetSecondFogData(SecFog);
         ValleyFog->MarkRenderStateDirty();
+    }
+
+    bAtmosphereInitialized = true;
+    LastWeatherEnum = CurWeatherInt;
+    bLastNightState = bNight;
+    if (bSunMoved)
+    {
+        LastSunPitch = SunPitch;
+        LastSunYaw = SunYaw;
     }
 
     if (WeatherMPC)
@@ -1949,7 +2001,10 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     }
     else if (StructId == TEXT("fac_charcoal_kiln") || StructId == TEXT("fac_clay_kiln") || StructId == TEXT("fac_stone_hearth"))
     {
-        AddPart(CustomClayKilnMesh ? CustomClayKilnMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
+        if (UStaticMeshComponent* P = AddPart(CustomClayKilnMesh ? CustomClayKilnMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.0f), FRotator::ZeroRotator, nullptr, true))
+        {
+            P->bDisallowNanite = true;
+        }
         if (StructId == TEXT("fac_clay_kiln"))
         {
             AddCentered(CeramicPotMesh, FVector(110.0f, 55.0f, 0.0f), FVector(0.95f), FRotator(0.0f, 25.0f, 0.0f), nullptr, false);
@@ -1958,12 +2013,18 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     }
     else if (StructId == TEXT("fac_smelter"))
     {
-        AddPart(CustomBloomeryMesh ? CustomBloomeryMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true);
+        if (UStaticMeshComponent* P = AddPart(CustomBloomeryMesh ? CustomBloomeryMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true))
+        {
+            P->bDisallowNanite = true;
+        }
         if (!bGhostMode) AddFireGlow(FVector(42.0f, 0.0f, 40.0f), 125.0f);
     }
     else if (StructId == TEXT("fac_forge"))
     {
-        AddPart(CustomStoneForgeMesh ? CustomStoneForgeMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true);
+        if (UStaticMeshComponent* P = AddPart(CustomStoneForgeMesh ? CustomStoneForgeMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true))
+        {
+            P->bDisallowNanite = true;
+        }
         AddCentered(HammerMesh, FVector(82.0f, -44.0f, 95.0f), FVector(1.25f), FRotator(90.0f, 35.0f, 0.0f), nullptr, false);
         AddCentered(LanternMesh, FVector(-40.0f, -55.0f, 98.0f), FVector(1.2f), FRotator::ZeroRotator, nullptr, false);
         if (!bGhostMode) AddFireGlow(FVector(-38.0f, 0.0f, 98.0f), 145.0f);

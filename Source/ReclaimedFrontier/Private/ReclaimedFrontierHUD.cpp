@@ -1487,6 +1487,13 @@ void AReclaimedFrontierHUD::BeginPlay()
         FpsCap = (Limit >= 100.0f) ? 120 : ((Limit >= 45.0f || Limit <= 0.0f) ? 60 : 30);
         ResIndex = (GUS->GetScreenResolution().X <= 1920) ? 0 : 1;
     }
+    if (auto* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr)
+    {
+        QualityLevel = FMath::Clamp(GM->GetUserSettings().QualityLevel, 0, 3);
+        FpsCap = GM->GetUserSettings().FpsCap;
+        ResIndex = FMath::Clamp(GM->GetUserSettings().ResIndex, 0, 1);
+    }
+    ApplyQualityPreset(QualityLevel);
 
     // Dynamic 256x256 bilinear cloud fog-of-war texture over hand-drawn map
     FogOfWarTexture = UTexture2D::CreateTransient(256, 256, PF_B8G8R8A8);
@@ -1853,14 +1860,133 @@ void AReclaimedFrontierHUD::OnClickToggleSettings()
     RefreshSnapshot();
 }
 
+void AReclaimedFrontierHUD::ApplyQualityPreset(int32 Level)
+{
+    QualityLevel = FMath::Clamp(Level, 0, 3);
+    if (!GEngine || !GetWorld()) return;
+
+    if (QualityLevel == 0)
+    {
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadowQuality 1"));
+        GEngine->Exec(GetWorld(), TEXT("sg.GlobalIlluminationQuality 1"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ReflectionQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("r.SSR.Quality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.EffectsQuality 1"));
+        GEngine->Exec(GetWorld(), TEXT("sg.PostProcessQuality 1"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadingQuality 1"));
+        GEngine->Exec(GetWorld(), TEXT("sg.AntiAliasingQuality 1"));
+        GEngine->Exec(GetWorld(), TEXT("sg.FoliageQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("r.ScreenPercentage 65"));
+        GEngine->Exec(GetWorld(), TEXT("r.TSR.History.ScreenPercentage 100"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.AllowMaskedMaterials 0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.ViewMeshLODBias.Offset 1.5"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.MaxPixelsPerEdge 2.5"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 32"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.Reflections.Allow 0"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog 0"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricCloud 0"));
+        GEngine->Exec(GetWorld(), TEXT("r.ViewDistanceScale 0.85"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.DistanceScale 0.60"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.MaxPhysicalPages 1536"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional 1.5"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.SMRT.SamplesPerRayDirectional 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.AmbientOcclusionLevels 0"));
+    }
+    else if (QualityLevel == 1)
+    {
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadowQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("sg.GlobalIlluminationQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ReflectionQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("sg.EffectsQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("sg.PostProcessQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadingQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("sg.AntiAliasingQuality 2"));
+        GEngine->Exec(GetWorld(), TEXT("r.ScreenPercentage 75"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.AllowMaskedMaterials 0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.ViewMeshLODBias.Offset 0.5"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 24"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.Reflections.Allow 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.Reflections.DownsampleFactor 2"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog.GridPixelSize 14"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog.GridSizeZ 96"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricCloud 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricCloud.ViewRaySampleMaxCount 64"));
+        GEngine->Exec(GetWorld(), TEXT("r.ViewDistanceScale 1.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.DistanceScale 1.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.MaxPhysicalPages 2048"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional 0.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.AmbientOcclusionLevels 1"));
+    }
+    else if (QualityLevel == 2)
+    {
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadowQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.GlobalIlluminationQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ReflectionQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.EffectsQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.PostProcessQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadingQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.AntiAliasingQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("r.ScreenPercentage 85"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.AllowMaskedMaterials 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.ViewMeshLODBias.Offset 0.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 16"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.Reflections.Allow 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.Reflections.DownsampleFactor 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog.GridPixelSize 12"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog.GridSizeZ 128"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricCloud 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricCloud.ViewRaySampleMaxCount 96"));
+        GEngine->Exec(GetWorld(), TEXT("r.ViewDistanceScale 1.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.DistanceScale 1.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.MaxPhysicalPages 2560"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional -0.25"));
+        GEngine->Exec(GetWorld(), TEXT("r.AmbientOcclusionLevels 2"));
+    }
+    else
+    {
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadowQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.GlobalIlluminationQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ReflectionQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.EffectsQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.PostProcessQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.ShadingQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("sg.AntiAliasingQuality 3"));
+        GEngine->Exec(GetWorld(), TEXT("r.ScreenPercentage 100"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.AllowMaskedMaterials 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.Nanite.ViewMeshLODBias.Offset 0.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 16"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.Reflections.Allow 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.Lumen.Reflections.DownsampleFactor 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog.GridPixelSize 8"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricFog.GridSizeZ 128"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricCloud 1"));
+        GEngine->Exec(GetWorld(), TEXT("r.VolumetricCloud.ViewRaySampleMaxCount 128"));
+        GEngine->Exec(GetWorld(), TEXT("r.ViewDistanceScale 1.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.DistanceScale 1.0"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.MaxPhysicalPages 3072"));
+        GEngine->Exec(GetWorld(), TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional -0.5"));
+        GEngine->Exec(GetWorld(), TEXT("r.AmbientOcclusionLevels 3"));
+    }
+}
+
 void AReclaimedFrontierHUD::OnClickCycleQuality()
 {
     QualityLevel = (QualityLevel + 1) % 4;
+    if (auto* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr)
+    {
+        GM->GetMutableUserSettings().QualityLevel = QualityLevel;
+        GM->SaveUserSettingsToDisk();
+    }
     if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
     {
         GUS->SetOverallScalabilityLevel(QualityLevel);
         GUS->ApplySettings(false);
     }
+    ApplyQualityPreset(QualityLevel);
     RefreshSnapshot();
 }
 
@@ -1940,7 +2066,7 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     const ERFUiMode Mode = GM->GetUiMode();
     Snapshot.bShowMainMenu = bShowcaseOverride ? bShowcaseMainMenu : (Mode == ERFUiMode::MainMenu);
     Snapshot.bShowPauseMenu = (!bShowcaseOverride) && (Mode == ERFUiMode::Paused);
-    Snapshot.bShowHud = bShowcaseOverride ? bShowcaseHud : (Mode == ERFUiMode::Playing);
+    Snapshot.bShowHud = bShowcaseOverride ? bShowcaseHud : (Mode == ERFUiMode::Playing || Mode == ERFUiMode::Benchmark2K);
     Snapshot.bShowSettings = (!bShowcaseOverride) && bShowSettings && (Mode == ERFUiMode::MainMenu || Mode == ERFUiMode::Paused);
     Snapshot.bShowMap = Snapshot.bShowHud && bShowMap;
     Snapshot.bShowJournal = Snapshot.bShowHud && bShowJournal;

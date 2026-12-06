@@ -462,7 +462,16 @@ private:
     TArray<FWorldArrowProjectile> ActiveArrows;
 
     float VisualTimeAccum = 0.0f;
+    float AmbienceTransformAccum = 0.0f;
     bool bAssetsLoaded = false;
+
+    // OPT-1: Cached atmosphere state to prevent per-0.1s VSM shadow invalidation & SkyLight recaptures
+    bool bAtmosphereInitialized = false;
+    float LastSunPitch = 999.0f;
+    float LastSunYaw = 999.0f;
+    float LastSkyRecapturePitch = 999.0f;
+    bool bLastNightState = false;
+    int32 LastWeatherEnum = -1;
 
     void LoadAssets();
     UMaterialInstanceDynamic* GetOrCreateTintMaterial(const FLinearColor& Color);

@@ -141,6 +141,7 @@ public:
     void OnClickAdjustSensitivity(float Delta);
     void OnClickAdjustVolume(int32 Channel, float Delta);
     void OnClickQuitGame();
+    void ApplyQualityPreset(int32 Level);
 
     const FRFHudSnapshot& GetSnapshot() const { return Snapshot; }
     FSlateColor GetMapCellColor(int32 TileIndex) const;
@@ -187,8 +188,8 @@ private:
     FString DeathTitleStr;
     FString DeathBodyStr;
 
-    int32 QualityLevel = 2; // High by default
-    int32 FpsCap = 60;
+    int32 QualityLevel = 0; // 0: 性能 2K60 默认
+    int32 FpsCap = 120;
     int32 ResIndex = 1; // 0: 1920x1080, 1: 2560x1440 (2K default)
 
     float SmoothedFps = 60.0f;

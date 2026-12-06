@@ -18,8 +18,8 @@ struct FRFUserSettings
     float MasterVolume = 1.0f;
     float SfxVolume = 1.0f;
     float AmbientMusicVolume = 0.85f;
-    int32 QualityLevel = 2;
-    int32 FpsCap = 60;
+    int32 QualityLevel = 0; // 0: 性能 2K60 (默认)
+    int32 FpsCap = 120;
     int32 ResIndex = 1;
 };
 
@@ -29,7 +29,8 @@ enum class ERFUiMode : uint8
     MainMenu,
     Playing,
     Paused,
-    ShowcaseCapture
+    ShowcaseCapture,
+    Benchmark2K
 };
 
 UCLASS()
@@ -125,4 +126,19 @@ private:
     void InitShowcaseSequence();
     void PopulateShowcaseValley();
     void TickShowcaseSequence();
+    void InitBenchmark2K();
+    void TickBenchmark2K(float DeltaSeconds);
+
+    struct FBenchWaypoint
+    {
+        FVector LocCm;
+        FRotator Rot;
+    };
+    TArray<FBenchWaypoint> BenchWaypoints;
+    float BenchElapsedSec = 0.0f;
+    bool bBenchCapturing = false;
+    TArray<float> BenchFrameMs;
+    TArray<float> BenchGameThreadMs;
+    TArray<float> BenchRenderThreadMs;
+    TArray<float> BenchGpuMs;
 };
