@@ -9,19 +9,21 @@
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "ReclaimedFrontierCharacter.h"
 #include "ReclaimedFrontierGameMode.h"
+#include "Rendering/SlateRenderTransform.h"
 #include "RiverValleyWorld.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBackgroundBlur.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SUniformGridPanel.h"
-#include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
@@ -37,7 +39,14 @@ const FLinearColor SoftShadowColor(0.0f, 0.0f, 0.0f, 0.72f);
 
 FSlateFontInfo MakeUiFont(float Size)
 {
+    static const FString SansPath = TEXT("C:/Windows/Fonts/NotoSansSC-VF.ttf");
     static const FString MsyhPath = TEXT("C:/Windows/Fonts/msyh.ttc");
+    if (FPaths::FileExists(SansPath))
+    {
+        static TSharedPtr<const FCompositeFont> SansFont = MakeShared<FStandaloneCompositeFont>(
+            FName(TEXT("NotoSansSC")), SansPath, EFontHinting::Auto, EFontLoadingPolicy::LazyLoad);
+        return FSlateFontInfo(SansFont, Size);
+    }
     if (FPaths::FileExists(MsyhPath))
     {
         static TSharedPtr<const FCompositeFont> CnFont = MakeShared<FStandaloneCompositeFont>(
@@ -47,47 +56,72 @@ FSlateFontInfo MakeUiFont(float Size)
     return FCoreStyle::GetDefaultFontStyle("Regular", Size);
 }
 
-FSlateBrush MakeTextureBrush(UTexture2D* Tex, const FVector2D& Size)
+FSlateFontInfo MakeSerifFont(float Size)
 {
-    if (!Tex)
+    static const FString SerifPath = TEXT("C:/Windows/Fonts/NotoSerifSC-VF.ttf");
+    if (FPaths::FileExists(SerifPath))
+    {
+        static TSharedPtr<const FCompositeFont> SerifFont = MakeShared<FStandaloneCompositeFont>(
+            FName(TEXT("NotoSerifSC")), SerifPath, EFontHinting::Auto, EFontLoadingPolicy::LazyLoad);
+        return FSlateFontInfo(SerifFont, Size);
+    }
+    return MakeUiFont(Size);
+}
+
+FSlateBrush MakeTextureBrush(UObject* Resource, const FVector2D& Size)
+{
+    if (!Resource)
     {
         return FSlateNoResource();
     }
     FSlateBrush Brush;
-    Brush.SetResourceObject(Tex);
+    Brush.SetResourceObject(Resource);
     Brush.ImageSize = Size;
     Brush.DrawAs = ESlateBrushDrawType::Image;
     Brush.Tiling = ESlateBrushTileType::NoTile;
     return Brush;
 }
 
-TSharedRef<SWidget> MakeBarRow(
+TSharedRef<SWidget> MakeCoreRingWidget(
+    const FSlateBrush* BackBrush,
+    const FSlateBrush* RingBrush,
     const FSlateBrush* IconBrush,
-    const FSlateBrush* TrackBrush,
-    const FSlateBrush* FillBrush,
-    TAttribute<TOptional<float>> PercentAttr,
-    FLinearColor AccentColor)
+    TAttribute<FSlateColor> IconTintAttr,
+    TAttribute<FText> CaptionAttr)
 {
-    return SNew(SHorizontalBox)
-        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, 8.0f, 0.0f)
+    return SNew(SVerticalBox)
+        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
         [
-            SNew(SBox).WidthOverride(16.0f).HeightOverride(16.0f)
+            SNew(SBox).WidthOverride(52.0f).HeightOverride(52.0f)
             [
-                SNew(SImage)
-                .Image(IconBrush)
-                .ColorAndOpacity(AccentColor)
+                SNew(SOverlay)
+                + SOverlay::Slot()
+                [
+                    SNew(SImage).Image(BackBrush)
+                ]
+                + SOverlay::Slot()
+                [
+                    SNew(SImage).Image(RingBrush)
+                ]
+                + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+                [
+                    SNew(SBox).WidthOverride(22.0f).HeightOverride(22.0f)
+                    [
+                        SNew(SImage)
+                        .Image(IconBrush)
+                        .ColorAndOpacity(IconTintAttr)
+                    ]
+                ]
             ]
         ]
-        + SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 3.0f, 0.0f, 0.0f)
         [
-            SNew(SBox).HeightOverride(7.0f).MinDesiredWidth(152.0f)
-            [
-                SNew(SProgressBar)
-                .Percent(PercentAttr)
-                .FillColorAndOpacity(AccentColor)
-                .FillImage(FillBrush)
-                .BackgroundImage(TrackBrush)
-            ]
+            SNew(STextBlock)
+            .Font(MakeUiFont(9.5f))
+            .ColorAndOpacity(MutedSage)
+            .ShadowOffset(FVector2D(1.0f, 1.0f))
+            .ShadowColorAndOpacity(SoftShadowColor)
+            .Text(CaptionAttr)
         ];
 }
 
@@ -196,15 +230,19 @@ public:
 
         MenuVignetteBrush    = LoadBrush(TEXT("/Game/Assets/UI/T_UI_MenuVignette.T_UI_MenuVignette"), FVector2D(1920, 1080));
         EdgeVignetteBrush    = LoadBrush(TEXT("/Game/Assets/UI/T_UI_EdgeVignette.T_UI_EdgeVignette"), FVector2D(1024, 1024));
-        CompassBarBrush      = LoadBrush(TEXT("/Game/Assets/UI/T_UI_CompassBar.T_UI_CompassBar"), FVector2D(1024, 48));
+        CompassBarBrush      = LoadBrush(TEXT("/Game/Assets/UI/T_UI_CompassBar.T_UI_CompassBar"), FVector2D(1024, 56));
         BarTrackBrush        = LoadBrush(TEXT("/Game/Assets/UI/T_UI_BarTrack.T_UI_BarTrack"), FVector2D(256, 16));
         BarFillBrush         = LoadBrush(TEXT("/Game/Assets/UI/T_UI_BarFill.T_UI_BarFill"), FVector2D(256, 16));
         SlotFrameBrush       = LoadBrush(TEXT("/Game/Assets/UI/T_UI_SlotFrame.T_UI_SlotFrame"), FVector2D(128, 128));
         SlotSelectedBrush    = LoadBrush(TEXT("/Game/Assets/UI/T_UI_SlotSelected.T_UI_SlotSelected"), FVector2D(128, 128));
         PanelGradientBrush   = LoadBrush(TEXT("/Game/Assets/UI/T_UI_PanelGradient.T_UI_PanelGradient"), FVector2D(512, 128));
         PromptGradientBrush  = LoadBrush(TEXT("/Game/Assets/UI/T_UI_PromptGradient.T_UI_PromptGradient"), FVector2D(512, 128));
-        DividerBrush         = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Divider.T_UI_Divider"), FVector2D(512, 8));
-        ParchmentMapBrush    = LoadBrush(TEXT("/Game/Assets/UI/T_UI_ParchmentMap.T_UI_ParchmentMap"), FVector2D(1024, 1024));
+        DividerBrush         = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Divider.T_UI_Divider"), FVector2D(1024, 16));
+        ValleyMapBrush       = LoadBrush(TEXT("/Game/Assets/UI/T_UI_ValleyMap_HandDrawn.T_UI_ValleyMap_HandDrawn"), FVector2D(2048, 2048));
+        FogOfWarBrush        = MakeTextureBrush(Hud ? Hud->GetFogOfWarTexture() : nullptr, FVector2D(256, 256));
+        PlayerArrowBrush     = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Icon_Player.T_UI_Icon_Player"), FVector2D(128, 128));
+        MapPinBrush          = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Icon_MapPin.T_UI_Icon_MapPin"), FVector2D(128, 128));
+        CoreBackBrush        = LoadBrush(TEXT("/Game/Assets/UI/T_UI_CoreBack.T_UI_CoreBack"), FVector2D(256, 256));
         ReticleBrush         = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Reticle.T_UI_Reticle"), FVector2D(64, 64));
         ReticleInteractBrush = LoadBrush(TEXT("/Game/Assets/UI/T_UI_ReticleInteract.T_UI_ReticleInteract"), FVector2D(64, 64));
         HealthIconBrush      = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Icon_Health.T_UI_Icon_Health"), FVector2D(128, 128));
@@ -214,47 +252,26 @@ public:
         TempIconBrush        = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Icon_Temp.T_UI_Icon_Temp"), FVector2D(128, 128));
         BagIconBrush         = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Icon_Bag.T_UI_Icon_Bag"), FVector2D(128, 128));
 
-        // 20x20 Topographical Cartography Grid overlaid on aged parchment
-        TSharedRef<SUniformGridPanel> MapGrid = SNew(SUniformGridPanel).SlotPadding(FMargin(1.0f));
-        for (int32 Row = 0; Row < 20; ++Row)
+        HotbarItemBrushes[0] = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Item_CookedMeat.T_UI_Item_CookedMeat"), FVector2D(256, 256));
+        HotbarItemBrushes[1] = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Item_Berry.T_UI_Item_Berry"), FVector2D(256, 256));
+        HotbarItemBrushes[2] = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Item_Water.T_UI_Item_Water"), FVector2D(256, 256));
+        HotbarItemBrushes[3] = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Item_Bandage.T_UI_Item_Bandage"), FVector2D(256, 256));
+        HotbarItemBrushes[4] = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Item_Splint.T_UI_Item_Splint"), FVector2D(256, 256));
+        HotbarItemBrushes[5] = LoadBrush(TEXT("/Game/Assets/UI/T_UI_Item_Stew.T_UI_Item_Stew"), FVector2D(256, 256));
+
+        for (int32 r = 0; r < 5; ++r)
         {
-            const int32 WorldY = 19 - Row;
-            for (int32 Col = 0; Col < 20; ++Col)
-            {
-                const int32 Idx = WorldY * 20 + Col;
-                MapGrid->AddSlot(Col, Row)
-                [
-                    SNew(SBox).WidthOverride(17.5f).HeightOverride(17.5f)
-                    [
-                        SNew(SBorder)
-                        .BorderImage(WhiteBrush)
-                        .BorderBackgroundColor_Lambda([this, Idx]() {
-                            return OwnerHud.IsValid() ? OwnerHud->GetMapCellColor(Idx) : FSlateColor(FLinearColor::Black);
-                        })
-                        .HAlign(HAlign_Center)
-                        .VAlign(VAlign_Center)
-                        [
-                            SNew(STextBlock)
-                            .Font(MakeUiFont(9.5f))
-                            .ColorAndOpacity(FLinearColor(0.98f, 0.96f, 0.90f))
-                            .ShadowOffset(FVector2D(1.0f, 1.0f))
-                            .ShadowColorAndOpacity(SoftShadowColor)
-                            .Text_Lambda([this, Idx]() {
-                                return OwnerHud.IsValid() ? OwnerHud->GetMapCellGlyph(Idx) : FText::GetEmpty();
-                            })
-                        ]
-                    ]
-                ];
-            }
+            UMaterialInstanceDynamic* Mid = Hud ? Hud->GetCoreRingMid(r) : nullptr;
+            CoreRingBrushes[r] = Mid ? MakeTextureBrush(Mid, FVector2D(54, 54)) : CoreBackBrush;
         }
 
-        // 6 Translucent Glass Hotbar Slots (Slot index top-left, Item centered, Count bottom-right)
-        TSharedRef<SHorizontalBox> HotbarBox = SNew(SHorizontalBox);
+        // 6 Frosted-Glass Hotbar Slots with Custom 256x256 Illustrated Item Icons
+        TSharedRef<SHorizontalBox> HotbarRow = SNew(SHorizontalBox);
         for (int32 SlotIdx = 0; SlotIdx < 6; ++SlotIdx)
         {
-            HotbarBox->AddSlot().AutoWidth().Padding(4.0f, 0.0f)
+            HotbarRow->AddSlot().AutoWidth().Padding(4.0f, 0.0f)
             [
-                SNew(SBox).WidthOverride(60.0f).HeightOverride(60.0f)
+                SNew(SBox).WidthOverride(64.0f).HeightOverride(64.0f)
                 [
                     SNew(SOverlay)
                     + SOverlay::Slot()
@@ -265,35 +282,38 @@ public:
                             return bSel ? &SlotSelectedBrush : &SlotFrameBrush;
                         })
                     ]
+                    + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.0f, 0.0f, 0.0f, 4.0f)
+                    [
+                        SNew(SBox).WidthOverride(40.0f).HeightOverride(40.0f)
+                        [
+                            SNew(SImage)
+                            .Image(&HotbarItemBrushes[SlotIdx])
+                            .ColorAndOpacity_Lambda([this, SlotIdx]() {
+                                const int32 Cnt = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HotbarCounts[SlotIdx] : 0;
+                                return Cnt > 0 ? FSlateColor(FLinearColor::White) : FSlateColor(FLinearColor(0.55f, 0.55f, 0.55f, 0.42f));
+                            })
+                        ]
+                    ]
                     + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(6.0f, 4.0f, 0.0f, 0.0f)
                     [
                         SNew(STextBlock)
                         .Font(MakeUiFont(9.5f))
                         .ColorAndOpacity_Lambda([this, SlotIdx]() {
                             const bool bSel = OwnerHud.IsValid() && OwnerHud->GetSnapshot().ActiveHotbarSlot == SlotIdx;
-                            return bSel ? FSlateColor(WarmAmber) : FSlateColor(FLinearColor(0.70f, 0.72f, 0.70f, 0.8f));
+                            return bSel ? FSlateColor(WarmAmber) : FSlateColor(FLinearColor(0.75f, 0.76f, 0.74f, 0.85f));
                         })
                         .Text(FText::AsNumber(SlotIdx + 1))
                     ]
-                    + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(2.0f, 2.0f, 2.0f, 4.0f)
-                    [
-                        SNew(STextBlock)
-                        .Font(MakeUiFont(12.5f))
-                        .ColorAndOpacity(BoneWhite)
-                        .ShadowOffset(FVector2D(1.0f, 1.0f))
-                        .ShadowColorAndOpacity(SoftShadowColor)
-                        .Text_Lambda([this, SlotIdx]() {
-                            return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HotbarItemNames[SlotIdx] : FText::GetEmpty();
-                        })
-                    ]
-                    + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 6.0f, 5.0f)
+                    + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0.0f, 0.0f, 6.0f, 4.0f)
                     [
                         SNew(STextBlock)
                         .Font(MakeUiFont(10.0f))
                         .ColorAndOpacity_Lambda([this, SlotIdx]() {
                             const int32 Cnt = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HotbarCounts[SlotIdx] : 0;
-                            return Cnt > 0 ? FSlateColor(WarmAmber) : FSlateColor(FLinearColor(0.55f, 0.56f, 0.55f, 0.65f));
+                            return Cnt > 0 ? FSlateColor(WarmAmber) : FSlateColor(FLinearColor(0.55f, 0.56f, 0.55f, 0.55f));
                         })
+                        .ShadowOffset(FVector2D(1.0f, 1.0f))
+                        .ShadowColorAndOpacity(SoftShadowColor)
                         .Text_Lambda([this, SlotIdx]() {
                             const int32 Cnt = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HotbarCounts[SlotIdx] : 0;
                             return FText::FromString(FString::Printf(TEXT("×%d"), Cnt));
@@ -302,6 +322,15 @@ public:
                 ]
             ];
         }
+
+        TSharedRef<SWidget> HotbarBox = SNew(SBackgroundBlur)
+            .BlurStrength(6.0f)
+            .BlurRadius(10)
+            .CornerRadius(FVector4(6, 6, 6, 6))
+            .Padding(FMargin(6.0f, 4.0f))
+            [
+                HotbarRow
+            ];
 
         ChildSlot
         [
@@ -406,105 +435,112 @@ public:
                     ]
                 ]
 
-                // Top-Right Compact Bag Summary (Shadow-floated typography, FPS only with F3)
+                // Top-Right Compact Bag Summary with subtle dark scrim
                 + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.0f, 54.0f, 28.0f, 0.0f)
                 [
-                    SNew(SVerticalBox)
-                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
-                    [
-                        SNew(SHorizontalBox)
-                        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, 7.0f, 0.0f)
-                        [
-                            SNew(SBox).WidthOverride(16.0f).HeightOverride(16.0f)
-                            [
-                                SNew(SImage).Image(&BagIconBrush).ColorAndOpacity(WarmAmber)
-                            ]
-                        ]
-                        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-                        [
-                            SNew(STextBlock)
-                            .Font(MakeUiFont(12.0f))
-                            .ColorAndOpacity(BoneWhite)
-                            .ShadowOffset(FVector2D(1.0f, 1.0f))
-                            .ShadowColorAndOpacity(SoftShadowColor)
-                            .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().PerfAndSlotsText : FText::GetEmpty(); })
-                        ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.0f, 4.0f, 0.0f, 0.0f)
-                    [
-                        SNew(STextBlock)
-                        .Font(MakeUiFont(11.0f))
-                        .ColorAndOpacity(MutedSage)
-                        .ShadowOffset(FVector2D(1.0f, 1.0f))
-                        .ShadowColorAndOpacity(SoftShadowColor)
-                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().InventoryLineText : FText::GetEmpty(); })
-                    ]
-                ]
-
-                // Bottom-Left Frameless Icon + Sleek Pill Vitals
-                + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(26.0f, 0.0f, 0.0f, 24.0f)
-                [
                     SNew(SBorder)
-                    .BorderImage(&PanelGradientBrush)
-                    .Padding(FMargin(10.0f, 10.0f, 28.0f, 8.0f))
+                    .BorderImage(&PromptGradientBrush)
+                    .Padding(FMargin(16.0f, 6.0f, 12.0f, 6.0f))
                     [
                         SNew(SVerticalBox)
-                        + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 3.0f)
+                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
                         [
-                            MakeBarRow(&HealthIconBrush, &BarTrackBrush, &BarFillBrush,
-                                TAttribute<TOptional<float>>::CreateLambda([this]() {
-                                    return TOptional<float>(OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HealthFrac : 1.0f);
-                                }), FLinearColor(0.86f, 0.28f, 0.24f))
+                            SNew(SHorizontalBox)
+                            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, 7.0f, 0.0f)
+                            [
+                                SNew(SBox).WidthOverride(16.0f).HeightOverride(16.0f)
+                                [
+                                    SNew(SImage).Image(&BagIconBrush).ColorAndOpacity(WarmAmber)
+                                ]
+                            ]
+                            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                            [
+                                SNew(STextBlock)
+                                .Font(MakeUiFont(12.0f))
+                                .ColorAndOpacity(BoneWhite)
+                                .ShadowOffset(FVector2D(1.0f, 1.0f))
+                                .ShadowColorAndOpacity(SoftShadowColor)
+                                .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().PerfAndSlotsText : FText::GetEmpty(); })
+                            ]
                         ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 3.0f)
-                        [
-                            MakeBarRow(&StaminaIconBrush, &BarTrackBrush, &BarFillBrush,
-                                TAttribute<TOptional<float>>::CreateLambda([this]() {
-                                    return TOptional<float>(OwnerHud.IsValid() ? OwnerHud->GetSnapshot().StaminaFrac : 1.0f);
-                                }), FLinearColor(0.32f, 0.80f, 0.52f))
-                        ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 3.0f)
-                        [
-                            MakeBarRow(&HungerIconBrush, &BarTrackBrush, &BarFillBrush,
-                                TAttribute<TOptional<float>>::CreateLambda([this]() {
-                                    return TOptional<float>(OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HungerFrac : 1.0f);
-                                }), FLinearColor(0.90f, 0.64f, 0.24f))
-                        ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 3.0f)
-                        [
-                            MakeBarRow(&ThirstIconBrush, &BarTrackBrush, &BarFillBrush,
-                                TAttribute<TOptional<float>>::CreateLambda([this]() {
-                                    return TOptional<float>(OwnerHud.IsValid() ? OwnerHud->GetSnapshot().ThirstFrac : 1.0f);
-                                }), FLinearColor(0.30f, 0.70f, 0.92f))
-                        ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 3.0f)
-                        [
-                            MakeBarRow(&TempIconBrush, &BarTrackBrush, &BarFillBrush,
-                                TAttribute<TOptional<float>>::CreateLambda([this]() {
-                                    return TOptional<float>(OwnerHud.IsValid() ? OwnerHud->GetSnapshot().BodyTempFrac : 0.7f);
-                                }), FLinearColor(0.92f, 0.48f, 0.26f))
-                        ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(24.0f, 6.0f, 0.0f, 0.0f)
-                        [
-                            SNew(STextBlock)
-                            .Font(MakeUiFont(10.5f))
-                            .ColorAndOpacity(MutedSage)
-                            .ShadowOffset(FVector2D(1.0f, 1.0f))
-                            .ShadowColorAndOpacity(SoftShadowColor)
-                            .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().VitalsText : FText::GetEmpty(); })
-                        ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(24.0f, 3.0f, 0.0f, 0.0f)
+                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.0f, 4.0f, 0.0f, 0.0f)
                         [
                             SNew(STextBlock)
                             .Font(MakeUiFont(11.0f))
-                            .ColorAndOpacity(FLinearColor(0.98f, 0.48f, 0.36f))
+                            .ColorAndOpacity(MutedSage)
                             .ShadowOffset(FVector2D(1.0f, 1.0f))
                             .ShadowColorAndOpacity(SoftShadowColor)
-                            .Visibility_Lambda([this]() {
-                                return (OwnerHud.IsValid() && !OwnerHud->GetSnapshot().AfflictionText.IsEmpty()) ? EVisibility::Visible : EVisibility::Collapsed;
-                            })
-                            .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().AfflictionText : FText::GetEmpty(); })
+                            .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().InventoryLineText : FText::GetEmpty(); })
                         ]
+                    ]
+                ]
+
+                // Bottom-Left RDR2-Style 5 Circular Core Status Rings
+                + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(28.0f, 0.0f, 0.0f, 24.0f)
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight()
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 10.0f, 0.0f)
+                        [
+                            MakeCoreRingWidget(&CoreBackBrush, &CoreRingBrushes[0], &HealthIconBrush,
+                                TAttribute<FSlateColor>::CreateLambda([this]() {
+                                    const float F = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HealthFrac : 1.0f;
+                                    return F < 0.28f ? FSlateColor(FLinearColor(0.95f, 0.25f, 0.22f)) : FSlateColor(FLinearColor(0.92f, 0.34f, 0.28f));
+                                }),
+                                TAttribute<FText>::CreateLambda([this]() {
+                                    const float F = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HealthFrac : 1.0f;
+                                    return FText::FromString(FString::Printf(TEXT("%.0f"), F * 100.0f));
+                                }))
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 10.0f, 0.0f)
+                        [
+                            MakeCoreRingWidget(&CoreBackBrush, &CoreRingBrushes[1], &StaminaIconBrush,
+                                FSlateColor(FLinearColor(0.36f, 0.84f, 0.56f)),
+                                TAttribute<FText>::CreateLambda([this]() {
+                                    const float F = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().StaminaFrac : 1.0f;
+                                    return FText::FromString(FString::Printf(TEXT("%.0f"), F * 100.0f));
+                                }))
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 10.0f, 0.0f)
+                        [
+                            MakeCoreRingWidget(&CoreBackBrush, &CoreRingBrushes[2], &HungerIconBrush,
+                                FSlateColor(FLinearColor(0.92f, 0.68f, 0.28f)),
+                                TAttribute<FText>::CreateLambda([this]() {
+                                    const float F = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().HungerFrac : 1.0f;
+                                    return FText::FromString(FString::Printf(TEXT("%.0f%%"), F * 100.0f));
+                                }))
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 10.0f, 0.0f)
+                        [
+                            MakeCoreRingWidget(&CoreBackBrush, &CoreRingBrushes[3], &ThirstIconBrush,
+                                FSlateColor(FLinearColor(0.34f, 0.74f, 0.94f)),
+                                TAttribute<FText>::CreateLambda([this]() {
+                                    const float F = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().ThirstFrac : 1.0f;
+                                    return FText::FromString(FString::Printf(TEXT("%.0f%%"), F * 100.0f));
+                                }))
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth()
+                        [
+                            MakeCoreRingWidget(&CoreBackBrush, &CoreRingBrushes[4], &TempIconBrush,
+                                FSlateColor(FLinearColor(0.94f, 0.52f, 0.28f)),
+                                TAttribute<FText>::CreateLambda([this]() {
+                                    return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().BodyTempText : FText::GetEmpty();
+                                }))
+                        ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(4.0f, 5.0f, 0.0f, 0.0f)
+                    [
+                        SNew(STextBlock)
+                        .Font(MakeUiFont(10.5f))
+                        .ColorAndOpacity(FLinearColor(0.98f, 0.48f, 0.36f))
+                        .ShadowOffset(FVector2D(1.0f, 1.0f))
+                        .ShadowColorAndOpacity(SoftShadowColor)
+                        .Visibility_Lambda([this]() {
+                            return (OwnerHud.IsValid() && !OwnerHud->GetSnapshot().AfflictionText.IsEmpty()) ? EVisibility::Visible : EVisibility::Collapsed;
+                        })
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().AfflictionText : FText::GetEmpty(); })
                     ]
                 ]
 
@@ -569,45 +605,61 @@ public:
                     ]
                 ]
 
-                // Hand-drawn 20x20 Aged Parchment Cartography Map ([M])
+                // Hand-Drawn 2K Topographical Parchment Map ([M]) + Smooth Bilinear Cloud Fog + Rotated Player Arrow
                 + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
                 [
-                    SNew(SBox).WidthOverride(560.0f).HeightOverride(560.0f)
+                    SNew(SBorder)
+                    .BorderImage(&SlotFrameBrush)
+                    .Padding(FMargin(14.0f, 12.0f))
                     .Visibility_Lambda([this]() {
                         return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bShowMap) ? EVisibility::Visible : EVisibility::Collapsed;
                     })
                     [
-                        SNew(SOverlay)
-                        + SOverlay::Slot()
+                        SNew(SVerticalBox)
+                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
                         [
-                            SNew(SImage).Image(&ParchmentMapBrush)
-                        ]
-                        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(44.0f, 42.0f, 44.0f, 54.0f)
-                        [
-                            SNew(SVerticalBox)
-                            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 4.0f)
+                            SNew(SBox).WidthOverride(600.0f).HeightOverride(600.0f)
                             [
-                                SNew(STextBlock)
-                                .Font(MakeUiFont(15.5f))
-                                .ColorAndOpacity(FLinearColor(0.18f, 0.12f, 0.07f, 1.0f))
-                                .Text(FText::FromString(TEXT("河谷勘测手图")))
-                            ]
-                            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 8.0f)
-                            [
-                                SNew(SBox).WidthOverride(320.0f).HeightOverride(3.0f)
+                                SNew(SOverlay)
+                                + SOverlay::Slot()
                                 [
-                                    SNew(SImage).Image(&DividerBrush).ColorAndOpacity(FLinearColor(0.28f, 0.18f, 0.10f, 0.65f))
+                                    SNew(SImage).Image(&ValleyMapBrush)
+                                ]
+                                + SOverlay::Slot()
+                                [
+                                    SNew(SImage).Image(&FogOfWarBrush)
+                                ]
+                                + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
+                                .Padding(TAttribute<FMargin>::CreateLambda([this]() {
+                                    const FVector2D P = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().PlayerMapNormPos : FVector2D(0.5f, 0.7f);
+                                    return FMargin(P.X * 600.0f - 13.0f, P.Y * 600.0f - 13.0f, 0.0f, 0.0f);
+                                }))
+                                [
+                                    SNew(SBox).WidthOverride(26.0f).HeightOverride(26.0f)
+                                    .RenderTransformPivot(FVector2D(0.5f, 0.5f))
+                                    .RenderTransform_Lambda([this]() {
+                                        const float Deg = OwnerHud.IsValid() ? OwnerHud->GetSnapshot().PlayerMapArrowDeg : 0.0f;
+                                        return TOptional<FSlateRenderTransform>(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(Deg))));
+                                    })
+                                    [
+                                        SNew(SImage)
+                                        .Image(&PlayerArrowBrush)
+                                        .ColorAndOpacity(WarmAmber)
+                                    ]
                                 ]
                             ]
-                            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-                            [
-                                MapGrid
-                            ]
-                            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 8.0f, 0.0f, 0.0f)
+                        ]
+                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 8.0f, 0.0f, 2.0f)
+                        [
+                            SNew(SBorder)
+                            .BorderImage(&PromptGradientBrush)
+                            .Padding(FMargin(24.0f, 5.0f))
                             [
                                 SNew(STextBlock)
-                                .Font(MakeUiFont(10.5f))
-                                .ColorAndOpacity(FLinearColor(0.20f, 0.14f, 0.09f, 0.96f))
+                                .Font(MakeUiFont(11.0f))
+                                .ColorAndOpacity(BoneWhite)
+                                .ShadowOffset(FVector2D(1.0f, 1.0f))
+                                .ShadowColorAndOpacity(SoftShadowColor)
                                 .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().MapLegendText : FText::GetEmpty(); })
                             ]
                         ]
@@ -661,7 +713,7 @@ public:
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 6.0f, 0.0f, 8.0f)
                     [
                         SNew(STextBlock)
-                        .Font(MakeUiFont(46.0f))
+                        .Font(MakeSerifFont(52.0f))
                         .ColorAndOpacity(BoneWhite)
                         .ShadowOffset(FVector2D(2.0f, 3.0f))
                         .ShadowColorAndOpacity(SoftShadowColor)
@@ -796,6 +848,11 @@ public:
                         MakeMenuButton(FText::FromString(TEXT("切换帧率上限（30 / 60 / 120 FPS）")),
                             FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickCycleFps(); return FReply::Handled(); }))
                     ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+                    [
+                        MakeMenuButton(FText::FromString(TEXT("切换屏幕分辨率（1080P / 2K 2560×1440）")),
+                            FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickCycleResolution(); return FReply::Handled(); }))
+                    ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 10.0f, 0.0f, 0.0f)
                     [
                         MakeMenuButton(FText::FromString(TEXT("关闭设置面板")),
@@ -819,7 +876,13 @@ private:
     FSlateBrush PanelGradientBrush;
     FSlateBrush PromptGradientBrush;
     FSlateBrush DividerBrush;
-    FSlateBrush ParchmentMapBrush;
+    FSlateBrush ValleyMapBrush;
+    FSlateBrush FogOfWarBrush;
+    FSlateBrush PlayerArrowBrush;
+    FSlateBrush MapPinBrush;
+    FSlateBrush CoreBackBrush;
+    FSlateBrush CoreRingBrushes[5];
+    FSlateBrush HotbarItemBrushes[6];
     FSlateBrush ReticleBrush;
     FSlateBrush ReticleInteractBrush;
     FSlateBrush HealthIconBrush;
@@ -866,6 +929,42 @@ void AReclaimedFrontierHUD::BeginPlay()
         QualityLevel = FMath::Clamp(GUS->GetOverallScalabilityLevel(), 0, 3);
         const float Limit = GUS->GetFrameRateLimit();
         FpsCap = (Limit >= 100.0f) ? 120 : ((Limit >= 45.0f || Limit <= 0.0f) ? 60 : 30);
+        ResIndex = (GUS->GetScreenResolution().X <= 1920) ? 0 : 1;
+    }
+
+    // Dynamic 256x256 bilinear cloud fog-of-war texture over hand-drawn map
+    FogOfWarTexture = UTexture2D::CreateTransient(256, 256, PF_B8G8R8A8);
+    if (FogOfWarTexture)
+    {
+        FogOfWarTexture->SRGB = true;
+        FogOfWarTexture->Filter = TF_Bilinear;
+        FogOfWarTexture->LODGroup = TEXTUREGROUP_UI;
+        TArray<FColor> InitPixels;
+        InitPixels.Init(FColor(44, 36, 25, 200), 256 * 256);
+        if (FTexturePlatformData* PlatformData = FogOfWarTexture->GetPlatformData(); PlatformData && PlatformData->Mips.Num() > 0)
+        {
+            if (void* Dest = PlatformData->Mips[0].BulkData.Lock(LOCK_READ_WRITE))
+            {
+                FMemory::Memcpy(Dest, InitPixels.GetData(), InitPixels.Num() * sizeof(FColor));
+            }
+            PlatformData->Mips[0].BulkData.Unlock();
+            FogOfWarTexture->UpdateResource();
+        }
+    }
+
+    // 5 Dynamic Radial Ring Material Instances (Health, Stamina, Hunger, Thirst, BodyTemp)
+    CoreRingMids.Reset();
+    if (UMaterialInterface* RingMaster = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Assets/Materials/M_UI_RadialRing.M_UI_RadialRing")))
+    {
+        for (int32 r = 0; r < 5; ++r)
+        {
+            UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(RingMaster, this);
+            if (Mid)
+            {
+                Mid->SetScalarParameterValue(TEXT("Progress"), 1.0f);
+            }
+            CoreRingMids.Add(Mid);
+        }
     }
 
     RefreshSnapshot();
@@ -1007,6 +1106,23 @@ void AReclaimedFrontierHUD::OnClickCycleFps()
     RefreshSnapshot();
 }
 
+void AReclaimedFrontierHUD::OnClickCycleResolution()
+{
+    ResIndex = (ResIndex + 1) % 2;
+    const FIntPoint NewRes = (ResIndex == 0) ? FIntPoint(1920, 1080) : FIntPoint(2560, 1440);
+    if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
+    {
+        GUS->SetScreenResolution(NewRes);
+        GUS->ApplyResolutionSettings(false);
+    }
+    RefreshSnapshot();
+}
+
+UMaterialInstanceDynamic* AReclaimedFrontierHUD::GetCoreRingMid(int32 Index) const
+{
+    return CoreRingMids.IsValidIndex(Index) ? CoreRingMids[Index].Get() : nullptr;
+}
+
 void AReclaimedFrontierHUD::OnClickQuitGame()
 {
     FPlatformMisc::RequestExit(false);
@@ -1063,9 +1179,10 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     Snapshot.bHasCheckpoint = GM->HasCheckpointOnDisk();
 
     const TCHAR* QualNames[4] = { TEXT("低"), TEXT("中"), TEXT("高 (推荐)"), TEXT("影视") };
+    const TCHAR* ResNames[2] = { TEXT("1920×1080 (1080P)"), TEXT("2560×1440 (原生 2K)") };
     Snapshot.GraphicsSummaryText = FText::FromString(FString::Printf(
-        TEXT("当前预设：%s | 帧率上限：%d FPS\nLumen GI · 虚拟阴影 · Nanite 实时启用"),
-        QualNames[FMath::Clamp(QualityLevel, 0, 3)], FpsCap));
+        TEXT("预设：%s | 上限：%d FPS\n分辨率：%s\nLumen GI · 虚拟阴影 · Nanite · TSR"),
+        QualNames[FMath::Clamp(QualityLevel, 0, 3)], FpsCap, ResNames[FMath::Clamp(ResIndex, 0, 1)]));
 
     const auto* Session = GM->GetSession();
     const auto& Aw = Session->GetAwakener();
@@ -1121,6 +1238,27 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     Snapshot.HungerFrac   = FMath::Clamp(Vt.hunger / 100.0f, 0.0f, 1.0f);
     Snapshot.ThirstFrac   = FMath::Clamp(Vt.thirst / 100.0f, 0.0f, 1.0f);
     Snapshot.BodyTempFrac = FMath::Clamp((Vt.bodyTempC - 33.0f) / 6.0f, 0.0f, 1.0f);
+    Snapshot.BodyTempText = FText::FromString(FString::Printf(TEXT("%.1f°"), Vt.bodyTempC));
+
+    if (CoreRingMids.Num() == 5)
+    {
+        const float RingVals[5] = { Snapshot.HealthFrac, Snapshot.StaminaFrac, Snapshot.HungerFrac, Snapshot.ThirstFrac, Snapshot.BodyTempFrac };
+        const FLinearColor RingColors[5] = {
+            Snapshot.HealthFrac < 0.28f ? FLinearColor(0.95f, 0.20f, 0.18f) : FLinearColor(0.90f, 0.30f, 0.26f),
+            FLinearColor(0.32f, 0.80f, 0.52f),
+            Snapshot.HungerFrac < 0.25f ? FLinearColor(0.95f, 0.35f, 0.20f) : FLinearColor(0.90f, 0.64f, 0.24f),
+            Snapshot.ThirstFrac < 0.25f ? FLinearColor(0.95f, 0.35f, 0.20f) : FLinearColor(0.30f, 0.70f, 0.92f),
+            FLinearColor(0.92f, 0.48f, 0.26f)
+        };
+        for (int32 r = 0; r < 5; ++r)
+        {
+            if (CoreRingMids[r])
+            {
+                CoreRingMids[r]->SetScalarParameterValue(TEXT("Progress"), RingVals[r]);
+                CoreRingMids[r]->SetVectorParameterValue(TEXT("RingColor"), RingColors[r]);
+            }
+        }
+    }
 
     bool bHasCold = false;
     bool bHasBleed = false;
@@ -1196,67 +1334,88 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
         const int32 GridH = FMath::Max(1, Cart.gridHeight);
         const float Extent = FMath::Max(1.0f, Cart.worldExtentMeters);
         const float Half = Extent * 0.5f;
-        const float CellW = Extent / GridW;
-        const float CellH = Extent / GridH;
-        const int32 Px = FMath::Clamp(static_cast<int32>((Aw.position.x + Half) / CellW), 0, GridW - 1);
-        const int32 Py = FMath::Clamp(static_cast<int32>((Aw.position.y + Half) / CellH), 0, GridH - 1);
 
-        TSet<int32> MarkerCells;
-        for (const auto& M : Cart.markers)
+        // World (Xm, Ym) -> Hand-drawn UV (U left->right East, V top->bottom North->South)
+        Snapshot.PlayerMapNormPos = FVector2D(
+            FMath::Clamp((Aw.position.x + Half) / Extent, 0.02f, 0.98f),
+            FMath::Clamp((Half - Aw.position.y) / Extent, 0.02f, 0.98f));
+        if (APlayerController* PC = GetOwningPlayerController())
         {
-            const int32 Mx = FMath::Clamp(static_cast<int32>((M.position.x + Half) / CellW), 0, GridW - 1);
-            const int32 My = FMath::Clamp(static_cast<int32>((M.position.y + Half) / CellH), 0, GridH - 1);
-            MarkerCells.Add(My * GridW + Mx);
+            Snapshot.PlayerMapArrowDeg = 90.0f - PC->GetControlRotation().Yaw;
         }
 
-        for (int32 y = 0; y < 20; ++y)
+        Snapshot.MarkerMapNormPositions.Reset();
+        for (const auto& M : Cart.markers)
         {
-            for (int32 x = 0; x < 20; ++x)
+            Snapshot.MarkerMapNormPositions.Add(FVector2D(
+                FMath::Clamp((M.position.x + Half) / Extent, 0.02f, 0.98f),
+                FMath::Clamp((Half - M.position.y) / Extent, 0.02f, 0.98f)));
+        }
+
+        // Hash revealed tiles to update smooth 256x256 cloud fog-of-war only when changed
+        uint64 Hash = 14695981039346656037ULL;
+        int32 RevealedCount = 0;
+        for (size_t i = 0; i < Cart.revealedTiles.size(); ++i)
+        {
+            const uint8 b = Cart.revealedTiles[i] ? 1 : 0;
+            RevealedCount += b;
+            Hash ^= b;
+            Hash *= 1099511628211ULL;
+        }
+        if (FogOfWarTexture && Hash != LastRevealedHash)
+        {
+            LastRevealedHash = Hash;
+            auto SampleRevealed = [&](int32 Tx, int32 Ty) -> float {
+                const int32 CX = FMath::Clamp(Tx, 0, GridW - 1);
+                const int32 CY = FMath::Clamp(Ty, 0, GridH - 1);
+                const int32 Idx = CY * GridW + CX;
+                return (Idx >= 0 && Idx < static_cast<int32>(Cart.revealedTiles.size()) && Cart.revealedTiles[static_cast<size_t>(Idx)]) ? 1.0f : 0.0f;
+            };
+
+            constexpr int32 FogW = 256;
+            TArray<FColor> Pixels;
+            Pixels.SetNumUninitialized(FogW * FogW);
+            for (int32 py = 0; py < FogW; ++py)
             {
-                const int32 Idx = y * 20 + x;
-                const bool bRev = (Idx < static_cast<int32>(Cart.revealedTiles.size())) && Cart.revealedTiles[static_cast<size_t>(Idx)];
-                const float WorldXm = -Half + (x + 0.5f) * CellW;
-                const float WorldYm = -Half + (y + 0.5f) * CellH;
-                const float CreekYm = 12.0f * FMath::Sin(WorldXm * 0.015f);
-                const float Zm = ARiverValleyWorld::GetValleyHeightMeters(WorldXm, WorldYm);
-
-                FLinearColor TileCol(0.32f, 0.26f, 0.18f, 0.42f);
-                FString Glyph;
-
-                if (bRev)
+                const float V = (static_cast<float>(py) + 0.5f) / FogW;
+                const float TyF = (1.0f - V) * GridH - 0.5f;
+                const int32 Ty0 = FMath::FloorToInt(TyF);
+                const float Fy = TyF - Ty0;
+                for (int32 px = 0; px < FogW; ++px)
                 {
-                    if (FMath::Abs(WorldYm - CreekYm) < 28.0f || Zm < -0.5f)
-                        TileCol = FLinearColor(0.14f, 0.44f, 0.62f, 0.84f);
-                    else if (Zm > 12.0f)
-                        TileCol = FLinearColor(0.46f, 0.39f, 0.28f, 0.78f);
-                    else
-                        TileCol = FLinearColor(0.24f, 0.40f, 0.22f, 0.76f);
+                    const float U = (static_cast<float>(px) + 0.5f) / FogW;
+                    const float TxF = U * GridW - 0.5f;
+                    const int32 Tx0 = FMath::FloorToInt(TxF);
+                    const float Fx = TxF - Tx0;
+
+                    const float R00 = SampleRevealed(Tx0, Ty0);
+                    const float R10 = SampleRevealed(Tx0 + 1, Ty0);
+                    const float R01 = SampleRevealed(Tx0, Ty0 + 1);
+                    const float R11 = SampleRevealed(Tx0 + 1, Ty0 + 1);
+                    const float Bilinear = FMath::Lerp(FMath::Lerp(R00, R10, Fx), FMath::Lerp(R01, R11, Fx), Fy);
+
+                    const float CloudWisp = 0.08f * FMath::Sin(U * 19.0f + FMath::Cos(V * 13.0f))
+                                          + 0.05f * FMath::Cos(V * 27.0f - FMath::Sin(U * 17.0f));
+                    const float ClearFactor = FMath::SmoothStep(0.24f, 0.78f, Bilinear + CloudWisp);
+                    const uint8 FogAlpha = static_cast<uint8>(FMath::Clamp((1.0f - ClearFactor) * 162.0f, 0.0f, 255.0f));
+                    Pixels[py * FogW + px] = FColor(62, 52, 40, FogAlpha);
                 }
-
-                if (x == 10 && y == 6) Glyph = TEXT("C");
-                else if (x == 6 && y == 8) Glyph = TEXT("W");
-                else if (x == 10 && y == 10) Glyph = TEXT("B");
-                else if (x == 10 && y == 13) Glyph = TEXT("N");
-
-                if (MarkerCells.Contains(Idx))
+            }
+            if (FTexturePlatformData* PlatformData = FogOfWarTexture->GetPlatformData(); PlatformData && PlatformData->Mips.Num() > 0)
+            {
+                if (void* Dest = PlatformData->Mips[0].BulkData.Lock(LOCK_READ_WRITE))
                 {
-                    TileCol = FLinearColor(0.75f, 0.36f, 0.14f, 0.90f);
-                    Glyph = TEXT("*");
+                    FMemory::Memcpy(Dest, Pixels.GetData(), Pixels.Num() * sizeof(FColor));
                 }
-                if (x == Px && y == Py)
-                {
-                    TileCol = FLinearColor(0.92f, 0.64f, 0.18f, 0.96f);
-                    Glyph = TEXT("@");
-                }
-
-                MapCellColors[Idx] = TileCol;
-                MapCellGlyphs[Idx] = FText::FromString(Glyph);
+                PlatformData->Mips[0].BulkData.Unlock();
+                FogOfWarTexture->UpdateResource();
             }
         }
 
+        const int32 TotalTiles = FMath::Max(1, GridW * GridH);
         Snapshot.MapLegendText = FText::FromString(FString::Printf(
-            TEXT("@ 己身 · C 休眠舱 · W 瞭望塔 · B 断桥 · N 工坊 · * 路标(%d) [K/M]"),
-            static_cast<int32>(Cart.markers.size())));
+            TEXT("已测绘 %.0f%% 河谷 · 琥珀箭头为当前位置与朝向 · 路标 %d 个   [M] 收起手图   [K] 打点标记"),
+            100.0f * RevealedCount / TotalTiles, static_cast<int32>(Cart.markers.size())));
     }
 
     if (Snapshot.bShowJournal)

@@ -421,6 +421,22 @@ void ARiverValleyWorld::LoadAssets()
     EnamelPotBaseMesh         = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/pot_enamel_01/pot_enamel_01_2k/StaticMeshes/pot_enamel_01_base.pot_enamel_01_base"));
     EnamelPotLidMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/pot_enamel_01/pot_enamel_01_2k/StaticMeshes/pot_enamel_01_lid.pot_enamel_01_lid"));
 
+    CustomWatchtowerMesh      = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Watchtower_Complete/SM_Watchtower_Complete/StaticMeshes/SM_Watchtower_Complete.SM_Watchtower_Complete"));
+    CustomCryoVaultMesh       = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_CryoVault14_Bunker/SM_CryoVault14_Bunker/StaticMeshes/SM_CryoVault14_Bunker.SM_CryoVault14_Bunker"));
+    CustomLeanToMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_LeanTo_Shelter/SM_LeanTo_Shelter/StaticMeshes/SM_LeanTo_Shelter.SM_LeanTo_Shelter"));
+    CustomBloomeryMesh        = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Bloomery_Smelter/SM_Bloomery_Smelter/StaticMeshes/SM_Bloomery_Smelter.SM_Bloomery_Smelter"));
+    CustomStoneForgeMesh      = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Stone_Forge/SM_Stone_Forge/StaticMeshes/SM_Stone_Forge.SM_Stone_Forge"));
+    CustomClayKilnMesh        = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Clay_Kiln/SM_Clay_Kiln/StaticMeshes/SM_Clay_Kiln.SM_Clay_Kiln"));
+    CustomRainCollectorMesh   = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Rain_Collector/SM_Rain_Collector/StaticMeshes/SM_Rain_Collector.SM_Rain_Collector"));
+    CustomCabinFoundationMesh = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_LogCabin_Foundation/SM_LogCabin_Foundation/StaticMeshes/SM_LogCabin_Foundation.SM_LogCabin_Foundation"));
+    CustomCabinWallMesh       = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_LogCabin_Wall/SM_LogCabin_Wall/StaticMeshes/SM_LogCabin_Wall.SM_LogCabin_Wall"));
+    CustomCabinWindowMesh     = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_LogCabin_Window/SM_LogCabin_Window/StaticMeshes/SM_LogCabin_Window.SM_LogCabin_Window"));
+    CustomCabinDoorwayMesh    = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_LogCabin_Doorway/SM_LogCabin_Doorway/StaticMeshes/SM_LogCabin_Doorway.SM_LogCabin_Doorway"));
+    CustomCabinRoofMesh       = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_LogCabin_Roof/SM_LogCabin_Roof/StaticMeshes/SM_LogCabin_Roof.SM_LogCabin_Roof"));
+    CustomDeerMesh            = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Deer/SM_Wildlife_Deer/StaticMeshes/SM_Wildlife_Deer.SM_Wildlife_Deer"));
+    CustomWolfMesh            = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Wolf/SM_Wildlife_Wolf/StaticMeshes/SM_Wildlife_Wolf.SM_Wildlife_Wolf"));
+    CustomRabbitMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Rabbit/SM_Wildlife_Rabbit/StaticMeshes/SM_Wildlife_Rabbit.SM_Wildlife_Rabbit"));
+
     WeatherMPC         = SafeLoadAsset<UMaterialParameterCollection>(TEXT("/Game/Assets/Materials/MPC_Weather.MPC_Weather"));
     TerrainMat         = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_RiverValley_Terrain.M_RiverValley_Terrain"));
     WaterMat           = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/M_RiverWater_Flowing.M_RiverWater_Flowing"));
@@ -907,39 +923,25 @@ void ARiverValleyWorld::BuildLandmarksAndArchives()
     UMaterialInterface* RelicMat   = MI_RelicTarp ? MI_RelicTarp.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(0.16f, 0.62f, 0.70f)));
 
     // =========================================================================
-    // 1. CRYO-VAULT 14 BUNKER COMPOUND (0, -200m) — 100% Photogrammetry Architecture
+    // 1. CRYO-VAULT 14 BUNKER COMPOUND (0, -200m) — Bespoke Hillside Concrete Shelter
     // =========================================================================
     const float VaultZ = GetValleyHeightMeters(0.0f, -200.0f) * 100.0f;
-    // Main fortified concrete bunker gatehouse facing +Y toward forest clearing
-    SpawnMeshCentered(FortGateMesh,      FVector(   0.0f, -20900.0f, VaultZ - 20.0f), FVector(0.95f, 1.05f, 0.56f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
-    // Flanking concrete wing walls & rear silo dome
-    SpawnMeshCentered(FortWallThin03Mesh,FVector(-520.0f, -21020.0f, VaultZ - 20.0f), FVector(0.85f, 0.65f, 0.48f), FRotator(0.0f, 76.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(FortWallThin03Mesh,FVector( 520.0f, -21020.0f, VaultZ - 20.0f), FVector(0.85f, 0.65f, 0.48f), FRotator(0.0f,104.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(FortTowerMesh,     FVector(   0.0f, -21650.0f, VaultZ - 35.0f), FVector(0.55f, 0.55f, 0.42f), FRotator::ZeroRotator, nullptr, true);
+    if (CustomCryoVaultMesh)
+    {
+        SpawnMeshPart(CustomCryoVaultMesh, FVector(0.0f, -20900.0f, VaultZ - 12.0f), FVector(1.05f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
+    }
+    else
+    {
+        SpawnMeshCentered(FortGateMesh, FVector(0.0f, -20900.0f, VaultZ - 20.0f), FVector(0.95f, 1.05f, 0.56f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
+    }
+    SpawnMeshCentered(PowerBoxMesh,      FVector(-250.0f, -20720.0f, VaultZ + 110.0f), FVector(1.25f), FRotator(0.0f, 180.0f, 0.0f), nullptr, false);
+    SpawnMeshCentered(SecurityLightMesh, FVector(   0.0f, -20620.0f, VaultZ + 335.0f), FVector(1.45f), FRotator(0.0f, 90.0f, 0.0f), nullptr, false);
+    CryoVaultBeaconLight->SetWorldLocation(FVector(0.0f, -20500.0f, VaultZ + 295.0f));
 
-    // Concrete stone entry apron planks + industrial blast shutters
-    SpawnMeshCentered(PierPlanksMesh,    FVector(   0.0f, -20560.0f, VaultZ - 4.0f),  FVector(1.5f, 1.6f, 1.8f), FRotator::ZeroRotator, MI_ConcreteMoss.Get(), true);
-    SpawnMeshCentered(RollerShutterMesh, FVector( 120.0f, -20740.0f, VaultZ + 12.0f), FVector(1.45f, 1.0f, 1.15f), FRotator(0.0f, 0.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(RollerShutterGraffitiMesh, FVector(-140.0f, -20660.0f, VaultZ + 8.0f), FVector(1.40f, 1.0f, 1.10f), FRotator(14.0f, 22.0f, -8.0f), nullptr, true);
-
-    // Industrial ducts, valve piping, junction power box, security beacon light & Jersey barriers
-    SpawnMeshCentered(AirductBendMesh,   FVector(-320.0f, -20790.0f, VaultZ + 210.0f), FVector(1.5f), FRotator(0.0f, 90.0f, 0.0f), nullptr, false);
-    SpawnMeshCentered(PipeValveLargeMesh,FVector( 310.0f, -20810.0f, VaultZ + 135.0f), FVector(1.6f), FRotator(0.0f,  0.0f, 0.0f), nullptr, false);
-    SpawnMeshCentered(PowerBoxMesh,      FVector(-250.0f, -20760.0f, VaultZ + 110.0f), FVector(1.35f), FRotator(0.0f, 180.0f, 0.0f), nullptr, false);
-    SpawnMeshCentered(SecurityLightMesh, FVector(   0.0f, -20740.0f, VaultZ + 320.0f), FVector(1.6f), FRotator(0.0f, 90.0f, 0.0f), nullptr, false);
-    CryoVaultBeaconLight->SetWorldLocation(FVector(0.0f, -20520.0f, VaultZ + 290.0f));
-
-    SpawnMeshCentered(Barrier02Mesh,     FVector(-410.0f, -20420.0f, VaultZ - 2.0f), FVector(1.05f), FRotator(0.0f, -18.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(Barrier02Mesh,     FVector( 420.0f, -20430.0f, VaultZ - 2.0f), FVector(1.05f), FRotator(0.0f,  20.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(Barrier01Mesh,     FVector( 610.0f, -20620.0f, VaultZ - 2.0f), FVector(1.0f),  FRotator(0.0f,  68.0f, 0.0f), nullptr, true);
-
-    // Military emergency crates, propane canisters, lanterns, abandoned evacuation sedan, medbox & toolbox
+    // Wilderness crates, medical cache, lantern, cedar stump + hatchet & evacuation car (zero out-of-place oil drums)
     SpawnCoveredCar(FVector(-680.0f, -19350.0f, GetValleyHeightMeters(-6.8f, -193.5f) * 100.0f - 4.0f), FRotator(0.0f, -34.0f, 0.0f));
     SpawnMeshCentered(MilitaryCrateMesh,     FVector( 330.0f, -20550.0f, VaultZ), FVector(1.15f), FRotator(0.0f, 24.0f, 0.0f), nullptr, true);
     SpawnMeshCentered(MilitaryCrateLidMesh,  FVector( 330.0f, -20550.0f, VaultZ + 26.0f), FVector(1.15f), FRotator(0.0f, 24.0f, 0.0f), nullptr, false);
-    SpawnMeshCentered(PropaneTankMesh,       FVector(-325.0f, -20580.0f, VaultZ), FVector(1.1f),  FRotator(0.0f, 30.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(BarrelMesh,            FVector( 445.0f, -20640.0f, VaultZ), FVector(1.0f),  FRotator(0.0f, 22.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(BarrelMesh,            FVector( 515.0f, -20690.0f, VaultZ), FVector(1.0f),  FRotator(0.0f, 80.0f, 0.0f), nullptr, true);
     SpawnMeshCentered(AmmoBoxMesh,           FVector( 245.0f, -20390.0f, VaultZ), FVector(1.3f),  FRotator(0.0f, -20.0f, 0.0f), nullptr, false);
     SpawnMeshCentered(LanternMesh,           FVector( 290.0f, -20550.0f, VaultZ + 30.0f), FVector(1.3f), FRotator(0.0f, 15.0f, 0.0f), nullptr, false);
     SpawnMeshPart(MedicalBoxMesh,    FVector(-365.0f, -20320.0f, VaultZ + 2.0f), FVector(1.1f), FRotator(0.0f, 18.0f, 0.0f), nullptr, false);
@@ -976,34 +978,17 @@ void ARiverValleyWorld::BuildLandmarksAndArchives()
     }
 
     // =========================================================================
-    // 2. TIMBER FORESTRY WATCHTOWER (-160m, -60m) — Continuous Solid Carpentry
+    // 2. TIMBER FIREWATCH WATCHTOWER (-160m, -60m) — Bespoke Frame + Vertical Ladder
     // =========================================================================
     const float TowerGroundZ = GetValleyHeightMeters(-160.0f, -60.0f) * 100.0f;
     const float DeckZ = TowerGroundZ + 1000.0f;
-    // Continuous overlapping timber pier tiers + deck & sheltered roof
-    SpawnMeshCentered(PierSec01Mesh, FVector(-16000.0f, -6000.0f, TowerGroundZ - 110.0f), FVector(2.40f, 1.90f, 1.55f), FRotator::ZeroRotator, nullptr, true);
-    SpawnMeshCentered(PierSec02Mesh, FVector(-16000.0f, -6000.0f, TowerGroundZ + 400.0f), FVector(2.35f, 1.90f, 1.65f), FRotator::ZeroRotator, nullptr, true);
-    SpawnMeshCentered(PierPlanksMesh,FVector(-16000.0f, -6000.0f, DeckZ - 14.0f),        FVector(2.55f, 2.95f, 2.6f), FRotator::ZeroRotator, nullptr, true);
-    SpawnMeshCentered(PierPolesMesh, FVector(-16000.0f, -6000.0f, DeckZ - 35.0f),        FVector(2.42f, 1.85f, 0.80f), FRotator::ZeroRotator, nullptr, true);
-    SpawnMeshCentered(PierPlanksMesh,FVector(-16000.0f, -6000.0f, DeckZ + 245.0f),       FVector(2.75f, 3.15f, 2.4f), FRotator(4.0f, 0.0f, 0.0f), nullptr, true);
-    // Walkable overlapping stairs backed by sturdy vertical timber pier supports
-    for (int32 step = 0; step < 16; ++step)
+    if (CustomWatchtowerMesh)
     {
-        const float Frac = static_cast<float>(step) / 15.0f;
-        const float StepY = FMath::Lerp(-8100.0f, -6320.0f, Frac);
-        const float StepZ = FMath::Lerp(TowerGroundZ + 8.0f, DeckZ - 22.0f, Frac);
-        SpawnMeshCentered(PierPlanksMesh, FVector(-16000.0f, StepY, StepZ), FVector(1.08f, 1.35f, 3.0f), FRotator::ZeroRotator, nullptr, true);
-        if (step % 2 == 0)
-        {
-            SpawnMeshCentered(PierPolesMesh, FVector(-16000.0f, StepY, TowerGroundZ - 40.0f), FVector(0.95f, 0.55f, FMath::Max(0.25f, (StepZ - TowerGroundZ + 40.0f) / 385.0f)), FRotator::ZeroRotator, nullptr, true);
-        }
+        SpawnMeshPart(CustomWatchtowerMesh, FVector(-16000.0f, -6000.0f, TowerGroundZ), FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
     }
-    SpawnMeshCentered(Ladder01Mesh,  FVector(-15700.0f, -6000.0f, DeckZ - 210.0f), FVector(1.3f, 1.3f, 1.55f), FRotator(0.0f, 90.0f, 0.0f), nullptr, false);
-    SpawnMeshCentered(WoodenTableMesh, FVector(-15920.0f, -5900.0f, DeckZ + 6.0f), FVector(1.0f), FRotator(0.0f, 20.0f, 0.0f), nullptr, true);
-    SpawnMeshCentered(LanternMesh,   FVector(-15900.0f, -5880.0f, DeckZ + 61.0f), FVector(1.3f), FRotator::ZeroRotator, nullptr, false);
-    SpawnMeshCentered(HandsawMesh,   FVector(-15950.0f, -5920.0f, DeckZ + 62.0f), FVector(1.0f), FRotator(0.0f, 30.0f, 0.0f), nullptr, false);
-    SpawnMeshCentered(BarrelMesh,    FVector(-15780.0f, -6120.0f, DeckZ + 6.0f),  FVector(0.9f), FRotator::ZeroRotator, nullptr, true);
-    WatchtowerLanternLight->SetWorldLocation(FVector(-15900.0f, -5880.0f, DeckZ + 110.0f));
+    SpawnMeshCentered(LanternMesh, FVector(-16045.0f, -6000.0f, DeckZ + 81.0f), FVector(1.25f), FRotator::ZeroRotator, nullptr, false);
+    SpawnMeshCentered(HandsawMesh, FVector(-16060.0f, -6025.0f, DeckZ + 82.0f), FVector(1.0f),  FRotator(0.0f, 30.0f, 0.0f), nullptr, false);
+    WatchtowerLanternLight->SetWorldLocation(FVector(-16020.0f, -6000.0f, DeckZ + 145.0f));
 
     // =========================================================================
     // 3. COLLAPSED HIGHWAY BRIDGE (X=0, Y=-35m..+185m, gap at Y=+15m..+45m)
@@ -1207,6 +1192,15 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
         return static_cast<UStaticMeshComponent*>(nullptr);
     };
 
+    auto AddPart = [&](UStaticMesh* Mesh, const FVector& Offset, const FVector& Scale, const FRotator& Rot, UMaterialInterface* Mat = nullptr, bool bColl = true) {
+        if (UStaticMeshComponent* P = SpawnMeshPart(Mesh, BasePosCm + Offset, Scale, Rot, Mat, bColl))
+        {
+            OutGroup.Parts.Add(P);
+            return P;
+        }
+        return static_cast<UStaticMeshComponent*>(nullptr);
+    };
+
     auto AddFireGlow = [&](const FVector& FlameOffset, float LightHeight) {
         UMaterialInterface* GlowMat = FlameMat ? FlameMat.Get() : Cast<UMaterialInterface>(GetOrCreateTintMaterial(FLinearColor(1.0f, 0.45f, 0.10f)));
         AddCentered(PlaneMesh, FlameOffset - FVector(0, 0, 14), FVector(0.32f, 0.32f, 0.42f), FRotator(90.0f, 0.0f, 0.0f), GlowMat, false);
@@ -1253,41 +1247,37 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     }
     else if (StructId == TEXT("bp_lean_to"))
     {
-        // Solidly grounded A-frame timber posts + steep roof resting flush on terrain + camp tarp roll
-        AddCentered(PierPolesMesh ? PierPolesMesh.Get() : DeadLogMesh.Get(), FVector(-105.0f, -85.0f, -8.0f), FVector(0.45f, 0.45f, 0.45f), FRotator::ZeroRotator, nullptr, true);
-        AddCentered(PierPolesMesh ? PierPolesMesh.Get() : DeadLogMesh.Get(), FVector( 105.0f, -85.0f, -8.0f), FVector(0.45f, 0.45f, 0.45f), FRotator::ZeroRotator, nullptr, true);
-        AddCentered(PierPlanksMesh, FVector(0.0f, -8.0f, -6.0f), FVector(1.18f, 1.25f, 1.8f), FRotator(0.0f, 0.0f, -38.0f), LeatherMat, true);
-        AddCentered(MilitaryCrateClothMesh, FVector(0.0f, 18.0f, 0.0f), FVector(1.75f, 1.85f, 0.65f), FRotator::ZeroRotator, LeatherMat, false);
+        if (CustomLeanToMesh)
+        {
+            AddPart(CustomLeanToMesh, FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true);
+        }
+        else
+        {
+            AddCentered(PierPlanksMesh, FVector(0.0f, -8.0f, -6.0f), FVector(1.18f, 1.25f, 1.8f), FRotator(0.0f, 0.0f, -38.0f), LeatherMat, true);
+        }
     }
     else if (StructId == TEXT("mod_foundation") || StructId == TEXT("mod_stone_foundation"))
     {
-        AddCentered(PierPlanksMesh, FVector::ZeroVector, FVector(1.15f, 1.30f, 3.0f), FRotator::ZeroRotator, StructId == TEXT("mod_stone_foundation") ? ConcreteMat : nullptr, true);
+        AddPart(CustomCabinFoundationMesh ? CustomCabinFoundationMesh.Get() : PierPlanksMesh.Get(), FVector::ZeroVector, FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
     }
     else if (StructId == TEXT("mod_wall"))
     {
-        AddCentered(PierPlanksMesh, FVector::ZeroVector, FVector(1.14f, 1.18f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
+        const float ModYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
+        AddPart(CustomCabinWallMesh ? CustomCabinWallMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, ModYaw, 0.0f), nullptr, true);
     }
     else if (StructId == TEXT("mod_window_wall"))
     {
-        AddCentered(PierPlanksMesh, FVector(0.0f, 0.0f, 0.0f),    FVector(1.14f, 0.42f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
-        AddCentered(PierPlanksMesh, FVector(-108.0f, 0.0f, 92.0f),FVector(0.28f, 0.50f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
-        AddCentered(PierPlanksMesh, FVector( 108.0f, 0.0f, 92.0f),FVector(0.28f, 0.50f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
-        AddCentered(PierPlanksMesh, FVector(0.0f, 0.0f, 200.0f),  FVector(1.14f, 0.28f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
+        const float ModYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
+        AddPart(CustomCabinWindowMesh ? CustomCabinWindowMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, ModYaw, 0.0f), nullptr, true);
     }
     else if (StructId == TEXT("mod_doorway"))
     {
-        AddCentered(PierPlanksMesh, FVector(-104.0f, 0.0f, 0.0f), FVector(0.30f, 1.18f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
-        AddCentered(PierPlanksMesh, FVector( 104.0f, 0.0f, 0.0f), FVector(0.30f, 1.18f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
-        AddCentered(PierPlanksMesh, FVector(0.0f, 0.0f, 215.0f),  FVector(1.14f, 0.24f, 2.4f), FRotator(0.0f, 0.0f, 90.0f), nullptr, true);
-        OutGroup.DoorPanel = AddCentered(PierPlanksMesh, FVector::ZeroVector, FVector(0.50f, 0.96f, 1.6f), FRotator(0.0f, 0.0f, 90.0f), TimberMat, true);
+        const float ModYaw = (FMath::Abs(BasePosCm.X - FMath::RoundToFloat(BasePosCm.X / 200.0f) * 200.0f) > 35.0f) ? 90.0f : 0.0f;
+        OutGroup.DoorPanel = AddPart(CustomCabinDoorwayMesh ? CustomCabinDoorwayMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 36.0f), FVector(1.0f), FRotator(0.0f, ModYaw, 0.0f), nullptr, true);
     }
-    else if (StructId == TEXT("mod_tarp_roof"))
+    else if (StructId == TEXT("mod_tarp_roof") || StructId == TEXT("mod_roof") || StructId == TEXT("mod_gable_roof"))
     {
-        AddCentered(PierPlanksMesh, FVector(0.0f, 0.0f, 268.0f), FVector(1.26f, 1.42f, 2.2f), FRotator(4.0f, 0.0f, 0.0f), RelicMat, true);
-    }
-    else if (StructId == TEXT("mod_roof") || StructId == TEXT("mod_gable_roof"))
-    {
-        AddCentered(PierPlanksMesh, FVector(0.0f, 0.0f, 268.0f), FVector(1.24f, 1.38f, 2.4f), FRotator(6.0f, 0.0f, 0.0f), nullptr, true);
+        AddPart(CustomCabinRoofMesh ? CustomCabinRoofMesh.Get() : PierPlanksMesh.Get(), FVector(0.0f, 0.0f, 314.0f), FVector(1.0f), FRotator::ZeroRotator, StructId == TEXT("mod_tarp_roof") ? RelicMat : nullptr, true);
     }
     else if (StructId == TEXT("mod_spike_fence"))
     {
@@ -1298,27 +1288,24 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     }
     else if (StructId == TEXT("fac_charcoal_kiln") || StructId == TEXT("fac_clay_kiln") || StructId == TEXT("fac_stone_hearth"))
     {
-        AddCentered(MasonryHeaterMesh ? MasonryHeaterMesh.Get() : BarrelStoveMesh.Get(), FVector::ZeroVector, FVector(0.92f), FRotator::ZeroRotator, nullptr, true);
+        AddPart(CustomClayKilnMesh ? CustomClayKilnMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
         if (StructId == TEXT("fac_clay_kiln"))
         {
-            AddCentered(CeramicPotMesh, FVector(95.0f, 40.0f, 0.0f), FVector(0.95f), FRotator(0.0f, 25.0f, 0.0f), nullptr, false);
-            AddCentered(CeramicPotMesh, FVector(110.0f, -30.0f, 0.0f), FVector(0.80f), FRotator(0.0f, 110.0f, 0.0f), nullptr, false);
+            AddCentered(CeramicPotMesh, FVector(110.0f, 55.0f, 0.0f), FVector(0.95f), FRotator(0.0f, 25.0f, 0.0f), nullptr, false);
         }
-        AddFireGlow(FVector(0.0f, 65.0f, 48.0f), 115.0f);
+        AddFireGlow(FVector(55.0f, 0.0f, 38.0f), 115.0f);
     }
     else if (StructId == TEXT("fac_smelter"))
     {
-        AddCentered(BarrelStoveMesh ? BarrelStoveMesh.Get() : BarrelMesh.Get(), FVector::ZeroVector, FVector(1.35f), FRotator::ZeroRotator, nullptr, true);
-        AddCentered(PropaneTankMesh, FVector(-68.0f, 10.0f, 0.0f), FVector(1.05f), FRotator(0.0f, 20.0f, 0.0f), nullptr, false);
-        AddFireGlow(FVector(0.0f, 38.0f, 48.0f), 120.0f);
+        AddPart(CustomBloomeryMesh ? CustomBloomeryMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true);
+        AddFireGlow(FVector(42.0f, 0.0f, 40.0f), 125.0f);
     }
     else if (StructId == TEXT("fac_forge"))
     {
-        AddCentered(MasonryHeaterMesh ? MasonryHeaterMesh.Get() : BarrelStoveMesh.Get(), FVector(-48.0f, 0.0f, 0.0f), FVector(0.88f), FRotator(0.0f, -15.0f, 0.0f), nullptr, true);
-        AddCentered(WoodenTableMesh, FVector(78.0f, 0.0f, 0.0f), FVector(0.75f, 0.85f, 1.15f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
-        AddCentered(HammerMesh, FVector(78.0f, 0.0f, 65.0f), FVector(1.25f), FRotator(90.0f, 35.0f, 0.0f), nullptr, false);
-        AddCentered(LanternMesh, FVector(78.0f, -28.0f, 64.0f), FVector(1.2f), FRotator::ZeroRotator, nullptr, false);
-        AddFireGlow(FVector(-48.0f, 52.0f, 75.0f), 140.0f);
+        AddPart(CustomStoneForgeMesh ? CustomStoneForgeMesh.Get() : MasonryHeaterMesh.Get(), FVector::ZeroVector, FVector(1.05f), FRotator::ZeroRotator, nullptr, true);
+        AddCentered(HammerMesh, FVector(82.0f, -44.0f, 95.0f), FVector(1.25f), FRotator(90.0f, 35.0f, 0.0f), nullptr, false);
+        AddCentered(LanternMesh, FVector(-40.0f, -55.0f, 98.0f), FVector(1.2f), FRotator::ZeroRotator, nullptr, false);
+        AddFireGlow(FVector(-38.0f, 0.0f, 98.0f), 145.0f);
     }
     else if (StructId == TEXT("fac_workbench"))
     {
@@ -1329,8 +1316,8 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
     }
     else if (StructId == TEXT("bp_rain_collector"))
     {
-        AddCentered(BarrelMesh, FVector::ZeroVector, FVector(1.15f), FRotator::ZeroRotator, nullptr, true);
-        AddCentered(PlanterBoxMesh, FVector(0.0f, 0.0f, 92.0f), FVector(0.9f), FRotator(6.0f, 0.0f, 0.0f), LeatherMat, false);
+        // Wooden cedar stave rain barrel + catchment trough (zero industrial steel oil drums)
+        AddPart(CustomRainCollectorMesh ? CustomRainCollectorMesh.Get() : WoodenTableMesh.Get(), FVector::ZeroVector, FVector(1.10f), FRotator::ZeroRotator, nullptr, true);
     }
     else if (StructId == TEXT("bp_farm_plot"))
     {
@@ -1360,65 +1347,33 @@ void ARiverValleyWorld::BuildStructureVisual(const FString& IdStr, const FString
 
 void ARiverValleyWorld::BuildWildlifeVisual(const FString& SpeciesId, const FVector& BasePosCm, FWildlifeVisualGroup& OutGroup)
 {
-    UMaterialInterface* FurMat = GetOrCreateTintMaterial(
-        SpeciesId == TEXT("wild_wolf")   ? FLinearColor(0.24f, 0.26f, 0.30f) :
-        SpeciesId == TEXT("wild_rabbit") ? FLinearColor(0.54f, 0.46f, 0.38f) :
-                                           FLinearColor(0.50f, 0.31f, 0.16f));
-    UMaterialInterface* AccentMat = GetOrCreateTintMaterial(
-        SpeciesId == TEXT("wild_wolf")   ? FLinearColor(0.90f, 0.72f, 0.28f) :
-        SpeciesId == TEXT("wild_rabbit") ? FLinearColor(0.90f, 0.86f, 0.82f) :
-                                           FLinearColor(0.84f, 0.76f, 0.62f));
+    UStaticMesh* WildlifeMesh = nullptr;
+    if (SpeciesId == TEXT("wild_rabbit"))      WildlifeMesh = CustomRabbitMesh.Get();
+    else if (SpeciesId == TEXT("wild_wolf"))   WildlifeMesh = CustomWolfMesh.Get();
+    else                                       WildlifeMesh = CustomDeerMesh.Get();
 
-    auto AddWPart = [&](UStaticMesh* Mesh, const FVector& Offset, const FVector& Scale, const FRotator& Rot, UMaterialInterface* Mat, bool bIsLeg = false) {
-        UStaticMeshComponent* P = SpawnMeshPart(Mesh, BasePosCm + Offset, Scale, Rot, Mat, false);
-        if (P)
-        {
-            if (bIsLeg) OutGroup.LegIndices.Add(OutGroup.Parts.Num());
-            OutGroup.Parts.Add(P);
-            OutGroup.LocalOffsets.Add(Offset);
-            OutGroup.LocalRots.Add(Rot);
-        }
-        return P;
-    };
-
-    // Sculpted organic Sphere/Cylinder silhouettes — zero sharp box cubes
-    if (SpeciesId == TEXT("wild_rabbit"))
+    if (WildlifeMesh)
     {
-        AddWPart(SphereMesh, FVector(0.0f, 0.0f, 20.0f), FVector(0.38f, 0.48f, 0.32f), FRotator::ZeroRotator, FurMat);
-        AddWPart(SphereMesh, FVector(0.0f, 20.0f, 32.0f), FVector(0.22f, 0.26f, 0.22f), FRotator::ZeroRotator, FurMat);
-        AddWPart(CylinderMesh, FVector(-5.0f, 18.0f, 50.0f), FVector(0.04f, 0.06f, 0.24f), FRotator(10.0f, 0.0f, 0.0f), FurMat);
-        AddWPart(CylinderMesh, FVector( 5.0f, 18.0f, 50.0f), FVector(0.04f, 0.06f, 0.24f), FRotator(10.0f, 0.0f, 0.0f), FurMat);
-        AddWPart(SphereMesh, FVector(0.0f, -24.0f, 18.0f), FVector(0.11f, 0.11f, 0.11f), FRotator::ZeroRotator, AccentMat);
-    }
-    else if (SpeciesId == TEXT("wild_wolf"))
-    {
-        AddWPart(SphereMesh,   FVector(0.0f,  4.0f, 64.0f), FVector(0.46f, 1.15f, 0.46f), FRotator::ZeroRotator, FurMat);
-        AddWPart(SphereMesh,   FVector(0.0f, 44.0f, 76.0f), FVector(0.32f, 0.42f, 0.34f), FRotator(-12.0f, 0.0f, 0.0f), FurMat);
-        AddWPart(SphereMesh,   FVector(0.0f, 68.0f, 84.0f), FVector(0.26f, 0.36f, 0.24f), FRotator(6.0f, 0.0f, 0.0f), FurMat);
-        AddWPart(ConeMesh,     FVector(-9.0f, 58.0f, 102.0f), FVector(0.07f, 0.07f, 0.15f), FRotator::ZeroRotator, FurMat);
-        AddWPart(ConeMesh,     FVector( 9.0f, 58.0f, 102.0f), FVector(0.07f, 0.07f, 0.15f), FRotator::ZeroRotator, FurMat);
-        AddWPart(CylinderMesh, FVector(0.0f, -66.0f, 56.0f), FVector(0.09f, 0.09f, 0.44f), FRotator(62.0f, 0.0f, 0.0f), FurMat);
-        AddWPart(SphereMesh,   FVector(-7.0f, 82.0f, 88.0f), FVector(0.04f, 0.04f, 0.04f), FRotator::ZeroRotator, AccentMat);
-        AddWPart(SphereMesh,   FVector( 7.0f, 82.0f, 88.0f), FVector(0.04f, 0.04f, 0.04f), FRotator::ZeroRotator, AccentMat);
-        const FVector LegPos[4] = { {-15,36,30}, {15,36,30}, {-15,-36,30}, {15,-36,30} };
-        for (const FVector& LP : LegPos)
+        UStaticMeshComponent* Comp = SpawnMeshPart(WildlifeMesh, BasePosCm, FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
+        if (Comp)
         {
-            AddWPart(CylinderMesh, LP, FVector(0.09f, 0.09f, 0.60f), FRotator::ZeroRotator, FurMat, true);
+            OutGroup.Parts.Add(Comp);
+            OutGroup.LocalOffsets.Add(FVector::ZeroVector);
+            OutGroup.LocalRots.Add(FRotator::ZeroRotator);
         }
     }
     else
     {
-        // Sculpted Sika Deer
-        AddWPart(SphereMesh,   FVector(0.0f,  0.0f,  88.0f), FVector(0.48f, 1.28f, 0.52f), FRotator::ZeroRotator, FurMat);
-        AddWPart(CylinderMesh, FVector(0.0f, 52.0f, 118.0f), FVector(0.18f, 0.22f, 0.52f), FRotator(-24.0f, 0.0f, 0.0f), FurMat);
-        AddWPart(SphereMesh,   FVector(0.0f, 70.0f, 144.0f), FVector(0.24f, 0.36f, 0.22f), FRotator(10.0f, 0.0f, 0.0f), FurMat);
-        AddWPart(CylinderMesh, FVector(-14.0f, 66.0f, 172.0f), FVector(0.03f, 0.03f, 0.38f), FRotator(15.0f, 0.0f, -22.0f), AccentMat);
-        AddWPart(CylinderMesh, FVector( 14.0f, 66.0f, 172.0f), FVector(0.03f, 0.03f, 0.38f), FRotator(15.0f, 0.0f,  22.0f), AccentMat);
-        AddWPart(SphereMesh,   FVector(0.0f, -64.0f,  92.0f), FVector(0.16f, 0.16f, 0.16f), FRotator::ZeroRotator, AccentMat);
-        const FVector LegPos[4] = { {-17,42,42}, {17,42,42}, {-17,-42,42}, {17,-42,42} };
-        for (const FVector& LP : LegPos)
+        UMaterialInterface* FurMat = GetOrCreateTintMaterial(
+            SpeciesId == TEXT("wild_wolf")   ? FLinearColor(0.24f, 0.26f, 0.30f) :
+            SpeciesId == TEXT("wild_rabbit") ? FLinearColor(0.54f, 0.46f, 0.38f) :
+                                               FLinearColor(0.50f, 0.31f, 0.16f));
+        UStaticMeshComponent* Comp = SpawnMeshPart(SphereMesh.Get(), BasePosCm + FVector(0, 0, 50), FVector(0.5f), FRotator::ZeroRotator, FurMat, false);
+        if (Comp)
         {
-            AddWPart(CylinderMesh, LP, FVector(0.08f, 0.08f, 0.84f), FRotator::ZeroRotator, FurMat, true);
+            OutGroup.Parts.Add(Comp);
+            OutGroup.LocalOffsets.Add(FVector(0, 0, 50));
+            OutGroup.LocalRots.Add(FRotator::ZeroRotator);
         }
     }
     OutGroup.PrevLocation = BasePosCm;
@@ -1430,18 +1385,18 @@ UStaticMesh* ARiverValleyWorld::GetPreviewMeshForBlueprint(const FString& BpId, 
     OutZOffsetCm = 0.0f;
 
     if (BpId == TEXT("bp_campfire") && StoneFirePitMesh) { OutScale = FVector(1.0f); OutZOffsetCm = 12.0f; return StoneFirePitMesh; }
-    if (BpId == TEXT("bp_lean_to") && PierPlanksMesh) { OutScale = FVector(1.0f, 1.2f, 1.5f); OutZOffsetCm = 80.0f; return PierPlanksMesh; }
-    if ((BpId == TEXT("mod_foundation") || BpId == TEXT("mod_stone_foundation")) && PierPlanksMesh) { OutScale = FVector(1.15f, 1.3f, 3.0f); OutZOffsetCm = 15.0f; return PierPlanksMesh; }
-    if ((BpId == TEXT("mod_wall") || BpId == TEXT("mod_doorway") || BpId == TEXT("mod_window_wall")) && PierPlanksMesh) { OutScale = FVector(1.14f, 1.22f, 2.4f); OutZOffsetCm = 135.0f; return PierPlanksMesh; }
-    if ((BpId == TEXT("mod_roof") || BpId == TEXT("mod_tarp_roof") || BpId == TEXT("mod_gable_roof")) && PierPlanksMesh) { OutScale = FVector(1.24f, 1.38f, 2.4f); OutZOffsetCm = 270.0f; return PierPlanksMesh; }
+    if (BpId == TEXT("bp_lean_to") && CustomLeanToMesh) { OutScale = FVector(1.05f); OutZOffsetCm = 0.0f; return CustomLeanToMesh; }
+    if ((BpId == TEXT("mod_foundation") || BpId == TEXT("mod_stone_foundation")) && CustomCabinFoundationMesh) { OutScale = FVector(1.0f); OutZOffsetCm = 0.0f; return CustomCabinFoundationMesh; }
+    if (BpId == TEXT("mod_wall") && CustomCabinWallMesh) { OutScale = FVector(1.0f); OutZOffsetCm = 0.0f; return CustomCabinWallMesh; }
+    if (BpId == TEXT("mod_window_wall") && CustomCabinWindowMesh) { OutScale = FVector(1.0f); OutZOffsetCm = 0.0f; return CustomCabinWindowMesh; }
+    if (BpId == TEXT("mod_doorway") && CustomCabinDoorwayMesh) { OutScale = FVector(1.0f); OutZOffsetCm = 0.0f; return CustomCabinDoorwayMesh; }
+    if ((BpId == TEXT("mod_roof") || BpId == TEXT("mod_tarp_roof") || BpId == TEXT("mod_gable_roof")) && CustomCabinRoofMesh) { OutScale = FVector(1.0f); OutZOffsetCm = 282.0f; return CustomCabinRoofMesh; }
     if (BpId == TEXT("bp_farm_plot") && PlanterBoxMesh) { OutScale = FVector(1.25f); OutZOffsetCm = 0.0f; return PlanterBoxMesh; }
-    if (BpId == TEXT("bp_rain_collector") && BarrelMesh) { OutScale = FVector(1.15f); OutZOffsetCm = 0.0f; return BarrelMesh; }
-    if (BpId == TEXT("fac_smelter") && BarrelStoveMesh) { OutScale = FVector(1.35f); OutZOffsetCm = 0.0f; return BarrelStoveMesh; }
+    if (BpId == TEXT("bp_rain_collector") && CustomRainCollectorMesh) { OutScale = FVector(1.10f); OutZOffsetCm = 0.0f; return CustomRainCollectorMesh; }
+    if (BpId == TEXT("fac_smelter") && CustomBloomeryMesh) { OutScale = FVector(1.05f); OutZOffsetCm = 0.0f; return CustomBloomeryMesh; }
     if (BpId == TEXT("fac_workbench") && WoodenTableMesh) { OutScale = FVector(1.15f, 1.15f, 1.35f); OutZOffsetCm = 0.0f; return WoodenTableMesh; }
-    if ((BpId == TEXT("fac_forge") || BpId == TEXT("fac_charcoal_kiln") || BpId == TEXT("fac_clay_kiln") || BpId == TEXT("fac_stone_hearth")) && MasonryHeaterMesh)
-    {
-        OutScale = FVector(0.92f); OutZOffsetCm = 0.0f; return MasonryHeaterMesh;
-    }
+    if (BpId == TEXT("fac_forge") && CustomStoneForgeMesh) { OutScale = FVector(1.05f); OutZOffsetCm = 0.0f; return CustomStoneForgeMesh; }
+    if ((BpId == TEXT("fac_charcoal_kiln") || BpId == TEXT("fac_clay_kiln") || BpId == TEXT("fac_stone_hearth")) && CustomClayKilnMesh) { OutScale = FVector(1.0f); OutZOffsetCm = 0.0f; return CustomClayKilnMesh; }
     return MilitaryCrateMesh ? MilitaryCrateMesh.Get() : SphereMesh.Get();
 }
 
@@ -1523,23 +1478,18 @@ void ARiverValleyWorld::SyncDynamicEntities(const ReclaimedFrontier::SurvivalSes
             const float DistMoved = Delta.Size2D();
             if (DistMoved > 2.0f)
             {
-                Group->CurrentYaw = Delta.Rotation().Yaw - 90.0f;
-                Group->WalkPhase += DistMoved * 0.05f;
+                Group->CurrentYaw = Delta.Rotation().Yaw;
+                Group->WalkPhase += DistMoved * 0.055f;
             }
-            const FRotator Facing(0.0f, Group->CurrentYaw, 0.0f);
+            const FRotator Facing(DistMoved > 2.0f ? FMath::Sin(Group->WalkPhase) * 2.2f : 0.0f, Group->CurrentYaw, 0.0f);
+            const float StrideBobZ = (DistMoved > 2.0f) ? FMath::Abs(FMath::Sin(Group->WalkPhase)) * 5.0f : 0.0f;
             for (int32 i = 0; i < Group->Parts.Num(); ++i)
             {
                 if (Group->Parts[i])
                 {
                     Group->Parts[i]->SetVisibility(Wild.alive);
-                    const FVector RotOff = Facing.RotateVector(Group->LocalOffsets[i]);
-                    FRotator PartRot = (Facing.Quaternion() * Group->LocalRots[i].Quaternion()).Rotator();
-                    const int32 LegPos = Group->LegIndices.Find(i);
-                    if (LegPos != INDEX_NONE && DistMoved > 2.0f)
-                    {
-                        const float Sign = (LegPos == 0 || LegPos == 3) ? 1.0f : -1.0f;
-                        PartRot.Pitch += Sign * FMath::Sin(Group->WalkPhase) * 16.0f;
-                    }
+                    const FVector RotOff = Facing.RotateVector(Group->LocalOffsets[i]) + FVector(0.0f, 0.0f, StrideBobZ);
+                    const FRotator PartRot = (Facing.Quaternion() * Group->LocalRots[i].Quaternion()).Rotator();
                     Group->Parts[i]->SetWorldLocationAndRotation(BasePosCm + RotOff, PartRot);
                 }
             }

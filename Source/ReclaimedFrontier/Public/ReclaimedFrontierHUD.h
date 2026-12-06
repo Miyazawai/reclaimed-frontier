@@ -5,6 +5,7 @@
 #include "ReclaimedFrontierHUD.generated.h"
 
 class SReclaimedFrontierOverlay;
+class UMaterialInstanceDynamic;
 class UTexture2D;
 
 USTRUCT()
@@ -50,6 +51,10 @@ struct FRFHudSnapshot
 
     FText HotbarItemNames[6];
     int32 HotbarCounts[6] = { 0, 0, 0, 0, 0, 0 };
+
+    FVector2D PlayerMapNormPos = FVector2D(0.5f, 0.7f);
+    float PlayerMapArrowDeg = 0.0f;
+    TArray<FVector2D> MarkerMapNormPositions;
 };
 
 UCLASS()
@@ -79,6 +84,7 @@ public:
     void OnClickToggleSettings();
     void OnClickCycleQuality();
     void OnClickCycleFps();
+    void OnClickCycleResolution();
     void OnClickQuitGame();
 
     const FRFHudSnapshot& GetSnapshot() const { return Snapshot; }
@@ -86,6 +92,8 @@ public:
     FText GetMapCellGlyph(int32 TileIndex) const;
     FSlateColor GetEdgeVignetteTint() const;
     UTexture2D* LoadUiTexture(const TCHAR* AssetPath);
+    UTexture2D* GetFogOfWarTexture() const { return FogOfWarTexture; }
+    UMaterialInstanceDynamic* GetCoreRingMid(int32 Index) const;
 
 protected:
     void RefreshSnapshot();
@@ -93,6 +101,15 @@ protected:
 private:
     UPROPERTY()
     TArray<TObjectPtr<UTexture2D>> LoadedUiTextures;
+
+    UPROPERTY()
+    TObjectPtr<UTexture2D> FogOfWarTexture;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> CoreRingMids;
+
+    uint64 LastRevealedHash = 0;
+
     TSharedPtr<SReclaimedFrontierOverlay> OverlayWidget;
     FRFHudSnapshot Snapshot;
     TArray<FLinearColor> MapCellColors;
@@ -108,6 +125,7 @@ private:
 
     int32 QualityLevel = 2; // High by default
     int32 FpsCap = 60;
+    int32 ResIndex = 1; // 0: 1920x1080, 1: 2560x1440 (2K default)
 
     float SmoothedFps = 60.0f;
     float RefreshAccum = 0.0f;

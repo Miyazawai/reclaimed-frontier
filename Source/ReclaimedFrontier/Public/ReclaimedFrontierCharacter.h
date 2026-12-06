@@ -42,6 +42,7 @@ private:
     {
         None,
         Watchtower,
+        WatchtowerLadder,
         BridgeGap,
         BridgeRelic,
         Archive,

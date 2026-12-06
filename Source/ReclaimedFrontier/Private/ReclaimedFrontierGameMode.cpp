@@ -330,9 +330,9 @@ void AReclaimedFrontierGameMode::InitShowcaseSequence()
           FVector(-4100.0f, -1350.0f, 220.0f), FRotator(-11.0f, 24.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Clear, 0.0f, false, false, false },
 
-        // 3. Timber Watchtower Ridge Panorama overlooking forested canyon valley & mist
+        // 3. Firewatch Watchtower & Vertical Ladder overlooking forested canyon valley & mist
         { TEXT("03_watchtower_panorama.png"),
-          FVector(-17800.0f, -8200.0f, TowerZ + 1140.0f), FRotator(-11.0f, 44.0f, 0.0f),
+          FVector(-14350.0f, -7350.0f, TowerZ + 620.0f), FRotator(-2.0f, 142.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Fog, 0.0f, false, false, false },
 
         // 4. Rainstorm Bridge Plank Crossing & Wet Creek Reflection
@@ -345,9 +345,9 @@ void AReclaimedFrontierGameMode::InitShowcaseSequence()
           FVector(620.0f, -18950.0f, VaultZ + 165.0f), FRotator(-6.0f, -116.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Clear, 0.0f, false, true, true },
 
-        // 6. North Homestead Golden Warm Masonry Hearth / Smelter / Workbench / Crops / Tarp Cabin (inside clearing, zero foreground branch blocking)
+        // 6. North Homestead Stone Forge / Bloomery / Clay Kiln / Cedar Rain Barrel / Log Cabin
         { TEXT("06_north_forge_farm.png"),
-          FVector(1920.0f, 17260.0f, NorthZ + 210.0f), FRotator(-9.0f, 38.0f, 0.0f),
+          FVector(1850.0f, 16900.0f, NorthZ + 245.0f), FRotator(-11.0f, 44.0f, 0.0f),
           ReclaimedFrontier::WeatherType::Clear, 120.0f, false, false, false }
     };
 

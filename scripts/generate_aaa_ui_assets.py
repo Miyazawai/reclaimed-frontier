@@ -91,30 +91,32 @@ def edge_vignette():
 
 
 def compass_bar():
-    w, h = 1024 * SS // 2, 48 * SS // 2
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    w, h = 1024 * 2, 56 * 2
     arr = np.zeros((h, w, 4), dtype=np.float32)
     x = np.linspace(-1, 1, w)[None, :]
     y = np.linspace(-1, 1, h)[:, None]
-    fade = (1 - smoothstep(0.35, 1.0, np.abs(x)))
-    vert = 1 - smoothstep(0.2, 1.0, np.abs(y))
+    fade = (1 - smoothstep(0.45, 1.0, np.abs(x)))
+    vert = 1 - smoothstep(0.15, 1.0, np.abs(y))
     arr[..., :3] = CHAR
-    arr[..., 3] = fade * vert * 0.55 * 255
+    arr[..., 3] = fade * vert * 0.62 * 255
     img = Image.fromarray(arr.astype(np.uint8), "RGBA")
-    d = ImageDraw.Draw(img)
-    # thin bone hairlines top and bottom, fading at the edges
+    # Graduated brass/bone degree tick marks & crisp hairlines
     line = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ld = ImageDraw.Draw(line)
-    ld.line([(0, 2 * SS), (w, 2 * SS)], fill=BONE + (110,), width=SS // 2 + 1)
-    ld.line([(0, h - 2 * SS), (w, h - 2 * SS)], fill=BONE + (60,), width=SS // 2 + 1)
+    ld.line([(0, 6), (w, 6)], fill=BONE + (135,), width=2)
+    ld.line([(0, h - 6), (w, h - 6)], fill=BONE + (80,), width=2)
+    for tx in range(32, w - 32, 24):
+        is_major = ((tx - w // 2) % 96 == 0)
+        tick_h = 16 if is_major else 9
+        col = AMBER + (210,) if is_major else BONE + (145,)
+        ld.line([(tx, 6), (tx, 6 + tick_h)], fill=col, width=3 if is_major else 2)
     la = np.array(line).astype(np.float32)
     la[..., 3] *= np.broadcast_to(fade, la.shape[:2])
     img = Image.alpha_composite(img, Image.fromarray(la.astype(np.uint8), "RGBA"))
     d = ImageDraw.Draw(img)
-    # centre notch
     cx = w // 2
-    d.polygon([(cx - 6 * SS, 0), (cx + 6 * SS, 0), (cx, 7 * SS)], fill=AMBER + (255,))
-    save(img.resize((1024, 48), Image.LANCZOS), "T_UI_CompassBar")
+    d.polygon([(cx - 10, 0), (cx + 10, 0), (cx, 13)], fill=AMBER + (255,))
+    save(img.resize((1024, 56), Image.LANCZOS), "T_UI_CompassBar")
 
 
 def rounded_pill(w, h, fill, radius=None):
@@ -189,11 +191,13 @@ def panel_gradient():
 
 
 def divider():
-    w, h = 512, 8
+    w, h = 1024, 16
     x = np.linspace(-1, 1, w)[None, :]
     y = np.linspace(-1, 1, h)[:, None]
-    a = (1 - smoothstep(0.2, 1.0, np.abs(x))) * (1 - smoothstep(0.0, 0.6, np.abs(y)))
-    save(rgba_from((255, 255, 255), a), "T_UI_Divider")
+    a = (1 - smoothstep(0.15, 1.0, np.abs(x))) * (1 - smoothstep(0.0, 0.35, np.abs(y)))
+    diamond = np.clip(1.0 - (np.abs(x) * 42.0 + np.abs(y) * 1.4), 0.0, 1.0)
+    a = np.clip(a + diamond, 0.0, 1.0)
+    save(rgba_from(BONE, a), "T_UI_Divider")
 
 
 def parchment():
@@ -335,6 +339,146 @@ def icon_compass_marker():
     finish_icon(img, "T_UI_Icon_Player")
 
 
+def core_ring_back():
+    n = 256
+    s = n * 2
+    x = np.linspace(-1, 1, s)[None, :]
+    y = np.linspace(-1, 1, s)[:, None]
+    r = np.sqrt(x * x + y * y)
+    # Dark smoked charcoal medallion + warm bronze hairline rim (RDR2 core style)
+    fill_a = (1.0 - smoothstep(0.84, 0.88, r)) * 0.80
+    rim = (1.0 - smoothstep(0.0, 0.035, np.abs(r - 0.87))) * 0.55
+    arr = np.zeros((s, s, 4), dtype=np.uint8)
+    col = np.array([14, 16, 15], dtype=np.float32) * (1.0 - rim[..., None]) + np.array([156, 128, 86], dtype=np.float32) * rim[..., None]
+    arr[..., :3] = np.clip(col, 0, 255).astype(np.uint8)
+    arr[..., 3] = np.clip(np.maximum(fill_a, rim) * 255.0, 0, 255).astype(np.uint8)
+    save(Image.fromarray(arr, "RGBA").resize((n, n), Image.LANCZOS), "T_UI_CoreBack")
+
+
+def icon_map_pin():
+    img, s = icon_canvas()
+    d = ImageDraw.Draw(img)
+    u = s / 128
+    # Hand-inked field survey pin marker
+    d.ellipse([34 * u, 16 * u, 94 * u, 76 * u], fill=W)
+    d.polygon([(38 * u, 58 * u), (90 * u, 58 * u), (64 * u, 114 * u)], fill=W)
+    d.ellipse([48 * u, 30 * u, 80 * u, 62 * u], fill=(0, 0, 0, 0))
+    finish_icon(img, "T_UI_Icon_MapPin")
+
+
+def finish_item_icon(img, name):
+    # Subtle soft drop shadow beneath illustrated icon + downsample to crisp 256x256
+    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    alpha = img.split()[3]
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 140))
+    sh.putalpha(alpha.filter(ImageFilter.GaussianBlur(10)))
+    out.alpha_composite(sh, (0, 10))
+    out.alpha_composite(img)
+    save(out.resize((256, 256), Image.LANCZOS), name)
+
+
+def item_cooked_meat():
+    s = 512
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Bone shaft protruding right
+    d.line([(295, 295), (420, 395)], fill=(236, 224, 198, 255), width=36)
+    d.ellipse([400, 368, 444, 412], fill=(236, 224, 198, 255))
+    d.ellipse([386, 392, 430, 436], fill=(224, 210, 182, 255))
+    # Roasted haunch body with rich glaze & char grill marks
+    d.ellipse([86, 128, 368, 368], fill=(166, 72, 42, 255), outline=(64, 26, 14, 255), width=8)
+    d.ellipse([112, 148, 326, 320], fill=(198, 96, 54, 255))
+    d.ellipse([142, 168, 232, 230], fill=(232, 148, 92, 220))
+    for k in range(3):
+        off = k * 46
+        d.arc([136 + off, 142, 220 + off, 340], start=230, end=315, fill=(52, 22, 12, 200), width=10)
+    finish_item_icon(img, "T_UI_Item_CookedMeat")
+
+
+def item_berry():
+    s = 512
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Twigs & serrated leaves
+    d.line([(245, 92), (245, 190)], fill=(92, 66, 38, 255), width=12)
+    d.polygon([(245, 130), (146, 98), (118, 152), (218, 178)], fill=(78, 124, 62, 255), outline=(38, 66, 30, 255))
+    d.polygon([(248, 126), (346, 94), (376, 150), (274, 174)], fill=(92, 142, 74, 255), outline=(38, 66, 30, 255))
+    # Cluster of 3 plump forest berries with specular dew highlights
+    for bx, by, r, base, hi in [
+        (195, 290, 82, (152, 34, 58, 255), (222, 92, 114, 230)),
+        (314, 296, 78, (132, 26, 52, 255), (208, 76, 100, 230)),
+        (254, 224, 84, (176, 40, 64, 255), (238, 118, 132, 240)),
+    ]:
+        d.ellipse([bx - r, by - r, bx + r, by + r], fill=base, outline=(56, 14, 24, 255), width=6)
+        d.ellipse([bx - r * 0.45, by - r * 0.55, bx - r * 0.05, by - r * 0.15], fill=hi)
+    finish_item_icon(img, "T_UI_Item_Berry")
+
+
+def item_water():
+    s = 512
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Brass & leather wilderness canteen flask
+    d.rectangle([222, 66, 290, 116], fill=(116, 86, 54, 255), outline=(42, 30, 18, 255), width=6)
+    d.rectangle([210, 108, 302, 136], fill=(176, 142, 86, 255), outline=(52, 40, 24, 255), width=6)
+    d.ellipse([116, 136, 396, 430], fill=(74, 118, 144, 255), outline=(34, 56, 72, 255), width=8)
+    d.arc([118, 138, 394, 428], start=15, end=165, fill=(138, 102, 64, 255), width=20)
+    # Embossed water drop crest
+    d.polygon([(256, 200), (208, 294), (304, 294)], fill=(196, 232, 248, 235))
+    d.ellipse([204, 260, 308, 356], fill=(196, 232, 248, 235))
+    finish_item_icon(img, "T_UI_Item_Water")
+
+
+def item_bandage():
+    s = 512
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Rolled unbleached field gauze bandage + tail + red medical cross tag
+    d.polygon([(250, 310), (416, 376), (392, 422), (206, 352)], fill=(214, 204, 182, 255), outline=(72, 64, 52, 255))
+    d.ellipse([112, 110, 344, 344], fill=(236, 228, 210, 255), outline=(72, 64, 52, 255), width=8)
+    d.ellipse([172, 170, 284, 284], outline=(176, 164, 142, 230), width=8)
+    d.ellipse([212, 210, 244, 244], fill=(122, 110, 92, 220))
+    # Crimson medic cross
+    d.rectangle([282, 140, 312, 230], fill=(186, 44, 42, 255))
+    d.rectangle([252, 170, 342, 200], fill=(186, 44, 42, 255))
+    finish_item_icon(img, "T_UI_Item_Bandage")
+
+
+def item_splint():
+    s = 512
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Twin carved wooden field splints lashed with hemp cloth wraps
+    d.rounded_rectangle([126, 78, 204, 434], radius=16, fill=(172, 126, 78, 255), outline=(58, 38, 20, 255), width=7)
+    d.rounded_rectangle([296, 78, 374, 434], radius=16, fill=(158, 112, 68, 255), outline=(58, 38, 20, 255), width=7)
+    for ry in (152, 256, 358):
+        d.rounded_rectangle([104, ry - 26, 396, ry + 26], radius=14, fill=(224, 210, 182, 255), outline=(72, 60, 44, 255), width=6)
+        d.line([(120, ry - 6), (380, ry + 8)], fill=(152, 134, 108, 200), width=5)
+    finish_item_icon(img, "T_UI_Item_Splint")
+
+
+def item_stew():
+    s = 512
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Cast-iron campfire pot filled with rich venison & root stew + wooden ladle
+    d.line([(310, 206), (416, 102)], fill=(172, 122, 74, 255), width=22)
+    d.ellipse([90, 206, 422, 412], fill=(54, 52, 54, 255), outline=(22, 22, 24, 255), width=8)
+    d.ellipse([104, 166, 408, 276], fill=(74, 72, 74, 255), outline=(26, 26, 28, 255), width=8)
+    # Savory amber-brown broth surface + chunky meat/carrots/herbs
+    d.ellipse([126, 184, 386, 258], fill=(178, 94, 42, 255))
+    for cx, cy, r, col in [
+        (195, 222, 18, (124, 52, 26, 255)),
+        (278, 226, 16, (124, 52, 26, 255)),
+        (242, 204, 14, (226, 124, 44, 255)),
+        (320, 212, 13, (226, 124, 44, 255)),
+        (225, 236, 11, (92, 146, 68, 255)),
+        (294, 200, 10, (92, 146, 68, 255)),
+    ]:
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
+    finish_item_icon(img, "T_UI_Item_Stew")
+
+
 # --------------------------------------------------------------------------
 # VFX
 # --------------------------------------------------------------------------
@@ -415,6 +559,14 @@ if __name__ == "__main__":
     icon_temp()
     icon_bag()
     icon_compass_marker()
+    core_ring_back()
+    icon_map_pin()
+    item_cooked_meat()
+    item_berry()
+    item_water()
+    item_bandage()
+    item_splint()
+    item_stew()
     fire_flame()
     water_normal()
     dust_mote()

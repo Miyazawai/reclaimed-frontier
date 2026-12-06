@@ -308,6 +308,23 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> EnamelPotBaseMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> EnamelPotLidMesh;
 
+    // Bespoke Blender 3D Landmarks, Workshop Stations, Log Cabin Kit & Wildlife
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomWatchtowerMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomCryoVaultMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomLeanToMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomBloomeryMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomStoneForgeMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomClayKilnMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomRainCollectorMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomCabinFoundationMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomCabinWallMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomCabinWindowMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomCabinDoorwayMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomCabinRoofMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomDeerMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomWolfMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomRabbitMesh;
+
     // Loaded Master Materials & Material Instances + MPC
     UPROPERTY() TObjectPtr<UMaterialParameterCollection> WeatherMPC;
     UPROPERTY() TObjectPtr<UMaterialInterface> TerrainMat;

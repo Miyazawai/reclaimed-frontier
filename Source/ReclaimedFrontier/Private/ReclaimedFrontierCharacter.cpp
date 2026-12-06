@@ -570,12 +570,30 @@ AReclaimedFrontierCharacter::FInteractCandidate AReclaimedFrontierCharacter::Fin
     const auto* Session = GM->GetSession();
     const FVector Loc = GetActorLocation();
 
+    const FVector TowerTopPos = ARiverValleyWorld::GetWatchtowerTopPosCm();
     if (!Session->HasClimbedWatchtower() &&
-        FVector::Dist2D(Loc, ARiverValleyWorld::GetWatchtowerTopPosCm()) < 550.0f &&
-        Loc.Z > ARiverValleyWorld::GetWatchtowerTopPosCm().Z - 250.0f)
+        FVector::Dist2D(Loc, TowerTopPos) < 550.0f &&
+        Loc.Z > TowerTopPos.Z - 250.0f)
     {
         Out.Kind = EInteractKind::Watchtower;
         Out.PromptText = TEXT("[E] 登顶瞭望塔眺望测绘（解锁北岸路线 & 结束新手引导 M06）");
+        return Out;
+    }
+
+    // Vertical Firewatch Wooden Ladder Base/Top Climb Interaction (Ladder sits at +X face: X=-15755, Y=-6000)
+    const FVector LadderBasePos(-15755.0f, -6000.0f, ARiverValleyWorld::GetValleyHeightMeters(-157.55f, -60.0f) * 100.0f);
+    if (Loc.Z < TowerTopPos.Z - 220.0f && FVector::Dist2D(Loc, LadderBasePos) < 420.0f)
+    {
+        Out.Kind = EInteractKind::WatchtowerLadder;
+        Out.TargetId = TEXT("UP");
+        Out.PromptText = TEXT("[E] 沿木梯攀登西岭瞭望塔");
+        return Out;
+    }
+    if (Session->HasClimbedWatchtower() && Loc.Z > TowerTopPos.Z - 200.0f && FVector::Dist2D(Loc, FVector(-15780.0f, -6000.0f, TowerTopPos.Z)) < 260.0f)
+    {
+        Out.Kind = EInteractKind::WatchtowerLadder;
+        Out.TargetId = TEXT("DOWN");
+        Out.PromptText = TEXT("[E] 沿木梯返回林间地面");
         return Out;
     }
 
@@ -921,6 +939,25 @@ void AReclaimedFrontierCharacter::InteractAction()
             GM->SyncWorldImmediate();
             GM->SetLastToast(TEXT("登顶林地瞭望塔！整片河谷地图已绘入草图，新手指引圆满完成，去跨过断桥探索北岸吧！"));
             return;
+
+        case EInteractKind::WatchtowerLadder:
+        {
+            const FVector TowerTopPos = ARiverValleyWorld::GetWatchtowerTopPosCm();
+            if (Cand.TargetId == TEXT("UP"))
+            {
+                SetActorLocation(FVector(-15845.0f, -6000.0f, TowerTopPos.Z + 45.0f), false, nullptr, ETeleportType::TeleportPhysics);
+                if (AController* PC = GetController()) PC->SetControlRotation(FRotator(-6.0f, 22.0f, 0.0f));
+                GM->SetLastToast(TEXT("沿木梯登上西岭瞭望塔平台"));
+            }
+            else
+            {
+                const float GroundZ = ARiverValleyWorld::GetValleyHeightMeters(-156.8f, -60.0f) * 100.0f;
+                SetActorLocation(FVector(-15680.0f, -6000.0f, GroundZ + 96.0f), false, nullptr, ETeleportType::TeleportPhysics);
+                GM->SetLastToast(TEXT("沿木梯安全回到地面"));
+            }
+            PlayFoley2D(SfxBuildSnap, 0.65f);
+            return;
+        }
 
         case EInteractKind::BridgeGap:
             Session->CrossCollapsedBridge();

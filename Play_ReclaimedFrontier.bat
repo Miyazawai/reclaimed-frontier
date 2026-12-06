@@ -10,4 +10,8 @@ if not exist "%EXE%" (
     pause
     exit /b 1
 )
-start "" "%EXE%" -ResX=1920 -ResY=1080 -Windowed
+if "%~1"=="" (
+    start "" "%EXE%" -ResX=2560 -ResY=1440 -Windowed
+) else (
+    start "" "%EXE%" %*
+)
