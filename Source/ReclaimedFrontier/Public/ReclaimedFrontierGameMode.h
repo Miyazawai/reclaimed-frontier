@@ -8,6 +8,21 @@
 
 class ARiverValleyWorld;
 
+USTRUCT()
+struct FRFUserSettings
+{
+    GENERATED_BODY()
+
+    float FovDeg = 90.0f;
+    float MouseSensitivity = 1.0f;
+    float MasterVolume = 1.0f;
+    float SfxVolume = 1.0f;
+    float AmbientMusicVolume = 0.85f;
+    int32 QualityLevel = 2;
+    int32 FpsCap = 60;
+    int32 ResIndex = 1;
+};
+
 UENUM(BlueprintType)
 enum class ERFUiMode : uint8
 {
@@ -40,9 +55,22 @@ public:
     void TogglePauseMenu();
     void ReturnToMainMenu();
     bool HasCheckpointOnDisk() const;
+    int32 GetActiveSaveSlot() const { return ActiveSaveSlot; }
+    void SetActiveSaveSlot(int32 SlotIdx);
+    bool HasSlotSaveOnDisk(int32 SlotIdx) const;
+    FString GetSaveSlotSummary(int32 SlotIdx) const;
 
     bool SaveCheckpointToDisk();
     bool LoadCheckpointFromDisk();
+    bool SaveCheckpointToSlot(int32 SlotIdx);
+    bool LoadCheckpointFromSlot(int32 SlotIdx);
+
+    FRFUserSettings& GetMutableUserSettings() { return UserSettings; }
+    const FRFUserSettings& GetUserSettings() const { return UserSettings; }
+    void SaveUserSettingsToDisk();
+    void LoadUserSettingsFromDisk();
+
+    bool ConsumeDeathChronicleTrigger(bool& bOutPermadeath, FString& OutCause);
     void CycleWeather();
     void AdvanceHours(float Hours);
     void SyncPawnIfEpochChanged();
@@ -77,6 +105,12 @@ private:
     float LatestTickMs = 0.0f;
     float MenuOrbitTime = 0.0f;
     int LastKnownEpoch = -1;
+    int32 ActiveSaveSlot = 1;
+    int32 LastKnownDeathCount = 0;
+    bool bPendingDeathChronicle = false;
+    bool bPendingDeathPermadeath = false;
+    FString PendingDeathCause;
+    FRFUserSettings UserSettings;
     FString LastToast;
 
     TArray<FShowcaseShotSpec> ShowcaseShots;

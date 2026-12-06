@@ -1222,6 +1222,160 @@ def build_wood_chip_and_log():
 
 
 # ---------------------------------------------------------------------------
+# 34-39. Milestone 2 Wilderness Micro-POI Hero Meshes (4A & 4B)
+# ---------------------------------------------------------------------------
+
+def build_poi_hunter_cabin():
+    clear_scene()
+    m_timber = get_mat("WeatheredTimber", (0.28, 0.20, 0.13, 1.0), 0.86)
+    m_bark = get_mat("BarkThatch", (0.22, 0.16, 0.10, 1.0), 0.90)
+    m_shingle = get_mat("RoofShingles", (0.16, 0.12, 0.09, 1.0), 0.88)
+    m_stone = get_mat("StoneMasonry", (0.34, 0.33, 0.30, 1.0), 0.90)
+    mats = [m_timber, m_bark, m_shingle, m_stone]
+    bm = bmesh.new()
+    # Stone hearth base & chimney on -X end
+    add_box(bm, (-2.1, 0.0, 1.4), (1.0, 1.4, 3.2), mat_idx=3, bevel_width=0.05)
+    add_box(bm, (-2.2, 0.0, 3.5), (0.7, 0.85, 1.4), mat_idx=3, bevel_width=0.04)
+    # Cabin floor & weathered timber sill
+    add_box(bm, (0.2, 0.0, 0.16), (4.6, 3.8, 0.34), mat_idx=0, bevel_width=0.02)
+    # Side & rear stacked log walls (front +X open doorway porch)
+    for sy in (-1.75, 1.75):
+        add_box(bm, (0.0, sy, 1.35), (4.2, 0.24, 2.2), mat_idx=1, bevel_width=0.03)
+    add_box(bm, (-1.85, 0.0, 1.35), (0.24, 3.5, 2.2), mat_idx=1, bevel_width=0.03)
+    add_box(bm, (1.85, -1.15, 1.35), (0.24, 1.3, 2.2), mat_idx=1, bevel_width=0.03)
+    add_box(bm, (1.85, 1.15, 1.35), (0.24, 1.3, 2.2), mat_idx=1, bevel_width=0.03)
+    # Crooked shingled gable roof overhanging porch
+    add_wedge_roof_slab(bm, (-2.2, 0.0, 3.4), (2.4, 0.0, 3.35), (-2.2, -2.15, 2.15), (2.4, -2.15, 2.1), thickness=0.14, mat_idx=2)
+    add_wedge_roof_slab(bm, (2.4, 0.0, 3.35), (-2.2, 0.0, 3.4), (2.4, 2.15, 2.1), (-2.2, 2.15, 2.15), thickness=0.14, mat_idx=2)
+    for py in (-1.65, 1.65):
+        add_cylinder_between(bm, (2.35, py, 0.2), (2.35, py, 2.2), 0.09, 0.08, segs=8, mat_idx=0)
+    finalize_and_export("SM_POI_HunterCabin", bm, mats, uv_scale=0.55)
+
+
+def build_poi_mine_entrance():
+    clear_scene()
+    m_stone = get_mat("StoneMasonry", (0.30, 0.30, 0.29, 1.0), 0.90)
+    m_timber = get_mat("WeatheredTimber", (0.25, 0.17, 0.11, 1.0), 0.88)
+    m_iron = get_mat("ForgedIron", (0.18, 0.15, 0.13, 1.0), 0.55, metallic=0.75)
+    mats = [m_stone, m_timber, m_iron]
+    bm = bmesh.new()
+    # Rock mound surround & dark collapsed adit backing
+    add_ellipsoid(bm, (-1.6, 0.0, 1.8), (2.6, 3.6, 2.4), mat_idx=0)
+    add_box(bm, (-0.5, 0.0, 1.25), (1.8, 2.1, 2.5), mat_idx=2)
+    # 3 Heavy timber mine-set portals
+    for px in (-0.2, 0.85, 1.85):
+        for py in (-1.15, 1.15):
+            add_box(bm, (px, py, 1.25), (0.26, 0.26, 2.7), mat_idx=1, bevel_width=0.02)
+        add_box(bm, (px, 0.0, 2.55), (0.30, 2.75, 0.28), mat_idx=1, bevel_width=0.02)
+        add_beam_between(bm, (px, -1.05, 1.85), (px, -0.45, 2.45), 0.16, 0.16, mat_idx=1)
+        add_beam_between(bm, (px, 1.05, 1.85), (px, 0.45, 2.45), 0.16, 0.16, mat_idx=1)
+    # Iron ore cart rails emerging out +X
+    for ry in (-0.42, 0.42):
+        add_box(bm, (2.2, ry, 0.08), (5.5, 0.06, 0.08), mat_idx=2)
+    for tx in range(7):
+        add_box(bm, (0.0 + tx * 0.78, 0.0, 0.03), (0.14, 1.25, 0.06), mat_idx=1)
+    finalize_and_export("SM_POI_MineEntrance", bm, mats, uv_scale=0.55)
+
+
+def build_poi_downed_pylon():
+    clear_scene()
+    m_rust = get_mat("RustedSteel", (0.30, 0.20, 0.15, 1.0), 0.72, metallic=0.65)
+    m_conc = get_mat("ConcreteBunker", (0.40, 0.41, 0.39, 1.0), 0.90)
+    mats = [m_rust, m_conc]
+    bm = bmesh.new()
+    # Concrete snapped base footing
+    for fx in (-1.4, 1.4):
+        for fy in (-1.4, 1.4):
+            add_box(bm, (fx, fy, 0.15), (0.65, 0.65, 0.8), mat_idx=1, bevel_width=0.03)
+    # Fallen tapered steel lattice tower tipped at ~18 deg along +X
+    for sy in (-1, 1):
+        for sz in (-1, 1):
+            p0 = (0.0, sy * 1.15, 0.4 + (sz + 1) * 0.7)
+            p1 = (12.5, sy * 0.42, 2.2 + (sz + 1) * 0.32)
+            add_beam_between(bm, p0, p1, 0.09, 0.09, mat_idx=0)
+    for sec in range(6):
+        t = sec / 5.0
+        cx = 12.0 * t
+        cz = 1.1 + 1.4 * t
+        hy = 1.15 * (1.0 - 0.6 * t)
+        add_beam_between(bm, (cx, -hy, cz - 0.6), (cx + 1.6, hy, cz + 0.5), 0.05, 0.05, mat_idx=0)
+        add_beam_between(bm, (cx, hy, cz - 0.6), (cx + 1.6, -hy, cz + 0.5), 0.05, 0.05, mat_idx=0)
+    # Crossarms
+    add_box(bm, (9.8, 0.0, 2.4), (0.28, 5.2, 0.24), mat_idx=0)
+    add_box(bm, (12.2, 0.0, 2.8), (0.24, 3.8, 0.20), mat_idx=0)
+    finalize_and_export("SM_POI_DownedPylon", bm, mats, uv_scale=0.50)
+
+
+def build_poi_heli_wreck():
+    clear_scene()
+    m_olive = get_mat("MossyStone", (0.22, 0.25, 0.19, 1.0), 0.62, metallic=0.35)
+    m_steel = get_mat("ForgedIron", (0.14, 0.15, 0.16, 1.0), 0.44, metallic=0.82)
+    m_rust = get_mat("RustedSteel", (0.34, 0.22, 0.16, 1.0), 0.70, metallic=0.55)
+    mats = [m_olive, m_steel, m_rust]
+    bm = bmesh.new()
+    # Cantilevered wrecked cabin & nose fuselage
+    add_ellipsoid(bm, (0.4, 0.0, 1.05), (2.25, 1.18, 1.02), rot_euler=(0.12, -0.10, 0.0), mat_idx=0)
+    add_box(bm, (0.8, 0.0, 0.92), (1.8, 1.75, 0.95), rot_euler=(0.12, -0.10, 0.0), mat_idx=2, bevel_width=0.12)
+    # Snapped tailboom
+    add_cylinder_between(bm, (-1.4, 0.0, 1.35), (-5.2, 0.35, 1.85), 0.42, 0.18, segs=12, mat_idx=0)
+    add_box(bm, (-5.1, 0.35, 2.35), (0.55, 0.12, 1.15), rot_euler=(0.2, -0.25, 0.0), mat_idx=2)
+    # Landing skids
+    for sy in (-1.05, 1.05):
+        add_cylinder_between(bm, (-0.8, sy, 0.10), (2.1, sy, 0.08), 0.06, 0.06, segs=8, mat_idx=1)
+        add_beam_between(bm, (-0.3, sy, 0.12), (-0.1, sy * 0.75, 0.72), 0.05, 0.05, mat_idx=1)
+        add_beam_between(bm, (1.3, sy, 0.10), (1.1, sy * 0.75, 0.72), 0.05, 0.05, mat_idx=1)
+    # Bent 4-blade main rotor hub
+    add_cylinder_between(bm, (0.2, 0.0, 1.85), (0.2, 0.0, 2.35), 0.16, 0.14, segs=10, mat_idx=1)
+    for k in range(4):
+        ang = k * (math.pi * 0.5) + 0.3
+        droop = -0.35 if (k % 2 == 0) else 0.12
+        ex = 0.2 + math.cos(ang) * 3.4
+        ey = math.sin(ang) * 3.4
+        add_beam_between(bm, (0.2, 0.0, 2.30), (ex, ey, 2.30 + droop), 0.18, 0.03, mat_idx=1)
+    finalize_and_export("SM_POI_HeliWreck", bm, mats, uv_scale=0.55)
+
+
+def build_poi_bone_altar():
+    clear_scene()
+    m_stone = get_mat("StoneMasonry", (0.28, 0.27, 0.26, 1.0), 0.90)
+    m_bone = get_mat("AntlerBone", (0.78, 0.74, 0.64, 1.0), 0.72)
+    m_bark = get_mat("BarkThatch", (0.22, 0.15, 0.10, 1.0), 0.88)
+    mats = [m_stone, m_bone, m_bark]
+    bm = bmesh.new()
+    # Cairn stone pedestal
+    add_cylinder_between(bm, (0.0, 0.0, -0.08), (0.0, 0.0, 0.78), 0.88, 0.62, segs=10, mat_idx=0, smooth=False)
+    add_cylinder_between(bm, (0.0, 0.0, 0.78), (0.0, 0.0, 1.25), 0.52, 0.36, segs=8, mat_idx=0, smooth=False)
+    # Central lashed timber totem & stag antler crown
+    add_cylinder_between(bm, (0.0, 0.0, 0.9), (0.0, 0.0, 2.65), 0.09, 0.07, segs=10, mat_idx=2)
+    add_beam_between(bm, (0.0, -0.95, 2.05), (0.0, 0.95, 2.05), 0.08, 0.08, mat_idx=2)
+    add_ellipsoid(bm, (0.14, 0.0, 2.32), (0.22, 0.15, 0.16), mat_idx=1)
+    for sy in (-1, 1):
+        add_cylinder_between(bm, (0.12, sy * 0.10, 2.40), (0.02, sy * 0.55, 2.95), 0.032, 0.012, segs=8, mat_idx=1)
+        add_cylinder_between(bm, (0.06, sy * 0.32, 2.68), (0.28, sy * 0.42, 3.05), 0.022, 0.008, segs=8, mat_idx=1)
+    finalize_and_export("SM_POI_BoneAltar", bm, mats, uv_scale=1.1)
+
+
+def build_poi_radio_console():
+    clear_scene()
+    m_steel = get_mat("ForgedIron", (0.16, 0.18, 0.17, 1.0), 0.45, metallic=0.80)
+    m_amber = get_mat("EmissiveEmber", (0.25, 0.95, 0.52, 1.0), 0.35, emission=(0.25, 0.95, 0.52))
+    m_timber = get_mat("WeatheredTimber", (0.28, 0.20, 0.13, 1.0), 0.82)
+    mats = [m_steel, m_amber, m_timber]
+    bm = bmesh.new()
+    # Desk table base
+    add_box(bm, (0.0, 0.0, 0.72), (0.68, 1.25, 0.08), mat_idx=2, bevel_width=0.01)
+    for lx in (-0.28, 0.28):
+        for ly in (-0.54, 0.54):
+            add_box(bm, (lx, ly, 0.35), (0.08, 0.08, 0.72), mat_idx=2)
+    # VHF field transceiver box & glowing frequency dial
+    add_box(bm, (0.0, 0.0, 0.96), (0.42, 0.68, 0.42), mat_idx=0, bevel_width=0.02)
+    add_box(bm, (0.22, -0.14, 1.02), (0.03, 0.26, 0.14), mat_idx=1)
+    # Tall whip antenna mast
+    add_cylinder_between(bm, (-0.12, 0.24, 1.15), (-0.12, 0.24, 2.85), 0.022, 0.006, segs=8, mat_idx=0)
+    finalize_and_export("SM_POI_RadioConsole", bm, mats, uv_scale=1.4)
+
+
+# ---------------------------------------------------------------------------
 # Entry Point
 # ---------------------------------------------------------------------------
 
@@ -1253,6 +1407,12 @@ def main():
         build_water_canteen,
         build_bandage_roll,
         build_wood_chip_and_log,
+        build_poi_hunter_cabin,
+        build_poi_mine_entrance,
+        build_poi_downed_pylon,
+        build_poi_heli_wreck,
+        build_poi_bone_altar,
+        build_poi_radio_console,
     ]
     for fn in builders:
         fn()

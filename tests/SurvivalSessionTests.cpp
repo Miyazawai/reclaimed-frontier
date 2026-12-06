@@ -722,4 +722,95 @@ RF_TEST(Ticket08_ReviewP0FixesFishTrapClayKilnAndNightWatch) {
     RF_EXPECT_TRUE(session.HasMilestone("F04_NIGHT_WATCH"));
 }
 
+RF_TEST(Ticket09_Milestone1CoreMechanicsAndRoundTrip) {
+    DataRegistry reg = LoadSliceRegistry();
+    SurvivalSession session(reg);
+    RF_EXPECT_TRUE(session.WakeFromCryoVault(false).ok);
+    RF_EXPECT_TRUE(session.AddItem("tool_stone_axe", 1).ok);
+    RF_EXPECT_TRUE(session.AddItem("wpn_simple_bow", 1).ok);
+    RF_EXPECT_TRUE(session.AddItem("ammo_bone_arrow", 4).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stone", 10).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_stick", 10).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_log", 4).ok);
+    RF_EXPECT_TRUE(session.AddItem("mat_vine", 8).ok);
+
+    // 1A: Multi-hit tree felling
+    RF_EXPECT_TRUE(session.HitWorldNode("node_camp_pine", 1, true).ok);
+    RF_EXPECT_EQ(session.GetStats().treesFelled, 0);
+    for (int i = 0; i < 3; ++i) {
+        RF_EXPECT_TRUE(session.HitWorldNode("node_camp_pine", 1, true).ok);
+    }
+    RF_EXPECT_EQ(session.GetStats().treesFelled, 1);
+    RF_EXPECT_TRUE(session.GetItemCount("mat_log") >= 8);
+
+    // 2B: Deferred skinning, blood trail, herd flee
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_deer", { 50.0f, -150.0f, 0.0f }, "d_lead").ok);
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_deer", { 56.0f, -150.0f, 0.0f }, "d_mate").ok);
+    session.SetPlayerPosition({ 38.0f, -150.0f, 0.0f });
+    RF_EXPECT_TRUE(session.AttackWildlife("d_lead", "wpn_simple_bow", 12.0f, true).ok);
+    session.Tick(3.0f);
+    for (const auto& w : session.GetWildlife()) {
+        if (w.entityId == "d_lead") {
+            RF_EXPECT_TRUE(w.wounded && w.bloodTrailActive);
+            RF_EXPECT_TRUE(w.bloodTrailPoints.size() >= 2);
+        }
+        if (w.entityId == "d_mate") {
+            RF_EXPECT_TRUE(w.fleeing);
+        }
+    }
+    RF_EXPECT_TRUE(session.AttackWildlife("d_lead", "wpn_simple_bow", 25.0f, true).ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_raw_meat"), 0);
+    RF_EXPECT_TRUE(session.SkinWildlifeCarcass("d_lead").ok);
+    RF_EXPECT_EQ(session.GetItemCount("mat_raw_meat"), 4);
+
+    // 2A: Wildlife attack block mitigation
+    RF_EXPECT_TRUE(session.SpawnWildlife("wild_wolf", { 39.0f, -150.0f, 0.0f }, "w_blk").ok);
+    float hpBefore = session.GetAwakener().vitals.health;
+    RF_EXPECT_TRUE(session.ApplyWildlifeAttack("w_blk", true).ok);
+    RF_EXPECT_FALSE(session.HasAffliction(AfflictionType::Bleeding));
+    RF_EXPECT_NEAR(hpBefore - session.GetAwakener().vitals.health, 4.5f, 0.01f);
+
+    // 3A: Campfire roast rack cook -> burnt
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_campfire", { 1.0f, -200.0f, 0.0f }, 0, -100, 0, "roast_fire", 45.0f, false).ok);
+    RF_EXPECT_TRUE(session.PlaceRawMeatOnFire("roast_fire").ok);
+    session.Tick(19.0f);
+    RF_EXPECT_TRUE(session.TakeMeatFromFire("roast_fire").ok);
+    RF_EXPECT_EQ(session.GetItemCount("food_cooked_meat"), 1);
+
+    RF_EXPECT_TRUE(session.PlaceRawMeatOnFire("roast_fire").ok);
+    session.Tick(50.0f);
+    RF_EXPECT_TRUE(session.TakeMeatFromFire("roast_fire").ok);
+    RF_EXPECT_TRUE(session.GetItemCount("proc_charcoal") >= 1);
+
+    // 3C: Step-by-step ghost construction & Watchtower signal
+    WorldPosition ghostPos{ 1.0f, -200.0f, 0.0f };
+    session.SetPlayerPosition(ghostPos);
+    RF_EXPECT_TRUE(session.PlaceStructure("bp_lean_to", ghostPos, 0, -100, 0, "ghost_lean", 90.0f, true).ok);
+    RF_EXPECT_FALSE(session.IsPlayerInShelter());
+    for (int step = 0; step < 12; ++step) {
+        RF_EXPECT_TRUE(session.ContributeStructureMaterial("ghost_lean").ok);
+    }
+    RF_EXPECT_TRUE(session.IsPlayerInShelter());
+    RF_EXPECT_TRUE(session.ClimbWatchtower().ok);
+    RF_EXPECT_TRUE(session.RestoreWatchtowerSignal().ok);
+    RF_EXPECT_TRUE(session.IsWatchtowerSignalRestored());
+
+    // Round-trip serialization of new fields
+    std::string json;
+    RF_EXPECT_TRUE(session.RestAndSaveCheckpoint(&json).ok);
+    SurvivalSession copy(reg);
+    std::string err;
+    RF_EXPECT_TRUE(CheckpointCodec::DeserializeCheckpoint(json, reg, copy, &err));
+    RF_EXPECT_TRUE(copy.IsWatchtowerSignalRestored());
+    RF_EXPECT_EQ(copy.GetStats().treesFelled, 1);
+    bool foundYawFire = false;
+    for (const auto& s : copy.GetStructures()) {
+        if (s.placedId == "roast_fire") {
+            RF_EXPECT_NEAR(s.facingYawDeg, 45.0f, 0.01f);
+            foundYawFire = true;
+        }
+    }
+    RF_EXPECT_TRUE(foundYawFire);
+}
+
 RF_RUN_ALL_TESTS()

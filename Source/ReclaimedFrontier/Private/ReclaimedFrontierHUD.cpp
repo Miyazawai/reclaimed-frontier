@@ -634,24 +634,44 @@ public:
                     })
                 ]
 
-                // Top-Center Sleek Compass Bar
+                // Top-Center Sleek Compass Bar + Urgent 4C Raid Alert Banner
                 + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 14.0f, 0.0f, 0.0f)
                 [
-                    SNew(SBox).WidthOverride(640.0f).HeightOverride(34.0f)
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
                     [
-                        SNew(SOverlay)
-                        + SOverlay::Slot()
+                        SNew(SBox).WidthOverride(640.0f).HeightOverride(34.0f)
                         [
-                            SNew(SImage).Image(&CompassBarBrush)
+                            SNew(SOverlay)
+                            + SOverlay::Slot()
+                            [
+                                SNew(SImage).Image(&CompassBarBrush)
+                            ]
+                            + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.0f, 4.0f, 0.0f, 0.0f)
+                            [
+                                SNew(STextBlock)
+                                .Font(MakeUiFont(11.5f))
+                                .ColorAndOpacity(BoneWhite)
+                                .ShadowOffset(FVector2D(1.0f, 1.0f))
+                                .ShadowColorAndOpacity(SoftShadowColor)
+                                .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().CompassText : FText::GetEmpty(); })
+                            ]
                         ]
-                        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.0f, 4.0f, 0.0f, 0.0f)
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 6.0f, 0.0f, 0.0f)
+                    [
+                        SNew(SBorder)
+                        .BorderImage(WhiteBrush)
+                        .BorderBackgroundColor(FLinearColor(0.55f, 0.12f, 0.10f, 0.85f))
+                        .Padding(FMargin(18.0f, 4.0f))
+                        .Visibility_Lambda([this]() {
+                            return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bNightRaidActive) ? EVisibility::Visible : EVisibility::Collapsed;
+                        })
                         [
                             SNew(STextBlock)
-                            .Font(MakeUiFont(11.5f))
+                            .Font(MakeUiFont(12.5f))
                             .ColorAndOpacity(BoneWhite)
-                            .ShadowOffset(FVector2D(1.0f, 1.0f))
-                            .ShadowColorAndOpacity(SoftShadowColor)
-                            .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().CompassText : FText::GetEmpty(); })
+                            .Text(FText::FromString(TEXT("⚠ 狼群循肉味夜袭营地！举起火把 [F] 驱离或持武器迎战")))
                         ]
                     ]
                 ]
@@ -1046,6 +1066,109 @@ public:
                         ]
                     ]
                 ]
+
+                // 4B Rich Parchment Archive / Radio Transmission Inspection Modal
+                + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+                [
+                    SNew(SBackgroundBlur)
+                    .BlurStrength(10.0f)
+                    .BlurRadius(12)
+                    .Visibility_Lambda([this]() {
+                        return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bShowArchiveModal) ? EVisibility::Visible : EVisibility::Collapsed;
+                    })
+                    [
+                        SNew(SBorder)
+                        .BorderImage(&SlotFrameBrush)
+                        .Padding(FMargin(32.0f, 26.0f))
+                        [
+                            SNew(SBox).WidthOverride(580.0f)
+                            [
+                                SNew(SVerticalBox)
+                                + SVerticalBox::Slot().AutoHeight()
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeUiFont(10.5f))
+                                    .ColorAndOpacity(WarmAmber)
+                                    .Text(FText::FromString(TEXT("RECLAIMED ARCHIVE RECORD  ·  旧世密档检视")))
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f, 0.0f, 10.0f)
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeSerifFont(20.0f))
+                                    .ColorAndOpacity(BoneWhite)
+                                    .WrapTextAt(560.0f)
+                                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().ArchiveModalTitle : FText::GetEmpty(); })
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 12.0f)
+                                [
+                                    SNew(SBox).HeightOverride(2.0f)[ SNew(SImage).Image(&DividerBrush).ColorAndOpacity(WarmAmber) ]
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 18.0f)
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeUiFont(13.5f))
+                                    .ColorAndOpacity(BoneWhite)
+                                    .WrapTextAt(560.0f)
+                                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().ArchiveModalBody : FText::GetEmpty(); })
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+                                [
+                                    MakeMenuButton(FText::FromString(TEXT("收起密档并返回探索")),
+                                        FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->CloseArchiveInspectModal(); return FReply::Handled(); }),
+                                        true, true, false)
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
+
+                // 6B Death Chronicle / Summary Modal
+                + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+                [
+                    SNew(SBackgroundBlur)
+                    .BlurStrength(12.0f)
+                    .BlurRadius(16)
+                    .Visibility_Lambda([this]() {
+                        return (OwnerHud.IsValid() && OwnerHud->GetSnapshot().bShowDeathSummary) ? EVisibility::Visible : EVisibility::Collapsed;
+                    })
+                    [
+                        SNew(SBorder)
+                        .BorderImage(&SlotFrameBrush)
+                        .Padding(FMargin(36.0f, 28.0f))
+                        [
+                            SNew(SBox).WidthOverride(480.0f)
+                            [
+                                SNew(SVerticalBox)
+                                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 8.0f)
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeSerifFont(26.0f))
+                                    .ColorAndOpacity(FLinearColor(0.92f, 0.32f, 0.28f))
+                                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().DeathChronicleTitle : FText::GetEmpty(); })
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 16.0f)
+                                [
+                                    SNew(STextBlock)
+                                    .Font(MakeUiFont(13.5f))
+                                    .ColorAndOpacity(BoneWhite)
+                                    .WrapTextAt(460.0f)
+                                    .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().DeathChronicleBody : FText::GetEmpty(); })
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+                                [
+                                    MakeMenuButton(FText::FromString(TEXT("继续求生（从休整检查点复苏）")),
+                                        FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->CloseDeathSummaryModal(false); return FReply::Handled(); }),
+                                        true, true, false)
+                                ]
+                                + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+                                [
+                                    MakeMenuButton(FText::FromString(TEXT("开启新旅程")),
+                                        FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->CloseDeathSummaryModal(true); return FReply::Handled(); }))
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
             ]
 
             // ==================== LAYER 2: LIVE-3D CINEMATIC MAIN MENU ====================
@@ -1107,7 +1230,19 @@ public:
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
                     [
-                        MakeMenuButton(FText::FromString(TEXT("画质与帧率设置")),
+                        MakeMenuButton(FText::FromString(TEXT("切换当前存档槽位 (1 / 2 / 3)")),
+                            FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickCycleSaveSlot(); return FReply::Handled(); }))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 2.0f, 0.0f, 6.0f).HAlign(HAlign_Center)
+                    [
+                        SNew(STextBlock)
+                        .Font(MakeUiFont(11.0f))
+                        .ColorAndOpacity(WarmAmber)
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().SaveSlotText : FText::GetEmpty(); })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+                    [
+                        MakeMenuButton(FText::FromString(TEXT("画质与操控设置")),
                             FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickToggleSettings(); return FReply::Handled(); }))
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
@@ -1158,7 +1293,19 @@ public:
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
                     [
-                        MakeMenuButton(FText::FromString(TEXT("画质与帧率设置")),
+                        MakeMenuButton(FText::FromString(TEXT("切换当前存档槽位 (1 / 2 / 3)")),
+                            FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickCycleSaveSlot(); return FReply::Handled(); }))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 2.0f, 0.0f, 6.0f).HAlign(HAlign_Center)
+                    [
+                        SNew(STextBlock)
+                        .Font(MakeUiFont(11.0f))
+                        .ColorAndOpacity(WarmAmber)
+                        .Text_Lambda([this]() { return OwnerHud.IsValid() ? OwnerHud->GetSnapshot().SaveSlotText : FText::GetEmpty(); })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+                    [
+                        MakeMenuButton(FText::FromString(TEXT("画质与操控设置")),
                             FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickToggleSettings(); return FReply::Handled(); }))
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
@@ -1213,6 +1360,54 @@ public:
                     [
                         MakeMenuButton(FText::FromString(TEXT("切换屏幕分辨率（1080P / 2K 2560×1440）")),
                             FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickCycleResolution(); return FReply::Handled(); }))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 6.0f, 0.0f, 2.0f)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 6.0f, 0.0f)
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustFov(-5.0f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(11.0f)).Text(FText::FromString(TEXT("FOV -5°"))) ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 12.0f, 0.0f)
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustFov(5.0f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(11.0f)).Text(FText::FromString(TEXT("FOV +5°"))) ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 6.0f, 0.0f)
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustSensitivity(-0.2f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(11.0f)).Text(FText::FromString(TEXT("灵敏度 -"))) ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth()
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustSensitivity(0.2f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(11.0f)).Text(FText::FromString(TEXT("灵敏度 +"))) ]
+                        ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 6.0f, 0.0f)
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustVolume(0, -0.15f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(10.5f)).Text(FText::FromString(TEXT("主音量 -"))) ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 10.0f, 0.0f)
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustVolume(0, 0.15f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(10.5f)).Text(FText::FromString(TEXT("主音量 +"))) ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 6.0f, 0.0f)
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustVolume(1, 0.15f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(10.5f)).Text(FText::FromString(TEXT("音效 +"))) ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth()
+                        [
+                            SNew(SButton).OnClicked(FOnClicked::CreateLambda([this]() { if (OwnerHud.IsValid()) OwnerHud->OnClickAdjustVolume(2, 0.15f); return FReply::Handled(); }))
+                            [ SNew(STextBlock).Font(MakeUiFont(10.5f)).Text(FText::FromString(TEXT("音乐环境 +"))) ]
+                        ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 10.0f, 0.0f, 0.0f)
                     [
@@ -1363,7 +1558,7 @@ void AReclaimedFrontierHUD::Tick(float DeltaSeconds)
     }
 }
 
-void AReclaimedFrontierHUD::ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap, bool bInInventory)
+void AReclaimedFrontierHUD::ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap, bool bInInventory, bool bInArchiveModal)
 {
     bShowcaseOverride = true;
     bShowcaseMainMenu = bInMainMenu;
@@ -1372,7 +1567,97 @@ void AReclaimedFrontierHUD::ForceShowcaseState(bool bInMainMenu, bool bInHud, bo
     bShowJournal = false;
     bShowInventory = bInInventory;
     bShowQuickWheel = false;
+    bShowArchiveModal = bInArchiveModal;
+    bShowDeathSummary = false;
     bShowSettings = false;
+    if (bInArchiveModal && ArchiveTitleStr.IsEmpty())
+    {
+        ArchiveTitleStr = TEXT("旧世档案 · 第 1 区 · 休眠舱检修门内侧");
+        ArchiveBodyStr = TEXT("应急备用记录：2099 年冬夜全境断电，所有深层休眠单元按预案进入 72 年自动保温周期。若苏醒后林地植被已覆满旧公路，请沿河谷北行跨越断桥，寻找仍留有工具台的先行营地。");
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OpenArchiveInspectModal(const FString& Title, const FString& Body)
+{
+    ArchiveTitleStr = Title;
+    ArchiveBodyStr = Body;
+    bShowArchiveModal = true;
+    if (APlayerController* PC = GetOwningPlayerController())
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        PC->SetInputMode(Mode);
+        PC->bShowMouseCursor = true;
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::CloseArchiveInspectModal()
+{
+    bShowArchiveModal = false;
+    if (APlayerController* PC = GetOwningPlayerController())
+    {
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->bShowMouseCursor = false;
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::CloseDeathSummaryModal(bool bStartNew)
+{
+    bShowDeathSummary = false;
+    if (auto* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr)
+    {
+        if (bStartNew) GM->StartNewGame(false);
+    }
+    if (APlayerController* PC = GetOwningPlayerController())
+    {
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->bShowMouseCursor = false;
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickCycleSaveSlot()
+{
+    if (auto* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr)
+    {
+        GM->SetActiveSaveSlot((GM->GetActiveSaveSlot() % 3) + 1);
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickAdjustFov(float Delta)
+{
+    if (auto* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr)
+    {
+        GM->GetMutableUserSettings().FovDeg = FMath::Clamp(GM->GetUserSettings().FovDeg + Delta, 75.0f, 105.0f);
+        GM->SaveUserSettingsToDisk();
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickAdjustSensitivity(float Delta)
+{
+    if (auto* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr)
+    {
+        GM->GetMutableUserSettings().MouseSensitivity = FMath::Clamp(GM->GetUserSettings().MouseSensitivity + Delta, 0.4f, 2.0f);
+        GM->SaveUserSettingsToDisk();
+    }
+    RefreshSnapshot();
+}
+
+void AReclaimedFrontierHUD::OnClickAdjustVolume(int32 Channel, float Delta)
+{
+    if (auto* GM = GetWorld() ? Cast<AReclaimedFrontierGameMode>(GetWorld()->GetAuthGameMode()) : nullptr)
+    {
+        auto& S = GM->GetMutableUserSettings();
+        if (Channel == 0) S.MasterVolume = FMath::Clamp(S.MasterVolume + Delta, 0.0f, 1.0f);
+        else if (Channel == 1) S.SfxVolume = FMath::Clamp(S.SfxVolume + Delta, 0.0f, 1.0f);
+        else S.AmbientMusicVolume = FMath::Clamp(S.AmbientMusicVolume + Delta, 0.0f, 1.0f);
+        GM->SaveUserSettingsToDisk();
+    }
     RefreshSnapshot();
 }
 
@@ -1434,7 +1719,7 @@ void AReclaimedFrontierHUD::SetQuickWheelOpen(bool bOpen)
 
 bool AReclaimedFrontierHUD::ShouldBlockLookInput() const
 {
-    return bShowInventory || bShowQuickWheel || bShowSettings;
+    return bShowInventory || bShowQuickWheel || bShowArchiveModal || bShowDeathSummary || bShowSettings;
 }
 
 void AReclaimedFrontierHUD::ToggleDebugOverlay()
@@ -1661,15 +1946,49 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
     Snapshot.bShowJournal = Snapshot.bShowHud && bShowJournal;
     Snapshot.bShowInventory = Snapshot.bShowHud && bShowInventory;
     Snapshot.bShowQuickWheel = Snapshot.bShowHud && bShowQuickWheel;
+    Snapshot.bShowArchiveModal = Snapshot.bShowHud && bShowArchiveModal;
+    Snapshot.bShowDeathSummary = Snapshot.bShowHud && bShowDeathSummary;
     Snapshot.bShowDebug = Snapshot.bShowHud && bShowDebug;
     Snapshot.CraftCategoryIdx = CraftCategoryIdx;
     Snapshot.bHasCheckpoint = GM->HasCheckpointOnDisk();
+    Snapshot.SaveSlotText = FText::FromString(FString::Printf(TEXT("当前档案：%s  (点击切换 1/2/3)"), *GM->GetSaveSlotSummary(GM->GetActiveSaveSlot())));
+    Snapshot.ArchiveModalTitle = FText::FromString(ArchiveTitleStr);
+    Snapshot.ArchiveModalBody = FText::FromString(ArchiveBodyStr);
 
-    const TCHAR* QualNames[4] = { TEXT("低"), TEXT("中"), TEXT("高 (推荐)"), TEXT("影视") };
+    bool bDeadPerm = false;
+    FString DeadCause;
+    if (GM->ConsumeDeathChronicleTrigger(bDeadPerm, DeadCause))
+    {
+        bShowDeathSummary = true;
+        Snapshot.bShowDeathSummary = true;
+        DeathTitleStr = bDeadPerm ? TEXT("铁人陨落 · 荒野长眠") : TEXT("重伤昏厥 · 已拖回庇护所");
+        const auto* Ses = GM->GetSession();
+        const float DL = FMath::Max(60.0f, Ses->GetRegistry().tuning.dayLengthRealMinutes * 60.0f);
+        const int32 Days = static_cast<int32>(Ses->GetGameTimeSeconds() / DL) + 1;
+        DeathBodyStr = FString::Printf(
+            TEXT("倒下原因：%s\n存活天数：第 %d 日\n解锁里程碑：%d / 10\n发现旧世档案：%d / 8\n砍伐林木：%d 棵  ·  狩猎：%d 只  ·  构筑：%d 处"),
+            *DeadCause, Days,
+            static_cast<int32>(Ses->GetUnlockedMilestones().size()),
+            static_cast<int32>(Ses->GetDiscoveredArchives().size()),
+            Ses->GetStats().treesFelled, Ses->GetStats().wildlifeKilled, Ses->GetStats().structuresBuilt);
+        if (APlayerController* PC = GetOwningPlayerController())
+        {
+            FInputModeGameAndUI InputMode;
+            InputMode.SetHideCursorDuringCapture(false);
+            PC->SetInputMode(InputMode);
+            PC->bShowMouseCursor = true;
+        }
+    }
+    Snapshot.DeathChronicleTitle = FText::FromString(DeathTitleStr);
+    Snapshot.DeathChronicleBody = FText::FromString(DeathBodyStr);
+
+    const TCHAR* QualNames[4] = { TEXT("性能 2K60"), TEXT("均衡"), TEXT("高 (推荐)"), TEXT("影视") };
     const TCHAR* ResNames[2] = { TEXT("1920×1080 (1080P)"), TEXT("2560×1440 (原生 2K)") };
+    const auto& Us = GM->GetUserSettings();
     Snapshot.GraphicsSummaryText = FText::FromString(FString::Printf(
-        TEXT("预设：%s | 上限：%d FPS\n分辨率：%s\nLumen GI · 虚拟阴影 · Nanite · TSR"),
-        QualNames[FMath::Clamp(QualityLevel, 0, 3)], FpsCap, ResNames[FMath::Clamp(ResIndex, 0, 1)]));
+        TEXT("预设：%s | 上限：%d FPS | FOV %.0f° | 灵敏 %.1fx\n分辨率：%s\n音量：主 %.0f%% · 音效 %.0f%% · 环境音乐 %.0f%%"),
+        QualNames[FMath::Clamp(QualityLevel, 0, 3)], FpsCap, Us.FovDeg, Us.MouseSensitivity,
+        ResNames[FMath::Clamp(ResIndex, 0, 1)], Us.MasterVolume * 100.0f, Us.SfxVolume * 100.0f, Us.AmbientMusicVolume * 100.0f));
 
     const auto* Session = GM->GetSession();
     const auto& Aw = Session->GetAwakener();
@@ -1718,6 +2037,7 @@ void AReclaimedFrontierHUD::RefreshSnapshot()
         TEXT("第 %d 日 · %s  |  %s  ·  %.1f°C  |  舒适度 Lv.%d"),
         DayNum, Session->IsNight() ? TEXT("夜") : TEXT("昼"), WName,
         Session->GetAmbientTempC(), Session->GetCurrentShelterComfort()));
+    Snapshot.bNightRaidActive = Session->HasPendingAttractionRaid();
     Snapshot.ToastText = FText::FromString(GM->GetLastToast());
 
     Snapshot.HealthFrac   = FMath::Clamp(Vt.health / FMath::Max(1.0f, Vt.maxHealth), 0.0f, 1.0f);

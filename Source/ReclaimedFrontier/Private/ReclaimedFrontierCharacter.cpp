@@ -204,6 +204,24 @@ AReclaimedFrontierCharacter::AReclaimedFrontierCharacter()
     RainAudioComp->bAllowSpatialization = false;
     RainAudioComp->SetVolumeMultiplier(0.0f);
 
+    DayAmbienceComp = CreateDefaultSubobject<UAudioComponent>(TEXT("DayAmbienceComp"));
+    DayAmbienceComp->SetupAttachment(GetCapsuleComponent());
+    DayAmbienceComp->bAutoActivate = false;
+    DayAmbienceComp->bAllowSpatialization = false;
+    DayAmbienceComp->SetVolumeMultiplier(0.0f);
+
+    NightAmbienceComp = CreateDefaultSubobject<UAudioComponent>(TEXT("NightAmbienceComp"));
+    NightAmbienceComp->SetupAttachment(GetCapsuleComponent());
+    NightAmbienceComp->bAutoActivate = false;
+    NightAmbienceComp->bAllowSpatialization = false;
+    NightAmbienceComp->SetVolumeMultiplier(0.0f);
+
+    MusicAudioComp = CreateDefaultSubobject<UAudioComponent>(TEXT("MusicAudioComp"));
+    MusicAudioComp->SetupAttachment(GetCapsuleComponent());
+    MusicAudioComp->bAutoActivate = false;
+    MusicAudioComp->bAllowSpatialization = false;
+    MusicAudioComp->SetVolumeMultiplier(0.0f);
+
     if (UCharacterMovementComponent* Move = GetCharacterMovement())
     {
         Move->MaxWalkSpeed = 460.0f;
@@ -308,28 +326,43 @@ void AReclaimedFrontierCharacter::LoadAudioAndGearAssets()
     SfxRain        = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_RainLoop.SFX_RainLoop"));
     SfxFootDirt    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_FootstepDirt.SFX_FootstepDirt"));
     SfxFootWater   = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_FootstepWater.SFX_FootstepWater"));
+    SfxFootWood    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_FootstepWood.SFX_FootstepWood"));
+    SfxFootRock    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_FootstepRock.SFX_FootstepRock"));
     SfxChop        = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_AxeChop.SFX_AxeChop"));
     SfxBuildSnap   = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_BuildSnap.SFX_BuildSnap"));
     SfxPaperRustle = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_PaperRustle.SFX_PaperRustle"));
     SfxBowShoot    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_BowShoot.SFX_BowShoot"));
     SfxWolfHowl    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_WolfHowl.SFX_WolfHowl"));
+    SfxDayBirds    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_DayBirdsLoop.SFX_DayBirdsLoop"));
+    SfxNightCrickets = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_NightCricketsLoop.SFX_NightCricketsLoop"));
+    SfxRadioStatic = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_RadioStatic.SFX_RadioStatic"));
+    MusMainMenu    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/MUS_MainMenu_Strings.MUS_MainMenu_Strings"));
+    MusWatchtower  = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/MUS_Watchtower_Swell.MUS_Watchtower_Swell"));
+    MusStormNight  = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/MUS_StormNight_Pulse.MUS_StormNight_Pulse"));
+    MusDuskCamp    = SafeLoadCharAsset<USoundBase>(TEXT("/Game/Assets/Audio/MUS_DuskCamp_Guitar.MUS_DuskCamp_Guitar"));
 
     if (CanPlayCharAudio())
     {
-        if (SfxWind && WindAudioComp)
+        auto InitAmb = [](UAudioComponent* Comp, USoundBase* Snd, float Vol) {
+            if (Comp && Snd)
+            {
+                Comp->SetSound(Snd);
+                Comp->SetLowPassFilterEnabled(true);
+                Comp->SetLowPassFilterFrequency(18000.0f);
+                Comp->SetVolumeMultiplier(Vol);
+                Comp->Play();
+            }
+        };
+        InitAmb(WindAudioComp, SfxWind, 0.22f);
+        InitAmb(RainAudioComp, SfxRain, 0.01f);
+        InitAmb(DayAmbienceComp, SfxDayBirds, 0.18f);
+        InitAmb(NightAmbienceComp, SfxNightCrickets, 0.01f);
+        if (MusicAudioComp && MusMainMenu)
         {
-            WindAudioComp->SetSound(SfxWind);
-            WindAudioComp->SetLowPassFilterEnabled(true);
-            WindAudioComp->SetLowPassFilterFrequency(18000.0f);
-            WindAudioComp->Play();
-        }
-        if (SfxRain && RainAudioComp)
-        {
-            RainAudioComp->SetSound(SfxRain);
-            RainAudioComp->SetLowPassFilterEnabled(true);
-            RainAudioComp->SetLowPassFilterFrequency(18000.0f);
-            RainAudioComp->SetVolumeMultiplier(0.01f);
-            RainAudioComp->Play();
+            MusicAudioComp->SetSound(MusMainMenu);
+            MusicAudioComp->SetVolumeMultiplier(0.20f);
+            MusicAudioComp->Play();
+            ActiveMusicCue = MusMainMenu;
         }
     }
 }
@@ -338,7 +371,12 @@ void AReclaimedFrontierCharacter::PlayFoley2D(USoundBase* Sound, float Volume)
 {
     if (Sound && CanPlayCharAudio())
     {
-        UGameplayStatics::PlaySound2D(this, Sound, Volume);
+        float SfxMult = 1.0f;
+        if (const AReclaimedFrontierGameMode* GM = GetRFGameMode())
+        {
+            SfxMult = GM->GetUserSettings().MasterVolume * GM->GetUserSettings().SfxVolume;
+        }
+        UGameplayStatics::PlaySound2D(this, Sound, Volume * SfxMult);
     }
 }
 
@@ -504,7 +542,22 @@ void AReclaimedFrontierCharacter::Tick(float DeltaSeconds)
             if (StrideAccum >= 115.0f)
             {
                 StrideAccum = 0.0f;
-                PlayFoley2D(bInCreekWater ? SfxFootWater.Get() : SfxFootDirt.Get(), 0.44f);
+                // 5A Four-surface dynamic footstep selection (Water / Wood / Rock / Dirt)
+                USoundBase* StepSfx = SfxFootDirt.Get();
+                if (bInCreekWater)
+                {
+                    StepSfx = SfxFootWater.Get();
+                }
+                else
+                {
+                    const bool bOnWoodBridgeOrTower = (FVector::Dist2D(CurLoc, ARiverValleyWorld::GetWatchtowerTopPosCm()) < 360.0f && CurLoc.Z > 1500.0f)
+                        || (FMath::Abs(CurLoc.X) < 350.0f && CurLoc.Y > 1200.0f && CurLoc.Y < 4700.0f && CurLoc.Z > 320.0f);
+                    const bool bOnRockOrConcrete = (FMath::Abs(CurLoc.X) < 420.0f && CurLoc.Y > -4500.0f && CurLoc.Y < 18500.0f && CurLoc.Z > 260.0f)
+                        || (FVector::Dist2D(CurLoc, FVector(0.0f, -20600.0f, 0.0f)) < 520.0f);
+                    if (bOnWoodBridgeOrTower && SfxFootWood) StepSfx = SfxFootWood.Get();
+                    else if (bOnRockOrConcrete && SfxFootRock) StepSfx = SfxFootRock.Get();
+                }
+                PlayFoley2D(StepSfx, 0.46f);
             }
         }
 
@@ -545,7 +598,8 @@ void AReclaimedFrontierCharacter::Tick(float DeltaSeconds)
     CameraKickPitch = FMath::FInterpTo(CameraKickPitch, 0.0f, DeltaSeconds, 11.0f);
     CameraKickRoll  = FMath::FInterpTo(CameraKickRoll,  0.0f, DeltaSeconds, 11.0f);
 
-    const float TargetFov = (bIsAimingBow && BowDrawFrac > 0.05f) ? FMath::Lerp(90.0f, 70.0f, BowDrawFrac) : 90.0f;
+    const float BaseFov = GM ? GM->GetUserSettings().FovDeg : 90.0f;
+    const float TargetFov = (bIsAimingBow && BowDrawFrac > 0.05f) ? FMath::Lerp(BaseFov, BaseFov - 20.0f, BowDrawFrac) : BaseFov;
     CurrentFov = FMath::FInterpTo(CurrentFov, TargetFov, DeltaSeconds, 10.0f);
 
     const float TargetCrouchZ = bIsCrouched ? -32.0f : 0.0f;
@@ -922,6 +976,14 @@ AReclaimedFrontierCharacter::FInteractCandidate AReclaimedFrontierCharacter::Fin
         return Out;
     }
 
+    if (Session->HasClimbedWatchtower() && !Session->IsWatchtowerSignalRestored() &&
+        FVector::Dist(Loc, ARiverValleyWorld::GetRadioConsolePosCm()) < 340.0f)
+    {
+        Out.Kind = EInteractKind::WatchtowerRadio;
+        Out.PromptText = TEXT("[E] 启动瞭望塔 VHF 应急电台 · 恢复停电前最后通讯信号");
+        return Out;
+    }
+
     if (!Session->HasCrossedBridge() && FVector::Dist2D(Loc, ARiverValleyWorld::GetBridgeGapPosCm()) < 900.0f)
     {
         Out.Kind = EInteractKind::BridgeGap;
@@ -1090,19 +1152,84 @@ void AReclaimedFrontierCharacter::UpdateAmbientAudioAndContext(float)
     const bool bSheltered = Session->IsPlayerInShelter();
     const float LpfFreq = bSheltered ? 650.0f : 18000.0f;
     const bool bRaining = Session->GetWeather() == ReclaimedFrontier::WeatherType::Rain;
+    const bool bNightNow = Session->IsNight();
+    const float AmbScale = GM->GetUserSettings().MasterVolume * GM->GetUserSettings().AmbientMusicVolume;
 
-    if (WindAudioComp) WindAudioComp->SetLowPassFilterFrequency(LpfFreq);
+    if (WindAudioComp)
+    {
+        WindAudioComp->SetLowPassFilterFrequency(LpfFreq);
+        WindAudioComp->SetVolumeMultiplier((bRaining ? 0.42f : 0.22f) * AmbScale);
+    }
     if (RainAudioComp)
     {
         RainAudioComp->SetLowPassFilterFrequency(LpfFreq);
-        RainAudioComp->SetVolumeMultiplier(bRaining ? 0.55f : 0.0f);
+        RainAudioComp->SetVolumeMultiplier((bRaining ? (bSheltered ? 0.28f : 0.60f) : 0.0f) * AmbScale);
     }
+    if (DayAmbienceComp)
+    {
+        DayAmbienceComp->SetLowPassFilterFrequency(LpfFreq);
+        DayAmbienceComp->SetVolumeMultiplier(((!bNightNow && !bRaining) ? 0.24f : 0.04f) * AmbScale);
+    }
+    if (NightAmbienceComp)
+    {
+        NightAmbienceComp->SetLowPassFilterFrequency(LpfFreq);
+        NightAmbienceComp->SetVolumeMultiplier((bNightNow ? 0.28f : 0.01f) * AmbScale);
+    }
+
+    // 5B Minimalist adaptive music director
+    if (MusicAudioComp && CanPlayCharAudio())
+    {
+        USoundBase* DesiredCue = nullptr;
+        if (GM->GetUiMode() == ERFUiMode::MainMenu) DesiredCue = MusMainMenu.Get();
+        else if (Session->IsWatchtowerSignalRestored() || Loc.Z > 1800.0f) DesiredCue = MusWatchtower.Get();
+        else if (bRaining && bNightNow) DesiredCue = MusStormNight.Get();
+        else if (bNightNow) DesiredCue = MusDuskCamp.Get();
+
+        if (DesiredCue && DesiredCue != ActiveMusicCue)
+        {
+            ActiveMusicCue = DesiredCue;
+            MusicAudioComp->SetSound(DesiredCue);
+            MusicAudioComp->Play();
+        }
+        MusicAudioComp->SetVolumeMultiplier((DesiredCue ? 0.16f : 0.0f) * AmbScale);
+    }
+
     if (GM->GetValleyWorld())
     {
         GM->GetValleyWorld()->UpdateRainAnchor(Loc, bRaining);
     }
 
-    const bool bNightNow = Session->IsNight();
+    // 4C Wolf Night-Raid & predator lunge threat
+    const bool bRaidNow = Session->HasPendingAttractionRaid();
+    if (bRaidNow && !bWasRaidActive)
+    {
+        PlayFoley2D(SfxWolfHowl, 0.85f);
+        GM->SetLastToast(TEXT("⚠ 狼群循血腥与肉味夜袭营地！举起火把 [F] 驱离或持武器迎战"));
+    }
+    bWasRaidActive = bRaidNow;
+
+    if (WolfAttackCooldownSec > 0.0f) WolfAttackCooldownSec -= 0.1f;
+    if (GM->IsPlayingMode() && WolfAttackCooldownSec <= 0.0f)
+    {
+        for (const auto& W : Session->GetWildlife())
+        {
+            if (W.alive && !W.fleeing && W.speciesId == "wild_wolf")
+            {
+                const float DistM = FVector::Dist2D(Loc, ARiverValleyWorld::MetersToUE(W.position)) / 100.0f;
+                if (DistM < 2.6f)
+                {
+                    WolfAttackCooldownSec = 6.0f;
+                    Session->ApplyWildlifeAttack(W.entityId, bIsBlockingMelee);
+                    PlayFoley2D(SfxChop, 0.72f);
+                    CameraKickPitch = bIsBlockingMelee ? -1.2f : -4.2f;
+                    GM->SyncPawnIfEpochChanged();
+                    GM->SetLastToast(bIsBlockingMelee ? TEXT("成功格挡灰狼扑咬！") : TEXT("遭灰狼扑咬负伤！（按 4 绷带止血 / 右键格挡 / F 举火把）"));
+                    break;
+                }
+            }
+        }
+    }
+
     if (bNightNow && !bWasNight)
     {
         PlayFoley2D(SfxWolfHowl, 0.50f);
@@ -1210,8 +1337,9 @@ void AReclaimedFrontierCharacter::TurnInput(float Value)
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (GM && !GM->IsPlayingMode()) return;
     if (AReclaimedFrontierHUD* Hud = GetRFHUD(); Hud && Hud->ShouldBlockLookInput()) return;
-    AddControllerYawInput(Value);
-    SwayYaw = FMath::Clamp(SwayYaw - Value * 2.2f, -6.5f, 6.5f);
+    const float Sens = GM ? GM->GetUserSettings().MouseSensitivity : 1.0f;
+    AddControllerYawInput(Value * Sens);
+    SwayYaw = FMath::Clamp(SwayYaw - Value * 2.2f * Sens, -6.5f, 6.5f);
 }
 
 void AReclaimedFrontierCharacter::LookUpInput(float Value)
@@ -1219,8 +1347,9 @@ void AReclaimedFrontierCharacter::LookUpInput(float Value)
     AReclaimedFrontierGameMode* GM = GetRFGameMode();
     if (GM && !GM->IsPlayingMode()) return;
     if (AReclaimedFrontierHUD* Hud = GetRFHUD(); Hud && Hud->ShouldBlockLookInput()) return;
-    AddControllerPitchInput(Value);
-    SwayPitch = FMath::Clamp(SwayPitch + Value * 1.8f, -5.0f, 5.0f);
+    const float Sens = GM ? GM->GetUserSettings().MouseSensitivity : 1.0f;
+    AddControllerPitchInput(Value * Sens);
+    SwayPitch = FMath::Clamp(SwayPitch + Value * 1.8f * Sens, -5.0f, 5.0f);
 }
 
 void AReclaimedFrontierCharacter::StartJumpAction()
@@ -1618,15 +1747,43 @@ void AReclaimedFrontierCharacter::InteractAction()
             Session->DiscoverArchive(ArcIdStr);
             PlayFoley2D(SfxPaperRustle, 0.75f);
             FString ArcText = TEXT("档案内容已记录到手记 [J]");
+            int32 ZoneNum = 1;
             for (const auto& Def : Session->GetRegistry().archives)
             {
                 if (Def.id == ArcIdStr)
                 {
                     ArcText = UTF8_TO_TCHAR(Def.text.c_str());
+                    ZoneNum = Def.zone;
                     break;
                 }
             }
+            if (AReclaimedFrontierHUD* Hud = GetRFHUD())
+            {
+                Hud->OpenArchiveInspectModal(
+                    FString::Printf(TEXT("旧世档案 · 第 %d 区 · %s"), ZoneNum, *Cand.ExtraLabel),
+                    ArcText);
+            }
             GM->SetLastToast(FString::Printf(TEXT("【%s】%s"), *Cand.ExtraLabel, *ArcText));
+            return;
+        }
+
+        case EInteractKind::WatchtowerRadio:
+        {
+            const auto Res = Session->RestoreWatchtowerSignal();
+            PlayFoley2D(SfxRadioStatic, 0.85f);
+            GM->SyncWorldImmediate();
+            if (Res.ok)
+            {
+                if (AReclaimedFrontierHUD* Hud = GetRFHUD())
+                {
+                    Hud->OpenArchiveInspectModal(
+                        TEXT("VHF 应急通讯记录 · 大停电前最后信标 [F05_RADIO_SIGNAL]"),
+                        TEXT("……滋滋……这里是大停电第零日 04:17 北岸森林中继站……\n"
+                             "休眠舱 14 号深层封存序列已进入自主苏醒倒计时。所有区域电网已离线，但高山谷底尚存洁净溪水与铁矿脉。\n"
+                             "若有人听到这段循环信号：跨越北方坍塌公路桥，那里仍有先遣哨所与锻炉……祝你们重建人间之火。"));
+                }
+                GM->SetLastToast(TEXT("瞭望塔 VHF 应急信号已恢复发射！（解锁里程碑 F05_RADIO_SIGNAL）"));
+            }
             return;
         }
 

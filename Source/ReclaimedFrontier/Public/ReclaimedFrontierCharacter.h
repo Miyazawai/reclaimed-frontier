@@ -66,6 +66,7 @@ private:
         BridgeGap,
         BridgeRelic,
         Archive,
+        WatchtowerRadio,
         GhostStructure,
         CampfireCook,
         FarmPlot,
@@ -126,6 +127,15 @@ private:
     UPROPERTY(VisibleAnywhere, Category="Audio")
     TObjectPtr<UAudioComponent> RainAudioComp;
 
+    UPROPERTY(VisibleAnywhere, Category="Audio")
+    TObjectPtr<UAudioComponent> DayAmbienceComp;
+
+    UPROPERTY(VisibleAnywhere, Category="Audio")
+    TObjectPtr<UAudioComponent> NightAmbienceComp;
+
+    UPROPERTY(VisibleAnywhere, Category="Audio")
+    TObjectPtr<UAudioComponent> MusicAudioComp;
+
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BuildGhostMID;
 
     UPROPERTY() TObjectPtr<UStaticMesh> HandsawAsset;
@@ -140,11 +150,23 @@ private:
     UPROPERTY() TObjectPtr<USoundBase> SfxRain;
     UPROPERTY() TObjectPtr<USoundBase> SfxFootDirt;
     UPROPERTY() TObjectPtr<USoundBase> SfxFootWater;
+    UPROPERTY() TObjectPtr<USoundBase> SfxFootWood;
+    UPROPERTY() TObjectPtr<USoundBase> SfxFootRock;
     UPROPERTY() TObjectPtr<USoundBase> SfxChop;
     UPROPERTY() TObjectPtr<USoundBase> SfxBuildSnap;
     UPROPERTY() TObjectPtr<USoundBase> SfxPaperRustle;
     UPROPERTY() TObjectPtr<USoundBase> SfxBowShoot;
     UPROPERTY() TObjectPtr<USoundBase> SfxWolfHowl;
+    UPROPERTY() TObjectPtr<USoundBase> SfxDayBirds;
+    UPROPERTY() TObjectPtr<USoundBase> SfxNightCrickets;
+    UPROPERTY() TObjectPtr<USoundBase> SfxRadioStatic;
+    UPROPERTY() TObjectPtr<USoundBase> MusMainMenu;
+    UPROPERTY() TObjectPtr<USoundBase> MusWatchtower;
+    UPROPERTY() TObjectPtr<USoundBase> MusStormNight;
+    UPROPERTY() TObjectPtr<USoundBase> MusDuskCamp;
+    TObjectPtr<USoundBase> ActiveMusicCue = nullptr;
+    bool bWasRaidActive = false;
+    float WolfAttackCooldownSec = 0.0f;
 
     TArray<FString> BuildBlueprints;
     int32 BuildIndex = 0;

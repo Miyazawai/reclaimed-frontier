@@ -110,6 +110,7 @@ public:
     static ReclaimedFrontier::WorldPosition UEToMeters(const FVector& PosCm);
 
     static FVector GetWatchtowerTopPosCm();
+    static FVector GetRadioConsolePosCm();
     static FVector GetBridgeGapPosCm();
     static FVector GetBridgeRelicPosCm();
 
@@ -398,6 +399,22 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> BandageRollMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> WoodChipMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> FelledLogMesh;
+
+    // Milestone 2 Micro-POI Hero Meshes (4A & 4B)
+    UPROPERTY() TObjectPtr<UStaticMesh> PoiHunterCabinMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PoiMineEntranceMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PoiDownedPylonMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PoiHeliWreckMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PoiBoneAltarMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> PoiRadioConsoleMesh;
+
+    UPROPERTY() TObjectPtr<UPointLightComponent> HeliBeaconLight;
+    UPROPERTY() TObjectPtr<UPointLightComponent> RadioBeaconLight;
+    UPROPERTY() TObjectPtr<USoundBase> ThunderSound;
+    float LightningTimerSec = 14.0f;
+    float LightningFlashRemaining = 0.0f;
+    float PendingThunderTimer = -1.0f;
+    bool bWorldRaining = false;
 
     // Loaded Master Materials & Material Instances + MPC
     UPROPERTY() TObjectPtr<UMaterialParameterCollection> WeatherMPC;

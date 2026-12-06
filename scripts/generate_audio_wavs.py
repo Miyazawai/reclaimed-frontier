@@ -173,6 +173,130 @@ def gen_short_sfx(rng: random.Random):
     write_wav_mono(OUT_DIR / "SFX_WolfHowl.wav", wolf)
 
 
+def gen_milestone2_soundscape(rng: random.Random):
+    # 1. Daytime Birds & Breeze Loop (8s seamless)
+    n_day = SR * 8
+    day = [0.0] * n_day
+    lp = 0.0
+    for i in range(n_day):
+        w = rng.uniform(-1.0, 1.0)
+        lp = 0.97 * lp + 0.03 * w
+        day[i] = lp * 0.22
+    for _ in range(18):
+        start = rng.randint(SR // 2, n_day - SR // 2)
+        f0 = rng.uniform(1950.0, 3400.0)
+        dur = int(SR * rng.uniform(0.08, 0.18))
+        for j in range(dur):
+            if start + j < n_day:
+                p = j / float(dur)
+                t = j / float(SR)
+                env = math.sin(math.pi * p) ** 1.5
+                f = f0 * (1.0 + 0.28 * math.sin(p * math.pi * 2.0))
+                day[start + j] += math.sin(2.0 * math.pi * f * t) * env * 0.14
+    write_wav_mono(OUT_DIR / "SFX_DayBirdsLoop.wav", crossfade_loop(day, 8820))
+
+    # 2. Night Crickets & Distant Owl Loop (8s seamless)
+    n_night = SR * 8
+    night = []
+    lp = 0.0
+    for i in range(n_night):
+        t = i / float(SR)
+        w = rng.uniform(-1.0, 1.0)
+        lp = 0.985 * lp + 0.015 * w
+        pulse = max(0.0, math.sin(2.0 * math.pi * 2.4 * t)) ** 4
+        chirp = math.sin(2.0 * math.pi * 4150.0 * t) * math.sin(2.0 * math.pi * 28.0 * t) * pulse * 0.065
+        night.append(lp * 0.25 + chirp)
+    for owl_start in (int(SR * 2.2), int(SR * 5.8)):
+        dur = int(SR * 0.45)
+        for j in range(dur):
+            if owl_start + j < n_night:
+                t = j / float(SR)
+                env = math.sin(math.pi * (j / float(dur)))
+                night[owl_start + j] += math.sin(2.0 * math.pi * (375.0 - 45.0 * (j / float(dur))) * t) * env * 0.16
+    write_wav_mono(OUT_DIR / "SFX_NightCricketsLoop.wav", crossfade_loop(night, 8820))
+
+    # 3. Wood & Rock Footsteps (4-surface audio fidelity)
+    n_ws = int(SR * 0.18)
+    wood_step = []
+    for i in range(n_ws):
+        t = i / float(SR)
+        env = math.exp(-i / (SR * 0.032))
+        body = math.sin(2.0 * math.pi * 135.0 * t) * 0.55 + math.sin(2.0 * math.pi * 285.0 * t) * 0.25
+        wood_step.append((body + rng.uniform(-0.12, 0.12) * math.exp(-i / (SR * 0.01))) * env * 0.65)
+    write_wav_mono(OUT_DIR / "SFX_FootstepWood.wav", wood_step)
+
+    rock_step = []
+    prev = 0.0
+    for i in range(n_ws):
+        w = rng.uniform(-1.0, 1.0)
+        hp = w - 0.55 * prev
+        prev = w
+        env = math.exp(-i / (SR * 0.028))
+        rock_step.append((hp * 0.6 + math.sin(2.0 * math.pi * 110.0 * (i / float(SR))) * 0.3) * env * 0.58)
+    write_wav_mono(OUT_DIR / "SFX_FootstepRock.wav", rock_step)
+
+    # 4. Rolling Thunderclap (3.6s)
+    n_th = int(SR * 3.6)
+    lp1 = lp2 = 0.0
+    thunder = []
+    for i in range(n_th):
+        t = i / float(SR)
+        crack = math.exp(-t * 9.0) * rng.uniform(-1.0, 1.0) * 0.85
+        rumble_in = rng.uniform(-1.0, 1.0) * (1.0 + 0.45 * math.sin(t * 7.5))
+        lp1 = 0.992 * lp1 + 0.008 * rumble_in
+        lp2 = 0.985 * lp2 + 0.015 * lp1
+        env = min(1.0, t / 0.04) * math.exp(-t * 0.85)
+        thunder.append((crack + lp2 * 14.0) * env * 0.55)
+    write_wav_mono(OUT_DIR / "SFX_ThunderClap.wav", thunder)
+
+    # 5. Water Splash, Arrow Impact, Skinning Knife & Emergency VHF Radio Static
+    n_spl = int(SR * 0.35)
+    lp = 0.0
+    spl = []
+    for i in range(n_spl):
+        w = rng.uniform(-1.0, 1.0)
+        lp = 0.65 * lp + 0.35 * w
+        env = math.exp(-i / (SR * 0.085))
+        spl.append((w - 0.3 * lp) * env * 0.52)
+    write_wav_mono(OUT_DIR / "SFX_WaterSplash.wav", spl)
+
+    n_arr = int(SR * 0.16)
+    arr = [math.sin(2.0 * math.pi * (210.0 - 90.0 * (i / float(n_arr))) * (i / float(SR))) * math.exp(-i / (SR * 0.025)) * 0.72 for i in range(n_arr)]
+    write_wav_mono(OUT_DIR / "SFX_ArrowImpact.wav", arr)
+
+    n_rad = int(SR * 1.4)
+    rad = []
+    for i in range(n_rad):
+        t = i / float(SR)
+        beep = 1.0 if int(t * 5.0) % 2 == 0 else 0.0
+        tone = math.sin(2.0 * math.pi * 880.0 * t) * beep * 0.18
+        rad.append((rng.uniform(-0.16, 0.16) + tone) * math.sin(math.pi * (i / float(n_rad))) ** 0.4)
+    write_wav_mono(OUT_DIR / "SFX_RadioStatic.wav", rad)
+
+    # 6. Four Restrained Minimalist Music Stems (14s seamless loops)
+    n_mus = SR * 14
+    def write_pad(fname, freqs, pulse_hz=0.14, pluck=False):
+        buf = []
+        for i in range(n_mus):
+            t = i / float(SR)
+            mod = 0.62 + 0.38 * math.sin(2.0 * math.pi * pulse_hz * t)
+            acc = 0.0
+            for idx, f in enumerate(freqs):
+                if pluck:
+                    note_t = (t - idx * 1.75) % 7.0
+                    env_p = math.exp(-note_t * 1.2) if note_t >= 0 else 0.0
+                    acc += (math.sin(2.0 * math.pi * f * t) + 0.35 * math.sin(4.0 * math.pi * f * t)) * env_p * 0.22
+                else:
+                    acc += math.sin(2.0 * math.pi * f * t * (1.0 + 0.002 * math.sin(t * 2.5))) * (0.20 / (idx + 1))
+            buf.append(acc * mod * 0.75)
+        write_wav_mono(OUT_DIR / fname, crossfade_loop(buf, 17640))
+
+    write_pad("MUS_MainMenu_Strings.wav", [110.0, 164.81, 220.0, 261.63], pulse_hz=0.09, pluck=False)
+    write_pad("MUS_Watchtower_Swell.wav", [146.83, 220.0, 293.66, 369.99], pulse_hz=0.12, pluck=False)
+    write_pad("MUS_StormNight_Pulse.wav", [73.42, 110.0, 116.54, 146.83], pulse_hz=0.28, pluck=False)
+    write_pad("MUS_DuskCamp_Guitar.wav", [196.0, 246.94, 293.66, 392.0], pulse_hz=0.15, pluck=True)
+
+
 def main():
     rng = random.Random(20261206)
     gen_forest_wind(rng)
@@ -180,7 +304,8 @@ def main():
     gen_rain_loop(rng)
     gen_campfire_crackle(rng)
     gen_short_sfx(rng)
-    print(f"Generated 11 studio WAV audio files in {OUT_DIR}")
+    gen_milestone2_soundscape(rng)
+    print(f"Generated 23 studio WAV audio files in {OUT_DIR}")
 
 
 if __name__ == "__main__":

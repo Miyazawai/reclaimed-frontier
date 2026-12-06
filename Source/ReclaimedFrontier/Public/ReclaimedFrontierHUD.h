@@ -49,6 +49,11 @@ struct FRFHudSnapshot
     FText MapLegendText;
     FText JournalAndArchivesText;
     FText GraphicsSummaryText;
+    FText SaveSlotText;
+    FText ArchiveModalTitle;
+    FText ArchiveModalBody;
+    FText DeathChronicleTitle;
+    FText DeathChronicleBody;
 
     float HealthFrac = 1.0f;
     float StaminaFrac = 1.0f;
@@ -76,6 +81,9 @@ struct FRFHudSnapshot
     bool bShowJournal = false;
     bool bShowInventory = false;
     bool bShowQuickWheel = false;
+    bool bShowArchiveModal = false;
+    bool bShowDeathSummary = false;
+    bool bNightRaidActive = false;
     bool bShowDebug = false;
     bool bHasCheckpoint = false;
 
@@ -107,8 +115,11 @@ public:
     void ToggleInventoryOverlay();
     void SetQuickWheelOpen(bool bOpen);
     void ToggleDebugOverlay();
+    void OpenArchiveInspectModal(const FString& Title, const FString& Body);
+    void CloseArchiveInspectModal();
+    void CloseDeathSummaryModal(bool bStartNew);
     bool ShouldBlockLookInput() const;
-    void ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap, bool bInInventory = false);
+    void ForceShowcaseState(bool bInMainMenu, bool bInHud, bool bInMap, bool bInInventory = false, bool bInArchiveModal = false);
 
     // Button handlers called from Slate
     void OnClickInventorySlot(int32 SlotIdx);
@@ -118,6 +129,7 @@ public:
     void OnClickStartStandard();
     void OnClickStartIronman();
     void OnClickContinue();
+    void OnClickCycleSaveSlot();
     void OnClickResume();
     void OnClickSaveGame();
     void OnClickReturnMainMenu();
@@ -125,6 +137,9 @@ public:
     void OnClickCycleQuality();
     void OnClickCycleFps();
     void OnClickCycleResolution();
+    void OnClickAdjustFov(float Delta);
+    void OnClickAdjustSensitivity(float Delta);
+    void OnClickAdjustVolume(int32 Channel, float Delta);
     void OnClickQuitGame();
 
     const FRFHudSnapshot& GetSnapshot() const { return Snapshot; }
@@ -159,12 +174,18 @@ private:
     bool bShowJournal = false;
     bool bShowInventory = false;
     bool bShowQuickWheel = false;
+    bool bShowArchiveModal = false;
+    bool bShowDeathSummary = false;
     bool bShowSettings = false;
     bool bShowDebug = false;
     bool bShowcaseOverride = false;
     bool bShowcaseMainMenu = false;
     bool bShowcaseHud = false;
     int32 CraftCategoryIdx = 0;
+    FString ArchiveTitleStr;
+    FString ArchiveBodyStr;
+    FString DeathTitleStr;
+    FString DeathBodyStr;
 
     int32 QualityLevel = 2; // High by default
     int32 FpsCap = 60;

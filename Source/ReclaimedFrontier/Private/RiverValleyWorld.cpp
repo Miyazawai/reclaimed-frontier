@@ -205,6 +205,20 @@ ARiverValleyWorld::ARiverValleyWorld()
     WatchtowerLanternLight->SetAttenuationRadius(1800.0f);
     WatchtowerLanternLight->SetCastShadows(false);
 
+    HeliBeaconLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("HeliBeaconLight"));
+    HeliBeaconLight->SetupAttachment(RootScene);
+    HeliBeaconLight->SetLightColor(FLinearColor(1.0f, 0.35f, 0.14f));
+    HeliBeaconLight->SetIntensity(3200.0f);
+    HeliBeaconLight->SetAttenuationRadius(1400.0f);
+    HeliBeaconLight->SetCastShadows(false);
+
+    RadioBeaconLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("RadioBeaconLight"));
+    RadioBeaconLight->SetupAttachment(RootScene);
+    RadioBeaconLight->SetLightColor(FLinearColor(1.0f, 0.55f, 0.12f));
+    RadioBeaconLight->SetIntensity(2400.0f);
+    RadioBeaconLight->SetAttenuationRadius(900.0f);
+    RadioBeaconLight->SetCastShadows(false);
+
     RainAnchorRoot = CreateDefaultSubobject<USceneComponent>(TEXT("RainAnchorRoot"));
     RainAnchorRoot->SetupAttachment(RootScene);
     RainAnchorRoot->SetVisibility(false, true);
@@ -281,6 +295,41 @@ void ARiverValleyWorld::Tick(float DeltaSeconds)
                 RainStreakPlanes[i]->SetRelativeLocation(Rel);
             }
         }
+    }
+
+    // 4C Thunderstorm lightning flash + delayed rolling thunderclap
+    if (bWorldRaining)
+    {
+        LightningTimerSec -= DeltaSeconds;
+        if (LightningTimerSec <= 0.0f)
+        {
+            LightningTimerSec = FMath::FRandRange(15.0f, 26.0f);
+            LightningFlashRemaining = 0.20f;
+            PendingThunderTimer = FMath::FRandRange(1.2f, 2.5f);
+        }
+    }
+    if (LightningFlashRemaining > 0.0f)
+    {
+        LightningFlashRemaining -= DeltaSeconds;
+        if (SunLight)
+        {
+            SunLight->SetIntensity(32.0f);
+            SunLight->SetLightColor(FLinearColor(0.75f, 0.88f, 1.0f));
+        }
+        if (SkyLight) SkyLight->SetIntensity(3.4f);
+    }
+    if (PendingThunderTimer >= 0.0f)
+    {
+        PendingThunderTimer -= DeltaSeconds;
+        if (PendingThunderTimer < 0.0f && ThunderSound && IsAudioAllowed())
+        {
+            UGameplayStatics::PlaySound2D(this, ThunderSound, 0.75f);
+        }
+    }
+    if (HeliBeaconLight)
+    {
+        const float Blink = (FMath::Fmod(VisualTimeAccum, 2.2f) < 0.35f) ? 4200.0f : 350.0f;
+        HeliBeaconLight->SetIntensity(Blink);
     }
 
     // 1A: Node chop shake & felled-tree collapse animation
@@ -624,6 +673,11 @@ FVector ARiverValleyWorld::GetWatchtowerTopPosCm()
     return FVector(-16000.0f, -6000.0f, (GroundM + 10.6f) * 100.0f);
 }
 
+FVector ARiverValleyWorld::GetRadioConsolePosCm()
+{
+    return GetWatchtowerTopPosCm() + FVector(-20.0f, 25.0f, 35.0f);
+}
+
 FVector ARiverValleyWorld::GetBridgeGapPosCm()
 {
     return FVector(0.0f, 3000.0f, 450.0f);
@@ -765,6 +819,14 @@ void ARiverValleyWorld::LoadAssets()
     BandageRollMesh           = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_BandageRoll/SM_BandageRoll/StaticMeshes/SM_BandageRoll.SM_BandageRoll"));
     WoodChipMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_WoodChip/SM_WoodChip/StaticMeshes/SM_WoodChip.SM_WoodChip"));
     FelledLogMesh             = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_FelledLog/SM_FelledLog/StaticMeshes/SM_FelledLog.SM_FelledLog"));
+
+    PoiHunterCabinMesh        = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_POI_HunterCabin/SM_POI_HunterCabin/StaticMeshes/SM_POI_HunterCabin.SM_POI_HunterCabin"));
+    PoiMineEntranceMesh       = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_POI_MineEntrance/SM_POI_MineEntrance/StaticMeshes/SM_POI_MineEntrance.SM_POI_MineEntrance"));
+    PoiDownedPylonMesh        = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_POI_DownedPylon/SM_POI_DownedPylon/StaticMeshes/SM_POI_DownedPylon.SM_POI_DownedPylon"));
+    PoiHeliWreckMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_POI_HeliWreck/SM_POI_HeliWreck/StaticMeshes/SM_POI_HeliWreck.SM_POI_HeliWreck"));
+    PoiBoneAltarMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_POI_BoneAltar/SM_POI_BoneAltar/StaticMeshes/SM_POI_BoneAltar.SM_POI_BoneAltar"));
+    PoiRadioConsoleMesh       = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_POI_RadioConsole/SM_POI_RadioConsole/StaticMeshes/SM_POI_RadioConsole.SM_POI_RadioConsole"));
+    ThunderSound              = SafeLoadAsset<USoundBase>(TEXT("/Game/Assets/Audio/SFX_ThunderClap.SFX_ThunderClap"));
 
     MI_MeatRaw                = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/Custom/MI_MeatRaw.MI_MeatRaw"));
     MI_MeatCooked             = SafeLoadAsset<UMaterialInterface>(TEXT("/Game/Assets/Materials/Custom/MI_MeatCooked.MI_MeatCooked"));
@@ -1102,6 +1164,15 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         if (FMath::Abs(Xm) < 7.2f && Ym > -48.0f && Ym < 194.0f) return true;
         if (FMath::Sqrt((Xm - 24.0f) * (Xm - 24.0f) + (Ym - 181.0f) * (Ym - 181.0f)) < 10.2f) return true;
         if (FMath::Sqrt((Xm - 18.5f) * (Xm - 18.5f) + (Ym - 169.0f) * (Ym - 169.0f)) < 5.5f) return true;
+        // 4A 8 Wilderness Micro-POI pockets
+        if (FMath::Sqrt((Xm + 88.0f) * (Xm + 88.0f) + (Ym + 145.0f) * (Ym + 145.0f)) < 7.5f) return true;
+        if (FMath::Sqrt((Xm - 118.0f) * (Xm - 118.0f) + (Ym - 215.0f) * (Ym - 215.0f)) < 8.0f) return true;
+        if (FMath::Sqrt((Xm + 125.0f) * (Xm + 125.0f) + (Ym - 14.0f) * (Ym - 14.0f)) < 8.5f) return true;
+        if (FMath::Sqrt((Xm - 92.0f) * (Xm - 92.0f) + (Ym + 110.0f) * (Ym + 110.0f)) < 8.5f) return true;
+        if (FMath::Sqrt((Xm + 95.0f) * (Xm + 95.0f) + (Ym - 140.0f) * (Ym - 140.0f)) < 14.5f) return true;
+        if (FMath::Sqrt((Xm + 87.0f) * (Xm + 87.0f) + (Ym - 134.5f) * (Ym - 134.5f)) < 6.5f) return true;
+        if (FMath::Sqrt((Xm - 135.0f) * (Xm - 135.0f) + (Ym + 30.0f) * (Ym + 30.0f)) < 6.5f) return true;
+        if (FMath::Sqrt((Xm - 145.0f) * (Xm - 145.0f) + (Ym - 115.0f) * (Ym - 115.0f)) < 6.5f) return true;
         return false;
     };
 
@@ -1435,6 +1506,106 @@ void ARiverValleyWorld::BuildLandmarksAndArchives()
         UStaticMeshComponent* Comp = SpawnMeshCentered(AmmoBoxMesh, Spot.PosCm, FVector(1.35f), FRotator(0.0f, 35.0f, 0.0f), ArchiveMat, false);
         ArchiveBeacons.Add({ Spot.Id, Spot.Label, Spot.PosCm, Comp });
     }
+
+    // =========================================================================
+    // 5. MILESTONE 2 NINE WILDERNESS MICRO-POIs (4A & 4B) + HILLSIDE ROCK BLENDING (6A)
+    // =========================================================================
+    // 6A Cliff crags flanking Cryo-Vault hillside
+    if (RockFace01Mesh)
+    {
+        SpawnMeshCentered(RockFace01Mesh, FVector(-720.0f, -21150.0f, VaultZ - 65.0f), FVector(1.05f, 1.05f, 0.85f), FRotator(0.0f, 52.0f, 0.0f), nullptr, true);
+        SpawnMeshCentered(RockFace01Mesh, FVector( 740.0f, -21120.0f, VaultZ - 65.0f), FVector(1.05f, 1.05f, 0.85f), FRotator(0.0f, 128.0f, 0.0f), nullptr, true);
+    }
+
+    // 4A.1 Abandoned Hunter Cabin (-88m, -145m)
+    const float CabinZ = GetValleyHeightMeters(-88.0f, -145.0f) * 100.0f;
+    if (PoiHunterCabinMesh)
+    {
+        SpawnMeshPart(PoiHunterCabinMesh, FVector(-8800.0f, -14500.0f, CabinZ - 10.0f), FVector(1.0f), FRotator(0.0f, 32.0f, 0.0f), nullptr, true);
+        SpawnMeshCentered(StoneFirePitMesh, FVector(-8450.0f, -14180.0f, CabinZ), FVector(0.95f), FRotator::ZeroRotator, nullptr, false);
+        SpawnMeshCentered(MilitaryCrateMesh, FVector(-8620.0f, -14350.0f, CabinZ), FVector(1.1f), FRotator(0.0f, 15.0f, 0.0f), nullptr, true);
+        SpawnMeshCentered(LanternMesh, FVector(-8620.0f, -14350.0f, CabinZ + 28.0f), FVector(1.2f), FRotator::ZeroRotator, nullptr, false);
+    }
+
+    // 4A.2 Collapsed Iron Mine Cave (118m, 215m)
+    const float MineZ = GetValleyHeightMeters(118.0f, 215.0f) * 100.0f;
+    if (PoiMineEntranceMesh)
+    {
+        SpawnMeshPart(PoiMineEntranceMesh, FVector(11800.0f, 21500.0f, MineZ - 14.0f), FVector(1.05f), FRotator(0.0f, -140.0f, 0.0f), nullptr, true);
+        SpawnMeshCentered(LanternMesh, FVector(11680.0f, 21320.0f, MineZ + 12.0f), FVector(1.3f), FRotator::ZeroRotator, nullptr, false);
+    }
+
+    // 4A.3 Stepped Waterfall Pool & Cascades (-125m, 14m)
+    if (RockFace02Mesh)
+    {
+        SpawnMeshCentered(RockFace02Mesh, FVector(-12500.0f, 1650.0f, 80.0f), FVector(0.65f, 0.72f, 0.62f), FRotator(0.0f, -95.0f, 0.0f), nullptr, true);
+        SpawnMeshCentered(RockFace01Mesh ? RockFace01Mesh.Get() : BoulderMesh.Get(), FVector(-12950.0f, 1180.0f, -20.0f), FVector(0.75f), FRotator(0.0f, -45.0f, 0.0f), nullptr, true);
+        if (PlaneMesh && WaterMat)
+        {
+            UStaticMeshComponent* Fall1 = SpawnMeshPart(PlaneMesh, FVector(-12500.0f, 1280.0f, 160.0f), FVector(2.8f, 1.4f, 1.0f), FRotator(-65.0f, -90.0f, 0.0f), WaterMat, false);
+            if (Fall1) Fall1->SetCastShadow(false);
+        }
+        if (CreekSound && IsAudioAllowed())
+        {
+            UAudioComponent* FallAudio = NewObject<UAudioComponent>(this, NAME_None);
+            if (FallAudio)
+            {
+                FallAudio->SetSound(CreekSound);
+                FallAudio->SetWorldLocation(FVector(-12500.0f, 1300.0f, 80.0f));
+                FallAudio->SetVolumeMultiplier(0.75f);
+                FallAudio->bOverrideAttenuation = true;
+                FallAudio->AttenuationOverrides.FalloffDistance = 3600.0f;
+                FallAudio->RegisterComponent();
+                FallAudio->AttachToComponent(RootScene, FAttachmentTransformRules::KeepWorldTransform);
+                FallAudio->Play();
+                CreekAudioComps.Add(FallAudio);
+            }
+        }
+    }
+
+    // 4A.4 Downed High-Voltage Transmission Pylon (92m, -110m)
+    if (PoiDownedPylonMesh)
+    {
+        const float PylonZ = GetValleyHeightMeters(92.0f, -110.0f) * 100.0f;
+        SpawnMeshPart(PoiDownedPylonMesh, FVector(9200.0f, -11000.0f, PylonZ - 12.0f), FVector(1.0f), FRotator(0.0f, 128.0f, 0.0f), nullptr, true);
+        SpawnMeshCentered(PowerBoxMesh, FVector(9450.0f, -10850.0f, PylonZ), FVector(1.2f), FRotator(15.0f, 40.0f, 0.0f), nullptr, false);
+    }
+
+    // 4A.5 Crashed Rescue Helicopter Wreckage (-95m, 140m)
+    const float HeliZ = GetValleyHeightMeters(-95.0f, 140.0f) * 100.0f;
+    if (PoiHeliWreckMesh)
+    {
+        SpawnMeshPart(PoiHeliWreckMesh, FVector(-9500.0f, 14000.0f, HeliZ - 8.0f), FVector(1.0f), FRotator(-6.0f, -28.0f, 8.0f), nullptr, true);
+        SpawnMeshCentered(MedicalBoxMesh, FVector(-9240.0f, 13840.0f, HeliZ), FVector(1.2f), FRotator(0.0f, 35.0f, 0.0f), nullptr, false);
+        SpawnMeshCentered(AmmoBoxMesh, FVector(-9720.0f, 14180.0f, HeliZ), FVector(1.3f), FRotator(0.0f, -45.0f, 0.0f), nullptr, false);
+        if (HeliBeaconLight) HeliBeaconLight->SetWorldLocation(FVector(-9460.0f, 14020.0f, HeliZ + 185.0f));
+    }
+
+    // 4A.6 Forest Bone Altar / Antler Cairn (135m, -30m)
+    if (PoiBoneAltarMesh)
+    {
+        const float AltarZ = GetValleyHeightMeters(135.0f, -30.0f) * 100.0f;
+        SpawnMeshPart(PoiBoneAltarMesh, FVector(13500.0f, -3000.0f, AltarZ - 6.0f), FVector(1.05f), FRotator(0.0f, -155.0f, 0.0f), nullptr, true);
+    }
+
+    // 4A.7 Submerged Forest Jeep in Shallow Creek Bar (68m, -8m)
+    SpawnCoveredCar(FVector(6800.0f, 1020.0f, -42.0f), FRotator(-11.0f, 52.0f, 8.0f));
+
+    // 4A.8 Cliff Overlook Scout Lean-To Camp (145m, 115m)
+    if (CustomLeanToMesh)
+    {
+        const float OverZ = GetValleyHeightMeters(145.0f, 115.0f) * 100.0f;
+        SpawnMeshPart(CustomLeanToMesh, FVector(14500.0f, 11500.0f, OverZ - 6.0f), FVector(1.0f), FRotator(0.0f, -135.0f, 0.0f), nullptr, true);
+        SpawnMeshCentered(LanternMesh, FVector(14420.0f, 11420.0f, OverZ + 4.0f), FVector(1.2f), FRotator::ZeroRotator, nullptr, false);
+    }
+
+    // 4A.9 / 4B Watchtower Emergency VHF Radio Console on top deck
+    if (PoiRadioConsoleMesh)
+    {
+        const FVector ConsolePos = FVector(-16020.0f, -5975.0f, DeckZ + 4.0f);
+        SpawnMeshPart(PoiRadioConsoleMesh, ConsolePos, FVector(0.92f), FRotator(0.0f, 15.0f, 0.0f), nullptr, true);
+        if (RadioBeaconLight) RadioBeaconLight->SetWorldLocation(ConsolePos + FVector(15.0f, 0.0f, 105.0f));
+    }
 }
 
 void ARiverValleyWorld::BuildRainRig()
@@ -1574,7 +1745,16 @@ void ARiverValleyWorld::UpdateAtmosphere(const ReclaimedFrontier::SurvivalSessio
     {
         SkyAtmosphere->SetMultiScatteringFactor(AtmoMultiScatter);
     }
-    if (SunLight)
+    if (RadioBeaconLight)
+    {
+        RadioBeaconLight->SetLightColor(Session.IsWatchtowerSignalRestored()
+            ? FLinearColor(0.24f, 0.96f, 0.45f)
+            : FLinearColor(1.0f, 0.55f, 0.12f));
+        RadioBeaconLight->SetIntensity(Session.IsWatchtowerSignalRestored() ? 3800.0f : 1800.0f);
+    }
+    bWorldRaining = (Session.GetWeather() == ReclaimedFrontier::WeatherType::Rain);
+
+    if (SunLight && LightningFlashRemaining <= 0.0f)
     {
         SunLight->SetRelativeRotation(FRotator(SunPitch, SunYaw, 0.0f));
         SunLight->SetIntensity(Intensity);

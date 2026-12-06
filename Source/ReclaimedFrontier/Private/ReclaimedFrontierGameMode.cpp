@@ -27,6 +27,7 @@ AReclaimedFrontierGameMode::AReclaimedFrontierGameMode()
 void AReclaimedFrontierGameMode::BeginPlay()
 {
     Super::BeginPlay();
+    LoadUserSettingsFromDisk();
 
     const FString DataDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Data"));
     std::string LoadErr;
@@ -59,6 +60,8 @@ void AReclaimedFrontierGameMode::InitializeStandardSession(bool bIronman)
     Session = MakeUnique<ReclaimedFrontier::SurvivalSession>(Registry);
     Session->WakeFromCryoVault(bIronman);
     LastKnownEpoch = Session->GetStateEpoch();
+    LastKnownDeathCount = Session->GetStats().deathCount;
+    bPendingDeathChronicle = false;
 
     Session->AddItem("mat_stick", 8);
     Session->AddItem("mat_stone", 6);
@@ -152,10 +155,38 @@ void AReclaimedFrontierGameMode::ReturnToMainMenu()
     ApplyInputModeForUiState();
 }
 
+void AReclaimedFrontierGameMode::SetActiveSaveSlot(int32 SlotIdx)
+{
+    ActiveSaveSlot = FMath::Clamp(SlotIdx, 1, 3);
+}
+
+static FString GetSlotFilePath(int32 SlotIdx)
+{
+    return FPaths::ProjectSavedDir() / FString::Printf(TEXT("Checkpoints/slot_%d.json"), FMath::Clamp(SlotIdx, 1, 3));
+}
+
+bool AReclaimedFrontierGameMode::HasSlotSaveOnDisk(int32 SlotIdx) const
+{
+    return FPaths::FileExists(GetSlotFilePath(SlotIdx)) || (SlotIdx == 1 && FPaths::FileExists(FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json")));
+}
+
+FString AReclaimedFrontierGameMode::GetSaveSlotSummary(int32 SlotIdx) const
+{
+    const FString Path = FPaths::FileExists(GetSlotFilePath(SlotIdx))
+        ? GetSlotFilePath(SlotIdx)
+        : ((SlotIdx == 1) ? (FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json")) : FString());
+    if (Path.IsEmpty() || !FPaths::FileExists(Path))
+    {
+        return FString::Printf(TEXT("槽位 %d · 空存档"), SlotIdx);
+    }
+    const FDateTime Stamp = IFileManager::Get().GetTimeStamp(*Path);
+    return FString::Printf(TEXT("槽位 %d · %02d-%02d %02d:%02d"),
+        SlotIdx, Stamp.GetMonth(), Stamp.GetDay(), Stamp.GetHour(), Stamp.GetMinute());
+}
+
 bool AReclaimedFrontierGameMode::HasCheckpointOnDisk() const
 {
-    const FString SavePath = FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json");
-    return FPaths::FileExists(SavePath);
+    return HasSlotSaveOnDisk(ActiveSaveSlot) || FPaths::FileExists(FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json"));
 }
 
 void AReclaimedFrontierGameMode::Tick(float DeltaSeconds)
@@ -369,7 +400,13 @@ void AReclaimedFrontierGameMode::InitShowcaseSequence()
         // 8. Milestone 1 Articulated Deer Grazing & South Campfire Roast Rack
         { TEXT("08_wildlife_roast_action.png"),
           FVector(430.0f, -19050.0f, VaultZ + 115.0f), FRotator(-6.0f, -162.0f, 0.0f),
-          ReclaimedFrontier::WeatherType::Clear, 2.0f, false, true, false, false }
+          ReclaimedFrontier::WeatherType::Clear, 2.0f, false, true, false, false },
+
+        // 9. Milestone 2 Wilderness Micro-POI: Crashed Rescue Helicopter & Mossy Woodland Clearing
+        { TEXT("09_wilderness_pois.png"),
+          FVector(-8720.0f, 13480.0f, ARiverValleyWorld::GetValleyHeightMeters(-95.0f, 140.0f) * 100.0f + 245.0f),
+          FRotator(-12.0f, 147.0f, 0.0f),
+          ReclaimedFrontier::WeatherType::Clear, 0.0f, false, true, false, false }
     };
 
     ShowcaseIndex = 0;
@@ -450,6 +487,13 @@ void AReclaimedFrontierGameMode::TickShowcaseSequence()
 void AReclaimedFrontierGameMode::SyncPawnIfEpochChanged()
 {
     if (!Session) return;
+    if (Session->GetStats().deathCount > LastKnownDeathCount)
+    {
+        LastKnownDeathCount = Session->GetStats().deathCount;
+        bPendingDeathChronicle = true;
+        bPendingDeathPermadeath = Session->IsPermadeath();
+        PendingDeathCause = Session->GetAwakener().afflictions.empty() ? TEXT("高处坠落 / 失血或力竭倒下") : TEXT("寒冷失温 / 伤重昏厥");
+    }
     if (Session->GetStateEpoch() == LastKnownEpoch) return;
 
     LastKnownEpoch = Session->GetStateEpoch();
@@ -473,7 +517,18 @@ void AReclaimedFrontierGameMode::SyncWorldImmediate()
 
 bool AReclaimedFrontierGameMode::SaveCheckpointToDisk()
 {
+    return SaveCheckpointToSlot(ActiveSaveSlot);
+}
+
+bool AReclaimedFrontierGameMode::LoadCheckpointFromDisk()
+{
+    return LoadCheckpointFromSlot(ActiveSaveSlot);
+}
+
+bool AReclaimedFrontierGameMode::SaveCheckpointToSlot(int32 SlotIdx)
+{
     if (!Session) return false;
+    ActiveSaveSlot = FMath::Clamp(SlotIdx, 1, 3);
     std::string OutJson;
     const ReclaimedFrontier::ActionResult Res = Session->RestAndSaveCheckpoint(&OutJson);
     if (!Res.ok)
@@ -482,25 +537,33 @@ bool AReclaimedFrontierGameMode::SaveCheckpointToDisk()
         return false;
     }
 
-    const FString SavePath = FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json");
-    IFileManager::Get().MakeDirectory(*FPaths::GetPath(SavePath), true);
-    if (!FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(OutJson.c_str()), *SavePath))
+    const FString SaveStr = UTF8_TO_TCHAR(OutJson.c_str());
+    const FString SlotPath = GetSlotFilePath(ActiveSaveSlot);
+    const FString LatestPath = FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json");
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(SlotPath), true);
+    if (!FFileHelper::SaveStringToFile(SaveStr, *SlotPath))
     {
-        LastToast = TEXT("写入本地存档文件失败，请检查磁盘权限");
+        LastToast = TEXT("写入本地存档槽位失败");
         return false;
     }
-    LastToast = TEXT("休整完成，已保存至庇护所检查点 (latest.json)");
+    FFileHelper::SaveStringToFile(SaveStr, *LatestPath);
+    LastToast = FString::Printf(TEXT("休整完成，已保存至存档槽位 %d"), ActiveSaveSlot);
     return true;
 }
 
-bool AReclaimedFrontierGameMode::LoadCheckpointFromDisk()
+bool AReclaimedFrontierGameMode::LoadCheckpointFromSlot(int32 SlotIdx)
 {
     if (!Session) return false;
-    const FString SavePath = FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json");
+    ActiveSaveSlot = FMath::Clamp(SlotIdx, 1, 3);
+    FString SavePath = GetSlotFilePath(ActiveSaveSlot);
+    if (!FPaths::FileExists(SavePath) && ActiveSaveSlot == 1)
+    {
+        SavePath = FPaths::ProjectSavedDir() / TEXT("Checkpoints/latest.json");
+    }
     FString JsonContent;
     if (!FFileHelper::LoadFileToString(JsonContent, *SavePath))
     {
-        LastToast = TEXT("未找到本地庇护所存档");
+        LastToast = FString::Printf(TEXT("槽位 %d 暂无本地存档"), ActiveSaveSlot);
         return false;
     }
 
@@ -514,9 +577,51 @@ bool AReclaimedFrontierGameMode::LoadCheckpointFromDisk()
 
     *Session = MoveTemp(Loaded);
     LastKnownEpoch = -1;
+    LastKnownDeathCount = Session->GetStats().deathCount;
+    bPendingDeathChronicle = false;
     SyncWorldImmediate();
-    LastToast = TEXT("已恢复至上次庇护所休整存档");
+    LastToast = FString::Printf(TEXT("已从槽位 %d 恢复庇护所检查点"), ActiveSaveSlot);
     return true;
+}
+
+bool AReclaimedFrontierGameMode::ConsumeDeathChronicleTrigger(bool& bOutPermadeath, FString& OutCause)
+{
+    if (!bPendingDeathChronicle) return false;
+    bPendingDeathChronicle = false;
+    bOutPermadeath = bPendingDeathPermadeath;
+    OutCause = PendingDeathCause;
+    return true;
+}
+
+void AReclaimedFrontierGameMode::SaveUserSettingsToDisk()
+{
+    const FString Path = FPaths::ProjectSavedDir() / TEXT("Config/rf_settings.cfg");
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+    const FString Body = FString::Printf(TEXT("%.1f %.2f %.2f %.2f %.2f %d %d %d"),
+        UserSettings.FovDeg, UserSettings.MouseSensitivity, UserSettings.MasterVolume,
+        UserSettings.SfxVolume, UserSettings.AmbientMusicVolume, UserSettings.QualityLevel,
+        UserSettings.FpsCap, UserSettings.ResIndex);
+    FFileHelper::SaveStringToFile(Body, *Path);
+}
+
+void AReclaimedFrontierGameMode::LoadUserSettingsFromDisk()
+{
+    const FString Path = FPaths::ProjectSavedDir() / TEXT("Config/rf_settings.cfg");
+    FString Body;
+    if (!FFileHelper::LoadFileToString(Body, *Path)) return;
+    TArray<FString> Parts;
+    Body.ParseIntoArrayWS(Parts);
+    if (Parts.Num() >= 8)
+    {
+        UserSettings.FovDeg = FMath::Clamp(FCString::Atof(*Parts[0]), 75.0f, 105.0f);
+        UserSettings.MouseSensitivity = FMath::Clamp(FCString::Atof(*Parts[1]), 0.4f, 2.0f);
+        UserSettings.MasterVolume = FMath::Clamp(FCString::Atof(*Parts[2]), 0.0f, 1.0f);
+        UserSettings.SfxVolume = FMath::Clamp(FCString::Atof(*Parts[3]), 0.0f, 1.0f);
+        UserSettings.AmbientMusicVolume = FMath::Clamp(FCString::Atof(*Parts[4]), 0.0f, 1.0f);
+        UserSettings.QualityLevel = FMath::Clamp(FCString::Atoi(*Parts[5]), 0, 3);
+        UserSettings.FpsCap = FMath::Clamp(FCString::Atoi(*Parts[6]), 30, 120);
+        UserSettings.ResIndex = FMath::Clamp(FCString::Atoi(*Parts[7]), 0, 1);
+    }
 }
 
 void AReclaimedFrontierGameMode::CycleWeather()
