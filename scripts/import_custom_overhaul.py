@@ -73,12 +73,40 @@ def import_ui_updates():
         "T_UI_Divider.png",
         "T_UI_CoreBack.png",
         "T_UI_Icon_MapPin.png",
-        "T_UI_Item_CookedMeat.png",
-        "T_UI_Item_Berry.png",
-        "T_UI_Item_Water.png",
+        "T_UI_PanelGradient.png",
+        "T_UI_PromptGradient.png",
+        "T_UI_TacticalCard.png",
+        "T_UI_MinimapFrame.png",
+        "T_UI_SlotFrame.png",
+        "T_UI_SlotSelected.png",
+        # All 27 photorealistic 3A survival item icons
+        "T_UI_Item_Arrow.png",
         "T_UI_Item_Bandage.png",
+        "T_UI_Item_Berry.png",
+        "T_UI_Item_Bone.png",
+        "T_UI_Item_Bow.png",
+        "T_UI_Item_Campfire.png",
+        "T_UI_Item_CookedMeat.png",
+        "T_UI_Item_FireDrill.png",
+        "T_UI_Item_Herb.png",
+        "T_UI_Item_IronAxe.png",
+        "T_UI_Item_IronIngot.png",
+        "T_UI_Item_IronOre.png",
+        "T_UI_Item_Leather.png",
+        "T_UI_Item_Log.png",
+        "T_UI_Item_Pack.png",
+        "T_UI_Item_RawMeat.png",
+        "T_UI_Item_Rope.png",
+        "T_UI_Item_Spear.png",
         "T_UI_Item_Splint.png",
         "T_UI_Item_Stew.png",
+        "T_UI_Item_Stick.png",
+        "T_UI_Item_Stone.png",
+        "T_UI_Item_StoneAxe.png",
+        "T_UI_Item_Tarp.png",
+        "T_UI_Item_Torch.png",
+        "T_UI_Item_Vine.png",
+        "T_UI_Item_Water.png",
     ]
     srcs = [os.path.join(RAW_UI, f) for f in files if os.path.exists(os.path.join(RAW_UI, f))]
     import_files(srcs, UI_DIR)
@@ -92,6 +120,25 @@ def import_ui_updates():
             tex.set_editor_property("srgb", True)
             eal.save_asset(asset_path, only_if_is_dirty=False)
             log(f"Configured UI texture: {asset_path}")
+
+    # Also import VFX foam + neutral weathered concrete diffuse into /Game/Assets/Textures
+    foam_src = os.path.join(RAW_UI, "T_WaterFoam.png")
+    if os.path.exists(foam_src):
+        import_files([foam_src], "/Game/Assets/Textures/VFX")
+        foam_tex = load_tex("/Game/Assets/Textures/VFX/T_WaterFoam")
+        if foam_tex:
+            foam_tex.set_editor_property("srgb", True)
+            eal.save_asset("/Game/Assets/Textures/VFX/T_WaterFoam", only_if_is_dirty=False)
+            log("Configured /Game/Assets/Textures/VFX/T_WaterFoam")
+    conc_src = os.path.join(RAW_UI, "T_WeatheredConcrete_D.png")
+    if os.path.exists(conc_src):
+        import_files([conc_src], "/Game/Assets/Textures")
+        conc_tex = load_tex("/Game/Assets/Textures/T_WeatheredConcrete_D")
+        if conc_tex:
+            conc_tex.set_editor_property("srgb", True)
+            eal.save_asset("/Game/Assets/Textures/T_WeatheredConcrete_D", only_if_is_dirty=False)
+            TEX_BY_NAME["t_weatheredconcrete_d"] = "/Game/Assets/Textures/T_WeatheredConcrete_D"
+            log("Configured /Game/Assets/Textures/T_WeatheredConcrete_D")
 
 
 # ---------------------------------------------------------------------------
@@ -266,9 +313,9 @@ def make_slot_palette(master):
             tint=(0.86, 0.84, 0.80, 1.0), rough=0.90, metal=0.0),
         "concretebunker": get_or_make_pbr_mi(
             "MI_Custom_ConcreteBunker", master,
-            "/Game/Assets/Textures/aerial_rocks_02_Diffuse",
+            "/Game/Assets/Textures/T_WeatheredConcrete_D",
             "/Game/Assets/Textures/concrete_moss_nor_gl",
-            tint=(0.56, 0.58, 0.56, 1.0), rough=0.88, metal=0.0),
+            tint=(0.88, 0.89, 0.90, 1.0), rough=0.86, metal=0.0),
         "mossystone": get_or_make_pbr_mi(
             "MI_Custom_MossyStone", master,
             "/Game/Assets/Textures/mossy_rock_diff_2k",
@@ -319,6 +366,21 @@ def make_slot_palette(master):
             "/Game/Assets/Textures/fabric_leather_01_Diffuse",
             "/Game/Assets/Textures/fabric_leather_01_nor_gl",
             tint=(0.18, 0.16, 0.15, 1.0), rough=0.45, metal=0.0),
+        "bridgeasphalt": get_or_make_pbr_mi(
+            "MI_Custom_BridgeAsphalt", master,
+            "/Game/Assets/Textures/aerial_rocks_02_Diffuse",
+            "/Game/Assets/Textures/aerial_rocks_02_nor_gl",
+            tint=(0.20, 0.21, 0.22, 1.0), rough=0.84, metal=0.0),
+        "bridgepaint": get_or_make_pbr_mi(
+            "MI_Custom_BridgePaint", master,
+            "/Game/Assets/Textures/aerial_rocks_02_Diffuse",
+            "/Game/Assets/Textures/aerial_rocks_02_nor_gl",
+            tint=(0.92, 0.68, 0.22, 1.0), rough=0.76, metal=0.0),
+        "ropelashing": get_or_make_pbr_mi(
+            "MI_Custom_RopeLashing", master,
+            "/Game/Assets/Textures/fabric_leather_01_Diffuse",
+            "/Game/Assets/Textures/fabric_leather_01_nor_gl",
+            tint=(0.64, 0.52, 0.34, 1.0), rough=0.90, metal=0.0),
         "emissiveember": flame if flame else get_or_make_pbr_mi("MI_Custom_EmberFallback", master, None, None, tint=(1.0, 0.35, 0.05, 1.0), rough=0.3),
         "darkwater": water if water else get_or_make_pbr_mi("MI_Custom_DarkWaterFallback", master, None, None, tint=(0.08, 0.16, 0.22, 1.0), rough=0.08),
     }
@@ -378,7 +440,8 @@ def import_custom_meshes(palette):
             disable_nanite = any(k in low_name for k in (
                 "wildlife", "_deer_", "_wolf_", "_rabbit_", "weapon_", "roastrack",
                 "roastmeat", "canteen", "bandage", "woodchip", "felledlog",
-                "huntercabin", "mineentrance", "downedpylon", "heliwreck", "bonealtar", "radioconsole"
+                "huntercabin", "mineentrance", "downedpylon", "heliwreck", "bonealtar", "radioconsole",
+                "highwaybridge", "cryovault", "leanto"
             ))
             ns.set_editor_property("enabled", not disable_nanite)
             if not disable_nanite and hasattr(unreal, "NaniteShapePreservation"):
@@ -414,18 +477,26 @@ def fix_remaining_nanite_flags():
                         eal.save_asset(base_mat.get_path_name().split(".")[0], only_if_is_dirty=False)
                         patched += 1
 
-    # 2. Disable Nanite on small handheld/prop meshes whose glTF parent is an Engine/Interchange base material
+    # 2. Keep Nanite OFF on small/interchange props and lightweight ground plants (crisp hardware alpha cards),
+    #    while enabling Nanite + PRESERVE_AREA on all 10 hero tree species (r.Nanite.AllowMaskedMaterials=1 keeps needles/leaves intact!).
     SMALL_PROP_HINTS = (
         "power_box", "security_light", "covered_car", "military_crate", "ammo_box",
         "medical_box", "metal_toolbox", "hatchet", "handsaw", "stone_fire_pit",
         "pot_enamel", "woodentable", "cross_pein_hammer", "ceramic_pot", "planter_box",
         "modular_fort", "modular_wooden_pier", "concrete_road_barrier", "roller_shutter", "rollershutter",
     )
+    NON_NANITE_FOLIAGE_HINTS = (
+        "shrub", "fern", "grass", "nettle", "calathea", "anthurium", "periwinkle", "bush",
+    )
+    TREE_NANITE_HINTS = (
+        "fir_tree", "pine_tree", "fir_sapling", "pine_sapling",
+        "island_tree", "tree_small", "jacaranda",
+    )
     for asset_path in eal.list_assets("/Game/Assets/Meshes", recursive=True):
         low = asset_path.lower()
         if "/custom/" in low:
             continue
-        if any(h in low for h in SMALL_PROP_HINTS):
+        if any(h in low for h in SMALL_PROP_HINTS) or any(h in low for h in NON_NANITE_FOLIAGE_HINTS):
             sm = eal.load_asset(asset_path)
             if isinstance(sm, unreal.StaticMesh):
                 ns = sm.get_editor_property("nanite_settings")
@@ -434,11 +505,28 @@ def fix_remaining_nanite_flags():
                     sm.set_editor_property("nanite_settings", ns)
                     eal.save_asset(asset_path, only_if_is_dirty=False)
                     disabled_small += 1
+                    if disabled_small % 6 == 0:
+                        unreal.SystemLibrary.collect_garbage()
+        elif any(h in low for h in TREE_NANITE_HINTS):
+            sm = eal.load_asset(asset_path)
+            if isinstance(sm, unreal.StaticMesh):
+                ns = sm.get_editor_property("nanite_settings")
+                if not ns.get_editor_property("enabled"):
+                    ns.set_editor_property("enabled", True)
+                    if hasattr(unreal, "NaniteShapePreservation"):
+                        ns.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+                    sm.set_editor_property("nanite_settings", ns)
+                    eal.save_asset(asset_path, only_if_is_dirty=False)
+                    disabled_small += 1
+                    if disabled_small % 6 == 0:
+                        unreal.SystemLibrary.collect_garbage()
+    unreal.SystemLibrary.collect_garbage()
     log(f"Patched Nanite+ISM flags on {patched} base materials, disabled Nanite on {disabled_small} small/interchange props")
 
 
 def dump_catalog():
     out = {}
+    idx = 0
     for asset_path in sorted(eal.list_assets("/Game/Assets/Meshes", recursive=True)):
         sm = eal.load_asset(asset_path)
         if not isinstance(sm, unreal.StaticMesh):
@@ -449,6 +537,9 @@ def dump_catalog():
             "extent": [round(float(b.box_extent.x), 2), round(float(b.box_extent.y), 2), round(float(b.box_extent.z), 2)],
             "nanite": bool(sm.get_editor_property("nanite_settings").get_editor_property("enabled")),
         }
+        idx += 1
+        if idx % 15 == 0:
+            unreal.SystemLibrary.collect_garbage()
     with open(CATALOG_OUT, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=2)
     log(f"Updated catalog with {len(out)} meshes -> {CATALOG_OUT}")
@@ -456,12 +547,14 @@ def dump_catalog():
 
 if __name__ == "__main__":
     build_asset_index()
-    import_ui_updates()
+    if os.environ.get("RF_SKIP_REIMPORT") != "1":
+        import_ui_updates()
     pbr_master = build_custom_pbr_master()
     build_ui_radial_ring_material()
     palette = make_slot_palette(pbr_master)
     make_extra_gameplay_mis(pbr_master)
-    import_custom_meshes(palette)
+    if os.environ.get("RF_SKIP_REIMPORT") != "1" and os.environ.get("RF_SKIP_GLBS") != "1":
+        import_custom_meshes(palette)
     fix_remaining_nanite_flags()
     dump_catalog()
     log("=== CUSTOM OVERHAUL IMPORT COMPLETE ===")

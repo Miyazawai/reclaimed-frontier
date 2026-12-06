@@ -95,20 +95,20 @@ def compass_bar():
     arr = np.zeros((h, w, 4), dtype=np.float32)
     x = np.linspace(-1, 1, w)[None, :]
     y = np.linspace(-1, 1, h)[:, None]
-    fade = (1 - smoothstep(0.45, 1.0, np.abs(x)))
-    vert = 1 - smoothstep(0.15, 1.0, np.abs(y))
-    arr[..., :3] = CHAR
-    arr[..., 3] = fade * vert * 0.62 * 255
+    fade = (1 - smoothstep(0.58, 1.0, np.abs(x)))
+    vert = 1 - smoothstep(0.32, 1.0, np.abs(y))
+    arr[..., :3] = (10, 13, 12)
+    arr[..., 3] = fade * vert * 0.88 * 255
     img = Image.fromarray(arr.astype(np.uint8), "RGBA")
     # Graduated brass/bone degree tick marks & crisp hairlines
     line = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ld = ImageDraw.Draw(line)
-    ld.line([(0, 6), (w, 6)], fill=BONE + (135,), width=2)
-    ld.line([(0, h - 6), (w, h - 6)], fill=BONE + (80,), width=2)
+    ld.line([(0, 6), (w, 6)], fill=BONE + (175,), width=2)
+    ld.line([(0, h - 6), (w, h - 6)], fill=BONE + (105,), width=2)
     for tx in range(32, w - 32, 24):
         is_major = ((tx - w // 2) % 96 == 0)
         tick_h = 16 if is_major else 9
-        col = AMBER + (210,) if is_major else BONE + (145,)
+        col = AMBER + (235,) if is_major else BONE + (170,)
         ld.line([(tx, 6), (tx, 6 + tick_h)], fill=col, width=3 if is_major else 2)
     la = np.array(line).astype(np.float32)
     la[..., 3] *= np.broadcast_to(fade, la.shape[:2])
@@ -179,15 +179,49 @@ def slot(selected):
 
 
 def panel_gradient():
-    w, h = 512, 128
-    x = np.linspace(0, 1, w)[None, :]
-    y = np.linspace(-1, 1, h)[:, None]
-    a = (1 - smoothstep(0.05, 1.0, x)) ** 1.3 * (1 - smoothstep(0.55, 1.0, np.abs(y)) * 0.6) * 0.78
-    save(rgba_from(CHAR, np.broadcast_to(a, (h, w)).copy()), "T_UI_PanelGradient")
-    # centred variant for toasts / prompts
-    xc = np.linspace(-1, 1, w)[None, :]
-    a2 = (1 - smoothstep(0.25, 1.0, np.abs(xc))) * (1 - smoothstep(0.35, 1.0, np.abs(y))) * 0.75
-    save(rgba_from(CHAR, a2), "T_UI_PromptGradient")
+    # High-contrast dark frosted slate tactical backing (non-transparent edge readability)
+    w, h = 512, 256
+    s = (w * 2, h * 2)
+    img = Image.new("RGBA", s, (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([4, 4, s[0] - 5, s[1] - 5], radius=18, fill=(12, 16, 15, 226), outline=(146, 132, 102, 170), width=3)
+    # Thin warm bronze left accent bar on HUD cards
+    d.rectangle([6, 20, 14, s[1] - 20], fill=AMBER + (240,))
+    save(img.resize((w, h), Image.LANCZOS), "T_UI_PanelGradient")
+
+    # Dark crisp pill for centered prompts/toasts
+    img2 = Image.new("RGBA", s, (0, 0, 0, 0))
+    d2 = ImageDraw.Draw(img2)
+    d2.rounded_rectangle([6, 6, s[0] - 7, s[1] - 7], radius=16, fill=(12, 16, 15, 232), outline=AMBER + (185,), width=3)
+    save(img2.resize((w, h), Image.LANCZOS), "T_UI_PromptGradient")
+
+
+def tactical_card():
+    # Frosted dark tactical card frame for inventory, inspector, recipe cards, and map shell
+    w, h = 512, 512
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([3, 3, w - 4, h - 4], radius=10, fill=(13, 17, 16, 238), outline=(130, 126, 114, 155), width=2)
+    d.line([(16, 4), (w - 16, 4)], fill=(255, 255, 255, 45), width=1)
+    save(img, "T_UI_TacticalCard")
+
+    # Top-right permanent live radar/minimap bezel (square tactical compass ring)
+    m = 512
+    mf = Image.new("RGBA", (m, m), (0, 0, 0, 0))
+    dm = ImageDraw.Draw(mf)
+    dm.rounded_rectangle([4, 4, m - 5, m - 5], radius=14, outline=(196, 154, 88, 225), width=4)
+    dm.rounded_rectangle([10, 10, m - 11, m - 11], radius=10, outline=(28, 34, 31, 210), width=4)
+    save(mf, "T_UI_MinimapFrame")
+
+
+def water_foam():
+    # Seamless tileable organic whitewater creek foam mask
+    n = 512
+    f1 = periodic_noise(n, 2.2, 41)
+    f2 = periodic_noise(n, 1.3, 42)
+    cells = np.clip((f1 * 0.65 + f2 * 0.45 - 0.50) * 3.4, 0.0, 1.0)
+    arr = np.dstack([np.full((n, n), 238.0), np.full((n, n), 246.0), np.full((n, n), 248.0), cells * 255.0]).astype(np.uint8)
+    save(Image.fromarray(arr, "RGBA"), "T_WaterFoam")
 
 
 def divider():
@@ -541,6 +575,33 @@ def dust_mote():
     save(rgba_from((255, 244, 220), a), "T_DustMote")
 
 
+def weathered_concrete_diffuse():
+    """Seamless 1024x1024 neutral grey weathered concrete with subtle formwork seams and faint moss patina."""
+    n = 1024
+    macro = periodic_noise(n, 2.0, 71)
+    med = periodic_noise(n, 1.4, 72)
+    fine = periodic_noise(n, 0.7, 73)
+    # Vertical rain-streak weathering
+    streak_1d = periodic_noise(n, 1.5, 74)[0, :][None, :]
+    streak_2d = np.repeat(streak_1d, n, axis=0) * (0.5 + 0.5 * periodic_noise(n, 2.4, 75))
+
+    base = 0.48 + (macro - 0.5) * 0.16 + (med - 0.5) * 0.10 + (fine - 0.5) * 0.08 - streak_2d * 0.07
+    # Subtle poured-concrete panel seams (every 256 px)
+    gy, gx = np.mgrid[0:n, 0:n]
+    seam_x = np.minimum(gx % 256, 256 - (gx % 256))
+    seam_y = np.minimum(gy % 256, 256 - (gy % 256))
+    seam = np.exp(-np.minimum(seam_x, seam_y).astype(np.float32) * 0.8)
+    base -= seam * 0.09
+
+    # Neutral cool concrete RGB + subtle 6% olive dampness in low cavities
+    moss_mask = smoothstep(0.55, 0.85, macro * 0.6 + streak_2d * 0.4) * 0.22
+    r = np.clip(base * (1.0 - moss_mask * 0.14), 0.08, 0.88) * 255.0
+    g = np.clip(base * (1.0 + moss_mask * 0.05), 0.08, 0.90) * 255.0
+    b = np.clip(base * (1.0 - moss_mask * 0.16) * 0.98, 0.08, 0.88) * 255.0
+    rgb = np.dstack([r, g, b]).astype(np.uint8)
+    save(Image.fromarray(rgb, "RGB"), "T_WeatheredConcrete_D")
+
+
 if __name__ == "__main__":
     menu_vignette()
     edge_vignette()
@@ -561,12 +622,10 @@ if __name__ == "__main__":
     icon_compass_marker()
     core_ring_back()
     icon_map_pin()
-    item_cooked_meat()
-    item_berry()
-    item_water()
-    item_bandage()
-    item_splint()
-    item_stew()
+    tactical_card()
+    water_foam()
+    # Note: T_UI_Item_* photorealistic 3A icons are produced by process_aaa_ui_assets.py & render_blender_resource_icons.py
     fire_flame()
     water_normal()
     dust_mote()
+    weathered_concrete_diffuse()

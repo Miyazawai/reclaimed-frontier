@@ -120,23 +120,23 @@ ARiverValleyWorld::ARiverValleyWorld()
         return Comp;
     };
 
-    TallConiferHISM   = MakeHISM(TEXT("TallConiferHISM"),   16000.0f, 42000.0f, true,  2400);
-    MedConiferHISM    = MakeHISM(TEXT("MedConiferHISM"),    11000.0f, 28000.0f, false, 2000);
-    PineTreeHISM      = MakeHISM(TEXT("PineTreeHISM"),      16000.0f, 42000.0f, true,  2400);
-    PineMedHISM       = MakeHISM(TEXT("PineMedHISM"),       11000.0f, 28000.0f, false, 2000);
-    BroadleafTreeHISM = MakeHISM(TEXT("BroadleafTreeHISM"), 14000.0f, 36000.0f, true,  2400);
-    SecondaryTreeHISM = MakeHISM(TEXT("SecondaryTreeHISM"), 10000.0f, 26000.0f, false, 2000);
-    JacarandaHISM     = MakeHISM(TEXT("JacarandaHISM"),     11000.0f, 28000.0f, false, 2000);
-    SaplingHISM       = MakeHISM(TEXT("SaplingHISM"),        4500.0f, 11000.0f, false, 1600);
-    PineSaplingHISM   = MakeHISM(TEXT("PineSaplingHISM"),    4500.0f, 11000.0f, false, 1600);
-    ShrubHISM         = MakeHISM(TEXT("ShrubHISM"),          3200.0f,  7800.0f, false, 1600);
-    FernHISM          = MakeHISM(TEXT("FernHISM"),           2400.0f,  5600.0f, false, 1500);
-    BroadleafPlantHISM= MakeHISM(TEXT("BroadleafPlantHISM"), 2200.0f,  5200.0f, false, 1500);
-    AnthuriumHISM     = MakeHISM(TEXT("AnthuriumHISM"),      2200.0f,  5200.0f, false, 1500);
-    ForestFlowerHISM  = MakeHISM(TEXT("ForestFlowerHISM"),   1800.0f,  4200.0f, false, 1400);
-    GrassHISM         = MakeHISM(TEXT("GrassHISM"),          1800.0f,  4200.0f, false, 1400);
-    GrassDetailHISM   = MakeHISM(TEXT("GrassDetailHISM"),    1800.0f,  4200.0f, false, 1400);
-    NettleHISM        = MakeHISM(TEXT("NettleHISM"),         1800.0f,  4200.0f, false, 1400);
+    TallConiferHISM   = MakeHISM(TEXT("TallConiferHISM"),   22000.0f, 62000.0f, true,  2400);
+    MedConiferHISM    = MakeHISM(TEXT("MedConiferHISM"),    18000.0f, 52000.0f, false, 2000);
+    PineTreeHISM      = MakeHISM(TEXT("PineTreeHISM"),      22000.0f, 62000.0f, true,  2400);
+    PineMedHISM       = MakeHISM(TEXT("PineMedHISM"),       18000.0f, 52000.0f, false, 2000);
+    BroadleafTreeHISM = MakeHISM(TEXT("BroadleafTreeHISM"), 18000.0f, 50000.0f, true,  2400);
+    SecondaryTreeHISM = MakeHISM(TEXT("SecondaryTreeHISM"), 15000.0f, 44000.0f, false, 2000);
+    JacarandaHISM     = MakeHISM(TEXT("JacarandaHISM"),     15000.0f, 44000.0f, false, 2000);
+    SaplingHISM       = MakeHISM(TEXT("SaplingHISM"),        8000.0f, 18000.0f, false, 1600);
+    PineSaplingHISM   = MakeHISM(TEXT("PineSaplingHISM"),    8000.0f, 18000.0f, false, 1600);
+    ShrubHISM         = MakeHISM(TEXT("ShrubHISM"),          6500.0f, 16000.0f, false, 1600);
+    FernHISM          = MakeHISM(TEXT("FernHISM"),           5200.0f, 12500.0f, false, 1500);
+    BroadleafPlantHISM= MakeHISM(TEXT("BroadleafPlantHISM"), 4800.0f, 11500.0f, false, 1500);
+    AnthuriumHISM     = MakeHISM(TEXT("AnthuriumHISM"),      4500.0f, 10500.0f, false, 1500);
+    ForestFlowerHISM  = MakeHISM(TEXT("ForestFlowerHISM"),   4200.0f,  9800.0f, false, 1400);
+    GrassHISM         = MakeHISM(TEXT("GrassHISM"),          4500.0f, 10500.0f, false, 1400);
+    GrassDetailHISM   = MakeHISM(TEXT("GrassDetailHISM"),    4500.0f, 10500.0f, false, 1400);
+    NettleHISM        = MakeHISM(TEXT("NettleHISM"),         4200.0f,  9800.0f, false, 1400);
     BoulderHISM       = MakeHISM(TEXT("BoulderHISM"),       14000.0f, 36000.0f, true);
     MossRockHISM      = MakeHISM(TEXT("MossRockHISM"),       6500.0f, 16000.0f, false);
     CoastRockHISM     = MakeHISM(TEXT("CoastRockHISM"),     15000.0f, 40000.0f, true);
@@ -825,6 +825,11 @@ void ARiverValleyWorld::LoadAssets()
     CustomDeerMesh            = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Deer/SM_Wildlife_Deer/StaticMeshes/SM_Wildlife_Deer.SM_Wildlife_Deer"));
     CustomWolfMesh            = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Wolf/SM_Wildlife_Wolf/StaticMeshes/SM_Wildlife_Wolf.SM_Wildlife_Wolf"));
     CustomRabbitMesh          = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Wildlife_Rabbit/SM_Wildlife_Rabbit/StaticMeshes/SM_Wildlife_Rabbit.SM_Wildlife_Rabbit"));
+    CustomBridgeSegmentMesh   = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_HighwayBridge_Segment/SM_HighwayBridge_Segment/StaticMeshes/SM_HighwayBridge_Segment.SM_HighwayBridge_Segment"));
+    CustomBridgeBrokenEndMesh = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_HighwayBridge_BrokenEnd/SM_HighwayBridge_BrokenEnd/StaticMeshes/SM_HighwayBridge_BrokenEnd.SM_HighwayBridge_BrokenEnd"));
+    CustomBridgeFallenSlabMesh= SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_HighwayBridge_FallenSlab/SM_HighwayBridge_FallenSlab/StaticMeshes/SM_HighwayBridge_FallenSlab.SM_HighwayBridge_FallenSlab"));
+    CustomBridgePierMesh      = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_HighwayBridge_Pier/SM_HighwayBridge_Pier/StaticMeshes/SM_HighwayBridge_Pier.SM_HighwayBridge_Pier"));
+    CustomBridgeCatwalkMesh   = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_HighwayBridge_Catwalk/SM_HighwayBridge_Catwalk/StaticMeshes/SM_HighwayBridge_Catwalk.SM_HighwayBridge_Catwalk"));
 
     DeerBodyMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Deer_Body/SM_Deer_Body/StaticMeshes/SM_Deer_Body.SM_Deer_Body"));
     DeerHeadMesh              = SafeLoadAsset<UStaticMesh>(TEXT("/Game/Assets/Meshes/Custom/SM_Deer_Head/SM_Deer_Head/StaticMeshes/SM_Deer_Head.SM_Deer_Head"));
@@ -1264,16 +1269,16 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         }
     };
 
-    // 1. Dense Multi-Story Primeval Conifer Canopy (OPT-2 pruned secondary shadow casters + WPO cutoff)
-    ScatterCanopyRing(TallConiferHISM,   1850, 0.34f, 0.92f, 1.56f, 16.0f, true);
-    ScatterCanopyRing(PineTreeHISM,      1700, 0.34f, 0.92f, 1.58f, 16.0f, true);
-    ScatterCanopyRing(MedConiferHISM,    1350, 0.44f, 0.85f, 1.42f, 12.0f, true);
-    ScatterCanopyRing(PineMedHISM,        950, 0.46f, 0.85f, 1.38f, 12.0f, true);
-    ScatterCanopyRing(BroadleafTreeHISM,  600, 0.50f, 1.05f, 1.65f, 14.0f, true);
-    ScatterCanopyRing(SecondaryTreeHISM,  450, 0.52f, 0.95f, 1.45f, 12.0f, false);
-    ScatterCanopyRing(JacarandaHISM,      140, 0.45f, 0.55f, 0.92f, 14.0f, false);
-    ScatterCanopyRing(SaplingHISM,        420, 0.65f, 1.15f, 2.25f,  6.0f, false);
-    ScatterCanopyRing(PineSaplingHISM,    420, 0.65f, 1.15f, 2.20f,  6.0f, false);
+    // 1. Dense Multi-Story Primeval Conifer Canopy (Quality-First lush ridges & horizon)
+    ScatterCanopyRing(TallConiferHISM,   2400, 0.34f, 0.92f, 1.58f, 16.0f, true);
+    ScatterCanopyRing(PineTreeHISM,      2200, 0.34f, 0.92f, 1.60f, 16.0f, true);
+    ScatterCanopyRing(MedConiferHISM,    1850, 0.44f, 0.85f, 1.44f, 12.0f, true);
+    ScatterCanopyRing(PineMedHISM,       1350, 0.46f, 0.85f, 1.40f, 12.0f, true);
+    ScatterCanopyRing(BroadleafTreeHISM,  850, 0.50f, 1.05f, 1.68f, 14.0f, true);
+    ScatterCanopyRing(SecondaryTreeHISM,  620, 0.52f, 0.95f, 1.48f, 12.0f, false);
+    ScatterCanopyRing(JacarandaHISM,      220, 0.45f, 0.55f, 0.94f, 14.0f, false);
+    ScatterCanopyRing(SaplingHISM,        620, 0.65f, 1.15f, 2.25f,  6.0f, false);
+    ScatterCanopyRing(PineSaplingHISM,    620, 0.65f, 1.15f, 2.20f,  6.0f, false);
 
     // 2. Dense Forest Undergrowth & Hero-Zone Wild Ground Carpet (ZERO bald green lawns)
     auto ScatterUndergrowth = [&](UHierarchicalInstancedStaticMeshComponent* Comp, int32 Count,
@@ -1315,6 +1320,7 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
             }
 
             const float Zm = GetValleyHeightMeters(Xm, Ym);
+            if (bSolidObstacle && FMath::Abs(Xm) < 15.0f && Ym > -212.0f && Ym < -180.0f) continue; // Keep South Camp sightlines clear
             const bool bBlocked = bSolidObstacle ? IsTreeBlocked(Xm, Ym, 9.2f) : IsGroundClutterBlocked(Xm, Ym, 9.2f);
             if (Zm < -0.20f || bBlocked) continue;
 
@@ -1324,15 +1330,129 @@ void ARiverValleyWorld::BuildForestAndRocksHISM()
         }
     };
 
-    ScatterUndergrowth(ShrubHISM,          1600, 0.98f, 1.75f,  6.0f, true, false);
-    ScatterUndergrowth(FernHISM,           2600, 1.38f, 2.55f,  3.0f, true, false);
-    ScatterUndergrowth(BroadleafPlantHISM, 1300, 2.00f, 3.50f,  2.0f, true, false);
-    ScatterUndergrowth(AnthuriumHISM,      1000, 1.70f, 3.10f,  2.0f, true, false);
-    ScatterUndergrowth(GrassHISM,          3800, 2.65f, 4.45f,  2.0f, false, false);
-    ScatterUndergrowth(GrassDetailHISM,    3800, 2.75f, 4.65f,  2.0f, false, false);
-    ScatterUndergrowth(NettleHISM,         1200, 2.10f, 3.40f,  2.0f, false, false);
-    ScatterUndergrowth(ForestFlowerHISM,    750, 2.50f, 4.30f,  2.0f, true, false);
-    ScatterUndergrowth(DryBranchHISM,       650, 2.00f, 3.60f,  1.5f, false, false);
+    ScatterUndergrowth(ShrubHISM,          2600, 1.02f, 1.85f,  6.0f, true, false);
+    ScatterUndergrowth(FernHISM,           4400, 1.42f, 2.65f,  3.0f, true, false);
+    ScatterUndergrowth(BroadleafPlantHISM, 2000, 2.00f, 3.55f,  2.0f, true, false);
+    ScatterUndergrowth(AnthuriumHISM,      1400, 1.75f, 3.15f,  2.0f, true, false);
+    ScatterUndergrowth(GrassHISM,          6800, 2.75f, 4.65f,  2.0f, false, false);
+    ScatterUndergrowth(GrassDetailHISM,    6800, 2.85f, 4.85f,  2.0f, false, false);
+    ScatterUndergrowth(NettleHISM,         1800, 2.15f, 3.50f,  2.0f, false, false);
+    ScatterUndergrowth(ForestFlowerHISM,   1100, 2.55f, 4.35f,  2.0f, true, false);
+    ScatterUndergrowth(DryBranchHISM,       850, 2.00f, 3.60f,  1.5f, false, false);
+
+    // 2B. Lush Wild Grass & Fern Carpet Framing the Cryo-Vault Clearing Perimeter (zero bald ground)
+    for (int32 i = 0; i < 420; ++i)
+    {
+        const float Angle = Rng.FRandRange(0.0f, 2.0f * PI);
+        const float Rad = Rng.FRandRange(8.5f, 44.0f);
+        const float Xm = FMath::Cos(Angle) * Rad;
+        const float Ym = -202.0f + FMath::Sin(Angle) * Rad;
+        if (FMath::Abs(Xm) < 5.2f && Ym > -206.0f && Ym < -186.0f) continue; // Keep door path & campfire hearth clear
+        const float Zm = GetValleyHeightMeters(Xm, Ym);
+        const FRotator Rot(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-4.0f, 4.0f));
+        if (GrassHISM && GrassHISM->GetStaticMesh() && (i % 3 != 0))
+        {
+            AddCenteredHISMInstance(GrassHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 2.0f), FVector(Rng.FRandRange(2.6f, 4.5f)), Rot);
+        }
+        else if (FernHISM && FernHISM->GetStaticMesh())
+        {
+            AddCenteredHISMInstance(FernHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 3.0f), FVector(Rng.FRandRange(1.4f, 2.3f)), Rot);
+        }
+    }
+
+    // 2B-2. Crashed Rescue Helicopter Clearing (-95m, +140m) Wild Grass, Ferns & Shrubs
+    for (int32 i = 0; i < 420; ++i)
+    {
+        const float Angle = Rng.FRandRange(0.0f, 2.0f * PI);
+        const float Rad = Rng.FRandRange(7.5f, 40.0f);
+        const float Xm = -95.0f + FMath::Cos(Angle) * Rad;
+        const float Ym = 140.0f + FMath::Sin(Angle) * Rad;
+        const float Zm = GetValleyHeightMeters(Xm, Ym);
+        const FRotator Rot(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-4.0f, 4.0f));
+        if (GrassHISM && GrassHISM->GetStaticMesh() && (i % 3 == 0))
+        {
+            AddCenteredHISMInstance(GrassHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 2.0f), FVector(Rng.FRandRange(2.8f, 4.6f)), Rot);
+        }
+        else if (GrassDetailHISM && GrassDetailHISM->GetStaticMesh() && (i % 3 == 1))
+        {
+            AddCenteredHISMInstance(GrassDetailHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 2.0f), FVector(Rng.FRandRange(2.8f, 4.8f)), Rot);
+        }
+        else if (FernHISM && FernHISM->GetStaticMesh())
+        {
+            AddCenteredHISMInstance(FernHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 3.0f), FVector(Rng.FRandRange(1.5f, 2.5f)), Rot);
+        }
+    }
+
+    // 2C. Creek Shoreline & Rapids Natural Dressing Pass (Mossy bank boulders, submerged rapids rocks, ferns, driftwood)
+    for (int32 i = 0; i < 180; ++i)
+    {
+        const float Xm = Rng.FRandRange(-180.0f, 180.0f);
+        if (FMath::Abs(Xm) < 5.5f) continue; // Keep bridge ford approach navigable
+        const float Side = (i % 2 == 0) ? 1.0f : -1.0f;
+        const float CreekCy = 12.0f * FMath::Sin(Xm * 0.015f);
+        const float Ym = CreekCy + Side * Rng.FRandRange(8.5f, 14.5f);
+        const float Zm = GetValleyHeightMeters(Xm, Ym);
+        const float S = Rng.FRandRange(0.75f, 1.95f);
+        const FRotator Rot(Rng.FRandRange(-8.0f, 8.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-8.0f, 8.0f));
+        if (MossRockHISM && RockMoss01Mesh && (i % 3 != 2))
+        {
+            AddCenteredHISMInstance(MossRockHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 22.0f), FVector(S * 1.15f, S, S * 0.85f), Rot);
+        }
+        else if (BoulderHISM && BoulderMesh)
+        {
+            AddCenteredHISMInstance(BoulderHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 24.0f), FVector(S * 1.10f, S, S * 0.78f), Rot);
+        }
+    }
+    for (int32 i = 0; i < 65; ++i)
+    {
+        // Partially submerged mid-creek rapids stones so DepthFade + shoreline whitewater foam wrap around them
+        const float Xm = Rng.FRandRange(-170.0f, 170.0f);
+        if (FMath::Abs(Xm) < 7.0f) continue;
+        const float CreekCy = 12.0f * FMath::Sin(Xm * 0.015f);
+        const float Ym = CreekCy + Rng.FRandRange(-6.2f, 6.2f);
+        const float S = Rng.FRandRange(0.55f, 1.25f);
+        const FRotator Rot(Rng.FRandRange(-6.0f, 6.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-6.0f, 6.0f));
+        if (MossRockHISM && RockMoss01Mesh)
+        {
+            AddCenteredHISMInstance(MossRockHISM, FVector(Xm * 100.0f, Ym * 100.0f, -152.0f), FVector(S * 1.25f, S, S * 0.65f), Rot);
+        }
+    }
+    for (int32 i = 0; i < 320; ++i)
+    {
+        const float Xm = Rng.FRandRange(-165.0f, 165.0f);
+        if (FMath::Abs(Xm) < 5.5f) continue;
+        const float Side = (i % 2 == 0) ? 1.0f : -1.0f;
+        const float CreekCy = 12.0f * FMath::Sin(Xm * 0.015f);
+        const float Ym = CreekCy + Side * Rng.FRandRange(9.6f, 16.5f);
+        const float Zm = GetValleyHeightMeters(Xm, Ym);
+        if (Zm < -0.55f) continue;
+        const FRotator Rot(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-4.0f, 4.0f));
+        if (FernHISM && FernMesh && (i % 2 == 0))
+        {
+            AddCenteredHISMInstance(FernHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 3.0f), FVector(Rng.FRandRange(1.5f, 2.7f)), Rot);
+        }
+        else if (BroadleafPlantHISM && BroadleafPlantHISM->GetStaticMesh() && (i % 4 == 1))
+        {
+            AddCenteredHISMInstance(BroadleafPlantHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 3.0f), FVector(Rng.FRandRange(2.1f, 3.6f)), Rot);
+        }
+        else if (ShrubHISM && Shrub02Mesh)
+        {
+            AddCenteredHISMInstance(ShrubHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 6.0f), FVector(Rng.FRandRange(1.05f, 1.85f)), Rot);
+        }
+    }
+    if (FallenLogHISM && DeadLogMesh)
+    {
+        for (int32 i = 0; i < 28; ++i)
+        {
+            const float Xm = Rng.FRandRange(-155.0f, 155.0f);
+            if (FMath::Abs(Xm) < 10.0f) continue;
+            const float Side = (i % 2 == 0) ? 1.0f : -1.0f;
+            const float Ym = 12.0f * FMath::Sin(Xm * 0.015f) + Side * Rng.FRandRange(10.5f, 16.0f);
+            const float Zm = GetValleyHeightMeters(Xm, Ym);
+            AddCenteredHISMInstance(FallenLogHISM, FVector(Xm * 100.0f, Ym * 100.0f, Zm * 100.0f - 10.0f),
+                FVector(Rng.FRandRange(0.75f, 1.15f)), FRotator(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), 0.0f));
+        }
+    }
 
     // 3. Boulders (> 100 automation guarantee), Mossy Stream Stones, Stumps, Roots & Fallen Trunks (cleared outside yards!)
     for (int32 i = 0; i < 480; ++i)
@@ -1466,50 +1586,78 @@ void ARiverValleyWorld::BuildLandmarksAndArchives()
     // =========================================================================
     // 3. COLLAPSED HIGHWAY BRIDGE (X=0, Y=-35m..+185m, gap at Y=+15m..+45m)
     // =========================================================================
-    for (int32 p = 0; p < 5; ++p)
+    if (CustomBridgeSegmentMesh && CustomBridgeBrokenEndMesh && CustomBridgePierMesh)
     {
-        const float Py = -3000.0f + p * 5200.0f;
-        SpawnMeshCentered(FortPierEndMesh, FVector(0.0f, Py, -280.0f), FVector(1.05f, 0.90f, 0.92f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
-    }
-    // South span Y=-3500..+1500 (3 tiled concrete viaduct segments + jersey road barriers)
-    const float SouthSpanYs[3] = { -2700.0f, -1100.0f, 500.0f };
-    for (float Sy : SouthSpanYs)
-    {
-        SpawnMeshCentered(FortWallThin01Mesh, FVector(0.0f, Sy, 354.0f), FVector(0.32f, 1.08f, 0.92f), FRotator(90.0f, 0.0f, 0.0f), nullptr, true);
-    }
-    // South approach ramp stepped down gracefully onto South shore
-    for (int32 r = 0; r < 6; ++r)
-    {
-        const float Frac = static_cast<float>(r) / 5.0f;
-        const float Ry = FMath::Lerp(-5100.0f, -3500.0f, Frac);
-        const float Rz = FMath::Lerp(GetValleyHeightMeters(0.0f, -51.0f) * 100.0f - 20.0f, 354.0f, Frac);
-        SpawnMeshCentered(PierPlanksMesh, FVector(0.0f, Ry, Rz), FVector(2.8f, 1.7f, 3.0f), FRotator::ZeroRotator, MI_ConcreteMoss.Get(), true);
-    }
-    for (int32 b = 0; b < 7; ++b)
-    {
-        const float By = -3200.0f + b * 740.0f;
-        SpawnMeshCentered(Barrier01Mesh, FVector(-345.0f, By, 434.0f), FVector(1.1f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
-        SpawnMeshCentered(Barrier01Mesh, FVector( 345.0f, By, 434.0f), FVector(1.1f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
-    }
+        // Sculpted concrete twin-column piers supporting deck girders (PierCap Z = DeckTop 434 - 160 = 274cm)
+        const float PierYs[7] = { -3500.0f, -1200.0f, 1100.0f, 4900.0f, 8100.0f, 11300.0f, 14500.0f };
+        for (float Py : PierYs)
+        {
+            SpawnMeshPart(CustomBridgePierMesh, FVector(0.0f, Py, 274.0f), FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
+        }
 
-    // North span Y=+4500..+17800 (9 tiled viaduct segments + jersey barriers + wrecked evacuation sedan)
-    for (int32 n = 0; n < 9; ++n)
-    {
-        const float Ny = 5250.0f + n * 1480.0f;
-        SpawnMeshCentered(FortWallThin01Mesh, FVector(0.0f, Ny, 354.0f), FVector(0.32f, 1.02f, 0.92f), FRotator(90.0f, 0.0f, 0.0f), nullptr, true);
+        // South deck spans (-36m..-20m, -20m..-4m, -4m..+12m) + South BrokenEnd (+12m..+16m, rebar pointing +Y North)
+        const float SouthSegYs[3] = { -2800.0f, -1200.0f, 400.0f };
+        for (float Sy : SouthSegYs)
+        {
+            SpawnMeshPart(CustomBridgeSegmentMesh, FVector(0.0f, Sy, 434.0f), FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
+        }
+        // glTF +Y->-Y inversion puts intact joint at local +Y (400cm) and rebar at local -Y (-493cm), so Yaw=180 aims rebar North (+Y)
+        SpawnMeshPart(CustomBridgeBrokenEndMesh, FVector(0.0f, 1600.0f, 434.0f), FVector(1.0f), FRotator(0.0f, 180.0f, 0.0f), nullptr, true);
+
+        // South earth/asphalt approach ramp down to valley floor
+        for (int32 r = 0; r < 5; ++r)
+        {
+            const float Frac = static_cast<float>(r) / 4.0f;
+            const float Ry = FMath::Lerp(-5200.0f, -3650.0f, Frac);
+            const float Rz = FMath::Lerp(GetValleyHeightMeters(0.0f, -52.0f) * 100.0f - 18.0f, 412.0f, Frac);
+            SpawnMeshCentered(PierPlanksMesh, FVector(0.0f, Ry, Rz), FVector(3.4f, 1.8f, 3.0f), FRotator::ZeroRotator, MI_ConcreteMoss.Get(), true);
+        }
+
+        // Dramatically collapsed viaduct slab submerged half-tilted in the creek bed
+        if (CustomBridgeFallenSlabMesh)
+        {
+            SpawnMeshPart(CustomBridgeFallenSlabMesh, FVector(35.0f, 2950.0f, -165.0f), FVector(1.0f), FRotator(0.0f, 8.0f, 0.0f), nullptr, true);
+        }
+
+        // North BrokenEnd (+44m..+48m, rebar pointing -Y South at Yaw=0) + 8 North deck spans (+56m..+168m)
+        SpawnMeshPart(CustomBridgeBrokenEndMesh, FVector(0.0f, 4400.0f, 434.0f), FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
+        for (int32 n = 0; n < 8; ++n)
+        {
+            const float Ny = 5600.0f + n * 1600.0f;
+            SpawnMeshPart(CustomBridgeSegmentMesh, FVector(0.0f, Ny, 434.0f), FVector(1.0f), FRotator::ZeroRotator, nullptr, true);
+        }
+        SpawnMeshCentered(PierPlanksMesh, FVector(0.0f, 17800.0f, GetValleyHeightMeters(0.0f, 178.0f) * 100.0f - 8.0f), FVector(3.4f, 2.2f, 3.0f), FRotator::ZeroRotator, MI_ConcreteMoss.Get(), true);
     }
-    for (int32 b = 0; b < 17; ++b)
+    else
     {
-        const float By = 4700.0f + b * 760.0f;
-        SpawnMeshCentered(Barrier01Mesh, FVector(-345.0f, By, 434.0f), FVector(1.1f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
-        SpawnMeshCentered(Barrier01Mesh, FVector( 345.0f, By, 434.0f), FVector(1.1f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
+        for (int32 p = 0; p < 5; ++p)
+        {
+            const float Py = -3000.0f + p * 5200.0f;
+            SpawnMeshCentered(FortPierEndMesh, FVector(0.0f, Py, -280.0f), FVector(1.05f, 0.90f, 0.92f), FRotator(0.0f, 90.0f, 0.0f), nullptr, true);
+        }
+        const float SouthSpanYs[3] = { -2700.0f, -1100.0f, 500.0f };
+        for (float Sy : SouthSpanYs)
+        {
+            SpawnMeshCentered(FortWallThin01Mesh, FVector(0.0f, Sy, 354.0f), FVector(0.32f, 1.08f, 0.92f), FRotator(90.0f, 0.0f, 0.0f), nullptr, true);
+        }
+        for (int32 n = 0; n < 9; ++n)
+        {
+            const float Ny = 5250.0f + n * 1480.0f;
+            SpawnMeshCentered(FortWallThin01Mesh, FVector(0.0f, Ny, 354.0f), FVector(0.32f, 1.02f, 0.92f), FRotator(90.0f, 0.0f, 0.0f), nullptr, true);
+        }
     }
-    SpawnMeshCentered(PierPlanksMesh, FVector(0.0f, 18000.0f, GetValleyHeightMeters(0.0f, 180.0f) * 100.0f - 8.0f), FVector(2.8f, 2.2f, 3.0f), FRotator::ZeroRotator, MI_ConcreteMoss.Get(), true);
     SpawnCoveredCar(FVector(120.0f, 9600.0f, 434.0f), FRotator(0.0f, 14.0f, 0.0f));
     SpawnMeshCentered(MilitaryCrateMesh, FVector(-140.0f, 6400.0f, 434.0f), FVector(1.2f), FRotator(0.0f, -22.0f, 0.0f), nullptr, true);
 
-    // Bridge gap wooden plank walkway spanning Y=+1500..+4500 cleanly using modular_wooden_pier_planks
-    BridgePlankWalkway = SpawnMeshCentered(PierPlanksMesh, FVector(0.0f, 3000.0f, 424.0f), FVector(1.30f, 14.2f, 2.5f), FRotator::ZeroRotator, nullptr, false);
+    // Bridge gap lashed-timber plank catwalk spanning Y=+1500..+4500 cleanly
+    if (CustomBridgeCatwalkMesh)
+    {
+        BridgePlankWalkway = SpawnMeshPart(CustomBridgeCatwalkMesh, FVector(0.0f, 3000.0f, 436.0f), FVector(1.0f), FRotator::ZeroRotator, nullptr, false);
+    }
+    else
+    {
+        BridgePlankWalkway = SpawnMeshCentered(PierPlanksMesh, FVector(0.0f, 3000.0f, 424.0f), FVector(1.30f, 14.2f, 2.5f), FRotator::ZeroRotator, nullptr, false);
+    }
     if (BridgePlankWalkway) BridgePlankWalkway->SetVisibility(false);
 
     // North-end Relic Tarp Crate & Tarp Bundle

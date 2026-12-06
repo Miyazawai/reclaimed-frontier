@@ -13,8 +13,16 @@ struct FRFInvSlotDisplay
 {
     GENERATED_BODY()
     bool bOccupied = false;
+    FString ItemId;
+    int32 Count = 0;
+    int32 Durability = 0;
+    int32 MaxDurability = 0;
+    bool bDamaged = false;
+    FText ItemNameText;
     FText TitleText;
     FText SubText;
+    FText CategoryText;
+    FText ActionLabelText;
     bool bHighlight = false;
 };
 
@@ -24,6 +32,7 @@ struct FRFRecipeDisplay
     GENERATED_BODY()
     bool bValid = false;
     FString RecipeId;
+    FString OutputItemId;
     FText TitleText;
     FText IngredientsText;
     FText StationText;
@@ -36,6 +45,8 @@ struct FRFHudSnapshot
     GENERATED_BODY()
 
     FText ObjectiveText;
+    FText ObjectiveTitleText;
+    FText ObjectiveHintText;
     FText StatusLine;
     FText ToastText;
     FText VitalsText;
@@ -44,8 +55,11 @@ struct FRFHudSnapshot
     FText ContextPrompt;
     FText BuildBarText;
     FText PerfAndSlotsText;
+    FText BagCapacityText;
     FText InventoryLineText;
     FText CompassText;
+    FText CompassTargetText;
+    float CompassYawDeg = 0.0f;
     FText MapLegendText;
     FText JournalAndArchivesText;
     FText GraphicsSummaryText;
@@ -70,6 +84,7 @@ struct FRFHudSnapshot
 
     int32 ActiveHotbarSlot = 0;
     int32 CraftCategoryIdx = 0;
+    int32 SelectedInvSlotIdx = 0;
     bool bBuildPreviewActive = false;
     bool bGhostBuildMode = false;
     bool bAimingBow = false;
@@ -123,6 +138,7 @@ public:
 
     // Button handlers called from Slate
     void OnClickInventorySlot(int32 SlotIdx);
+    void OnClickUseSelectedInvSlot();
     void OnClickCraftCategory(int32 CatIdx);
     void OnClickCraftRecipeIdx(int32 RowIdx);
     void OnClickQuickWheelOption(int32 WheelIdx);
@@ -183,12 +199,13 @@ private:
     bool bShowcaseMainMenu = false;
     bool bShowcaseHud = false;
     int32 CraftCategoryIdx = 0;
+    int32 SelectedInvSlotIdx = 0;
     FString ArchiveTitleStr;
     FString ArchiveBodyStr;
     FString DeathTitleStr;
     FString DeathBodyStr;
 
-    int32 QualityLevel = 0; // 0: 性能 2K60 默认
+    int32 QualityLevel = 2; // 2: 高画质默认 (Quality-First)
     int32 FpsCap = 120;
     int32 ResIndex = 1; // 0: 1920x1080, 1: 2560x1440 (2K default)
 

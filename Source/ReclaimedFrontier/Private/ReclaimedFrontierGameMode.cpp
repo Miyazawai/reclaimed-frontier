@@ -89,8 +89,8 @@ void AReclaimedFrontierGameMode::InitializeStandardSession(bool bIronman)
     SyncPawnIfEpochChanged();
 
     LastToast = bIronman
-        ? TEXT("铁人模式苏醒：仅限庇护所单次自动覆盖存档。祝你好运，苏醒者！")
-        : TEXT("破舱苏醒：南岸森林晨雾正浓，按 H 速制工具 / B 建造预览 / E 交互 / M 测绘");
+        ? TEXT("铁人模式 · 庇护所单档自动覆盖")
+        : TEXT("破舱苏醒 · [Tab] 行囊 · [M] 地图");
 }
 
 void AReclaimedFrontierGameMode::ApplyInputModeForUiState()
@@ -351,7 +351,7 @@ void AReclaimedFrontierGameMode::PopulateShowcaseValley()
     {
         ValleyWorld->UpdateFromSession(*Session);
     }
-    LastToast = TEXT("破舱苏醒 · 沿着南岸溪谷生火扎营，逐步向北岸进发");
+    LastToast = TEXT("");
 }
 
 void AReclaimedFrontierGameMode::InitShowcaseSequence()
@@ -763,7 +763,7 @@ bool AReclaimedFrontierGameMode::ConsumeDeathChronicleTrigger(bool& bOutPermadea
 
 void AReclaimedFrontierGameMode::SaveUserSettingsToDisk()
 {
-    const FString Path = FPaths::ProjectSavedDir() / TEXT("Config/rf_settings.cfg");
+    const FString Path = FPaths::ProjectSavedDir() / TEXT("Config/rf_settings_v2.cfg");
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
     const FString Body = FString::Printf(TEXT("%.1f %.2f %.2f %.2f %.2f %d %d %d"),
         UserSettings.FovDeg, UserSettings.MouseSensitivity, UserSettings.MasterVolume,
@@ -774,7 +774,7 @@ void AReclaimedFrontierGameMode::SaveUserSettingsToDisk()
 
 void AReclaimedFrontierGameMode::LoadUserSettingsFromDisk()
 {
-    const FString Path = FPaths::ProjectSavedDir() / TEXT("Config/rf_settings.cfg");
+    const FString Path = FPaths::ProjectSavedDir() / TEXT("Config/rf_settings_v2.cfg");
     FString Body;
     if (!FFileHelper::LoadFileToString(Body, *Path)) return;
     TArray<FString> Parts;

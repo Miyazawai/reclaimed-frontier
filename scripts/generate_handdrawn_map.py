@@ -139,206 +139,245 @@ def draw_compass_rose(draw, cx, cy, radius, font_label):
 
 def draw_landmark_sketch_and_label(draw, xm, ym, title, sub, icon_type, font_title, font_sub):
     px, py = world_to_px(xm, ym)
-    ink = (42, 30, 20, 235)
-    crimson = (146, 46, 36, 230)
+    ink = (28, 30, 26, 240)
+    paper = (228, 224, 206, 245)
+    amber = (205, 146, 62, 245)
+    teal = (86, 178, 198, 245)
+
+    # Crisp dark tactical medallion behind icon
+    r_badge = 24
+    draw.ellipse([px - r_badge, py - r_badge, px + r_badge, py + r_badge], fill=(22, 26, 23, 225), outline=amber if icon_type != "bridge" else teal, width=2)
 
     if icon_type == "vault":
-        # Bunkered hillside portal sketch + crimson highlight ring
-        draw.arc([px - 26, py - 22, px + 26, py + 22], start=180, end=360, fill=ink, width=4)
-        draw.rectangle([px - 22, py - 4, px + 22, py + 14], outline=ink, width=3, fill=(210, 194, 162, 180))
-        draw.line([(px, py - 4), (px, py + 14)], fill=ink, width=2)
-        draw.ellipse([px - 32, py - 32, px + 32, py + 32], outline=crimson, width=2)
+        draw.rectangle([px - 12, py - 9, px + 12, py + 11], outline=paper, width=2, fill=(58, 66, 60, 220))
+        draw.arc([px - 10, py - 14, px + 10, py + 2], start=180, end=360, fill=amber, width=2)
+        draw.line([(px, py - 6), (px, py + 11)], fill=amber, width=2)
     elif icon_type == "tower":
-        # Firewatch lookout tower sketch
-        draw.polygon([(px, py - 32), (px - 18, py - 14), (px + 18, py - 14)], outline=ink, fill=(185, 134, 72, 190))
-        draw.rectangle([px - 12, py - 14, px + 12, py - 2], outline=ink, width=2, fill=(224, 202, 168, 210))
-        draw.line([(px - 10, py - 2), (px - 16, py + 24)], fill=ink, width=3)
-        draw.line([(px + 10, py - 2), (px + 16, py + 24)], fill=ink, width=3)
-        draw.line([(px - 12, py + 10), (px + 14, py + 22)], fill=ink, width=2)
-        draw.line([(px + 12, py + 10), (px - 14, py + 22)], fill=ink, width=2)
+        draw.polygon([(px, py - 14), (px - 10, py - 5), (px + 10, py - 5)], fill=amber)
+        draw.line([(px - 7, py - 5), (px - 10, py + 13)], fill=paper, width=2)
+        draw.line([(px + 7, py - 5), (px + 10, py + 13)], fill=paper, width=2)
+        draw.line([(px - 8, py + 4), (px + 9, py + 11)], fill=paper, width=1)
+        draw.line([(px + 8, py + 4), (px - 9, py + 11)], fill=paper, width=1)
     elif icon_type == "bridge":
-        # Collapsed deck span across creek
-        draw.line([(px - 28, py - 8), (px - 6, py - 8)], fill=ink, width=5)
-        draw.line([(px + 7, py - 5), (px + 28, py - 8)], fill=ink, width=5)
-        draw.line([(px - 22, py - 8), (px - 22, py + 16)], fill=ink, width=3)
-        draw.line([(px + 22, py - 8), (px + 22, py + 16)], fill=ink, width=3)
+        draw.line([(px - 15, py - 4), (px - 3, py - 4)], fill=paper, width=4)
+        draw.line([(px + 4, py - 2), (px + 15, py - 4)], fill=paper, width=4)
+        draw.line([(px - 11, py - 4), (px - 11, py + 10)], fill=amber, width=2)
+        draw.line([(px + 11, py - 4), (px + 11, py + 10)], fill=amber, width=2)
     elif icon_type == "cabin":
-        # Homestead gabled cabin + anvil mark
-        draw.polygon([(px, py - 24), (px - 22, py - 6), (px + 22, py - 6)], outline=ink, fill=(166, 108, 66, 200))
-        draw.rectangle([px - 17, py - 6, px + 17, py + 16], outline=ink, width=3, fill=(224, 205, 174, 210))
-        draw.rectangle([px - 5, py + 2, px + 5, py + 16], fill=ink)
+        draw.polygon([(px, py - 14), (px - 13, py - 2), (px + 13, py - 2)], fill=amber)
+        draw.rectangle([px - 10, py - 2, px + 10, py + 11], fill=(186, 174, 150, 235), outline=ink, width=1)
+        draw.rectangle([px - 3, py + 3, px + 3, py + 11], fill=ink)
 
-    # Cream halo behind text for razor-sharp readability over contours
-    for dx in (-2, 0, 2):
-        for dy in (-2, 0, 2):
-            if dx != 0 or dy != 0:
-                draw.text((px + dx, py + 34 + dy), title, font=font_title, fill=(238, 224, 194, 210), anchor="mt")
-                draw.text((px + dx, py + 62 + dy), sub, font=font_sub, fill=(238, 224, 194, 195), anchor="mt")
-    draw.text((px, py + 34), title, font=font_title, fill=ink, anchor="mt")
-    draw.text((px, py + 62), sub, font=font_sub, fill=(92, 68, 46, 220), anchor="mt")
+    # Dark drop shadow pill for razor-sharp label legibility over relief
+    tw = max(len(title) * 20, len(sub) * 11, 110)
+    pill_top = py + 29
+    draw.rounded_rectangle([px - tw // 2 - 12, pill_top - 4, px + tw // 2 + 12, pill_top + 46], radius=6, fill=(14, 17, 15, 198), outline=(142, 124, 92, 140), width=1)
+    draw.text((px, pill_top + 2), title, font=font_title, fill=(238, 232, 214, 250), anchor="mt")
+    draw.text((px, pill_top + 26), sub, font=font_sub, fill=(176, 168, 146, 235), anchor="mt")
+
+
+def fractal_noise(size, octaves):
+    """Multi-octave seamless-feel numpy terrain grain."""
+    rng = np.random.default_rng(202612)
+    acc = np.zeros((size, size), dtype=np.float32)
+    weight_sum = 0.0
+    for res, w in octaves:
+        grid = rng.uniform(0.0, 1.0, (res, res)).astype(np.float32)
+        up = Image.fromarray((grid * 255.0).astype(np.uint8)).resize((size, size), Image.Resampling.BICUBIC)
+        acc += (np.asarray(up, dtype=np.float32) / 255.0 - 0.5) * w
+        weight_sum += w
+    return acc / max(1e-5, weight_sum)
 
 
 def generate_map():
-    print("Evaluating exact 2048x2048 valley terrain grid...")
+    print("Evaluating exact 2048x2048 valley terrain grid (Swiss relief + tactical hypsometry)...")
     xm, ym, dist_to_creek, h = eval_valley_height_grid(MAP_SIZE)
 
-    # Subtle hillshade (NW light source) + watercolor elevation washes
+    # Multi-azimuthal Swiss hillshade: primary NW 315° sun + soft NE 45° fill + gentle crevice shading
     gy, gx = np.gradient(h)
-    slope_shade = np.clip(0.5 + (-gx * 0.45 + gy * 0.45) * 0.55, 0.0, 1.0)
+    slope = np.sqrt(gx * gx + gy * gy)
+    normal_len = np.sqrt(gx * gx + gy * gy + 0.72 * 0.72)
+    nx = -gx / normal_len
+    ny = -gy / normal_len
+    nz = 0.72 / normal_len
 
-    # Aged parchment base texture with multi-octave organic paper grain
-    rng = np.random.default_rng(2026)
-    coarse = Image.fromarray((rng.uniform(0, 255, (128, 128))).astype(np.uint8)).resize((MAP_SIZE, MAP_SIZE), Image.Resampling.BICUBIC)
-    fine = Image.fromarray((rng.uniform(0, 255, (512, 512))).astype(np.uint8)).resize((MAP_SIZE, MAP_SIZE), Image.Resampling.BILINEAR)
-    grain = (np.asarray(coarse, dtype=np.float32) * 0.65 + np.asarray(fine, dtype=np.float32) * 0.35) / 255.0 - 0.5
+    # NW light (-0.65, -0.55, 0.52), NE secondary fill (0.55, -0.45, 0.70)
+    nw = np.clip(nx * -0.65 + ny * -0.55 + nz * 0.52, 0.0, 1.0)
+    ne = np.clip(nx * 0.55 + ny * -0.45 + nz * 0.70, 0.0, 1.0)
+    shade = np.clip(0.56 + nw * 0.46 + ne * 0.16 - np.clip(slope * 0.14, 0.0, 0.18), 0.46, 1.15)
 
-    # Parchment warm palette: valley floor sage-ochre -> midland warm tan -> canyon ridge umber
-    h_norm = np.clip((h - (-2.0)) / 42.0, 0.0, 1.0)
-    r = 228.0 - h_norm * 36.0 + (slope_shade - 0.5) * 26.0 + grain * 18.0
-    g = 214.0 - h_norm * 42.0 + (slope_shade - 0.5) * 22.0 + grain * 16.0
-    b = 178.0 - h_norm * 44.0 + (slope_shade - 0.5) * 18.0 + grain * 14.0
+    # Curvature / Laplacian crevice ambient occlusion (subtle, no black bands)
+    gyy, _ = np.gradient(gy)
+    _, gxx = np.gradient(gx)
+    curvature = np.clip(gxx + gyy, -0.20, 0.20)
+    shade = np.clip(shade + curvature * 0.18, 0.44, 1.18)
 
-    # Faint mossy green watercolor wash across low valley terraces
-    meadow_mask = np.clip(1.0 - np.abs(h - 3.0) / 8.0, 0.0, 1.0) * np.clip((dist_to_creek - 14.0) / 26.0, 0.0, 1.0)
-    r -= meadow_mask * 16.0
-    g += meadow_mask * 4.0
-    b -= meadow_mask * 14.0
+    # Fine multi-scale paper/topo grain
+    grain = fractal_noise(MAP_SIZE, [(32, 0.45), (128, 0.30), (512, 0.25)])
 
-    # Blue-slate watercolor creek bed & bank wash
-    water_core = np.clip(1.0 - dist_to_creek / 10.5, 0.0, 1.0)
-    water_wash = np.clip(1.0 - dist_to_creek / 22.0, 0.0, 1.0) * 0.42
-    creek_mix = np.maximum(water_core * 0.88, water_wash)
-    r = r * (1.0 - creek_mix) + 96.0 * creek_mix
-    g = g * (1.0 - creek_mix) + 136.0 * creek_mix
-    b = b * (1.0 - creek_mix) + 150.0 * creek_mix
+    # Rich National-Park / RDR2-Meets-Tactical Hypsometric Tint (warm meadow sage -> olive slope -> ochre highland -> weathered slate)
+    h_norm = np.clip((h + 2.0) / 40.0, 0.0, 1.0)
+    stops = np.array([0.0, 0.14, 0.35, 0.62, 0.84, 1.0], dtype=np.float32)
+    r_stops = np.array([104.0, 114.0, 126.0, 148.0, 158.0, 144.0], dtype=np.float32)
+    g_stops = np.array([124.0, 134.0, 136.0, 142.0, 144.0, 136.0], dtype=np.float32)
+    b_stops = np.array([90.0,  94.0,  92.0,  106.0, 120.0, 126.0], dtype=np.float32)
 
-    # Crisp Anti-aliased Topographical Contour Lines (Minor every 3.5m, Major index every 14m)
-    minor_step = 3.5
-    major_step = 14.0
+    r = np.interp(h_norm, stops, r_stops)
+    g = np.interp(h_norm, stops, g_stops)
+    b = np.interp(h_norm, stops, b_stops)
+
+    # Organic shaded canopy woodland wash over forested elevations (1m..30m outside creek)
+    canopy_noise = fractal_noise(MAP_SIZE, [(64, 0.50), (192, 0.35), (512, 0.15)])
+    forest_band = np.clip((dist_to_creek - 15.0) / 14.0, 0.0, 1.0) * np.clip(1.0 - np.abs(h - 11.0) / 20.0, 0.25, 1.0)
+    wood_patch = np.clip((canopy_noise + 0.05) * 4.2, 0.0, 1.0) * forest_band
+    r -= wood_patch * 34.0
+    g -= wood_patch * 16.0
+    b -= wood_patch * 30.0
+
+    # Apply Swiss hillshading + warm highlight bias on sunlit NW slopes
+    r = r * shade + nw * 12.0 + grain * 12.0
+    g = g * shade + nw * 10.0 + grain * 11.0
+    b = b * shade + ne * 6.0 + grain * 10.0
+
+    # Braided creek gravel bar bank + crystal alpine teal channel
+    gravel_bank = np.clip(1.0 - np.abs(dist_to_creek - 11.8) / 4.5, 0.0, 1.0)
+    r = r * (1.0 - gravel_bank * 0.55) + 158.0 * (gravel_bank * 0.55)
+    g = g * (1.0 - gravel_bank * 0.55) + 146.0 * (gravel_bank * 0.55)
+    b = b * (1.0 - gravel_bank * 0.55) + 122.0 * (gravel_bank * 0.55)
+
+    water_depth = np.clip(1.0 - dist_to_creek / 9.8, 0.0, 1.0)
+    water_edge = np.clip(1.0 - dist_to_creek / 10.6, 0.0, 1.0)
+    # Shallow bank teal -> deep river indigo-teal
+    wr = 84.0 * (1.0 - water_depth) + 42.0 * water_depth
+    wg = 158.0 * (1.0 - water_depth) + 108.0 * water_depth
+    wb = 172.0 * (1.0 - water_depth) + 134.0 * water_depth
+    r = r * (1.0 - water_edge) + wr * water_edge
+    g = g * (1.0 - water_edge) + wg * water_edge
+    b = b * (1.0 - water_edge) + wb * water_edge
+
+    # Crisp Multi-Weight Anti-Aliased Topographical Contours (2.5m minor, 10m index)
+    minor_step = 2.5
+    major_step = 10.0
     minor_phase = np.abs(np.mod(h + minor_step * 0.5, minor_step) - minor_step * 0.5)
     major_phase = np.abs(np.mod(h + major_step * 0.5, major_step) - major_step * 0.5)
     grad_mag = np.sqrt(gx * gx + gy * gy) + 1e-4
-    minor_line = np.clip(1.0 - (minor_phase / (grad_mag * 1.15)), 0.0, 1.0)
-    major_line = np.clip(1.0 - (major_phase / (grad_mag * 1.85)), 0.0, 1.0)
+    minor_line = np.clip(1.0 - (minor_phase / (grad_mag * 0.95)), 0.0, 1.0)
+    major_line = np.clip(1.0 - (major_phase / (grad_mag * 1.55)), 0.0, 1.0)
 
-    # Suppress contours right inside creek water surface for legibility
-    dry_mask = np.clip((dist_to_creek - 8.0) / 6.0, 0.0, 1.0)
-    minor_line *= dry_mask * 0.34
-    major_line *= dry_mask * 0.68
+    dry_mask = np.clip((dist_to_creek - 9.2) / 4.0, 0.0, 1.0)
+    minor_line *= dry_mask * 0.36
+    major_line *= dry_mask * 0.78
 
-    r = r * (1.0 - minor_line) + 92.0 * minor_line
-    g = g * (1.0 - minor_line) + 74.0 * minor_line
-    b = b * (1.0 - minor_line) + 52.0 * minor_line
+    r = r * (1.0 - minor_line) + 52.0 * minor_line
+    g = g * (1.0 - minor_line) + 46.0 * minor_line
+    b = b * (1.0 - minor_line) + 34.0 * minor_line
 
-    r = r * (1.0 - major_line) + 64.0 * major_line
-    g = g * (1.0 - major_line) + 48.0 * major_line
-    b = b * (1.0 - major_line) + 33.0 * major_line
+    r = r * (1.0 - major_line) + 34.0 * major_line
+    g = g * (1.0 - major_line) + 30.0 * major_line
+    b = b * (1.0 - major_line) + 22.0 * major_line
 
-    # Aged border vignette darkening
+    # Moody tactical dark border vignette
     u = np.linspace(-1.0, 1.0, MAP_SIZE, dtype=np.float32)
     vx, vy = np.meshgrid(u, u)
     edge_dist = np.maximum(np.abs(vx), np.abs(vy))
-    vignette = np.clip((edge_dist - 0.80) / 0.22, 0.0, 1.0)
-    r = r * (1.0 - vignette * 0.38) + 74.0 * (vignette * 0.38)
-    g = g * (1.0 - vignette * 0.38) + 55.0 * (vignette * 0.38)
-    b = b * (1.0 - vignette * 0.38) + 36.0 * (vignette * 0.38)
+    vignette = np.clip((edge_dist - 0.84) / 0.18, 0.0, 1.0)
+    r = r * (1.0 - vignette * 0.52) + 18.0 * (vignette * 0.52)
+    g = g * (1.0 - vignette * 0.52) + 21.0 * (vignette * 0.52)
+    b = b * (1.0 - vignette * 0.52) + 19.0 * (vignette * 0.52)
 
     rgb = np.stack([np.clip(r, 0, 255), np.clip(g, 0, 255), np.clip(b, 0, 255)], axis=-1).astype(np.uint8)
     img = Image.fromarray(rgb, mode="RGB").convert("RGBA")
     draw = ImageDraw.Draw(img, "RGBA")
 
-    # Hand-inked bank outlines along winding creek + gentle water ripples
-    left_bank = []
-    right_bank = []
-    center_ripples = []
-    for sx in range(-490, 495, 6):
+    # Crisp Creek Shorelines + Subtle Current Centerline
+    left_bank, right_bank, center_stream = [], [], []
+    for sx in range(-495, 500, 4):
         cy_m = 12.0 * math.sin(sx * 0.015)
-        left_bank.append(world_to_px(sx, cy_m + 9.5))
-        right_bank.append(world_to_px(sx, cy_m - 9.5))
-        center_ripples.append(world_to_px(sx, cy_m))
-    draw.line(left_bank, fill=(56, 72, 74, 210), width=3)
-    draw.line(right_bank, fill=(56, 72, 74, 210), width=3)
-    for idx in range(0, len(center_ripples) - 4, 5):
-        draw.line([center_ripples[idx], center_ripples[idx + 2]], fill=(224, 236, 238, 140), width=2)
+        left_bank.append(world_to_px(sx, cy_m + 9.4))
+        right_bank.append(world_to_px(sx, cy_m - 9.4))
+        center_stream.append(world_to_px(sx, cy_m))
+    draw.line(left_bank, fill=(28, 52, 58, 220), width=2)
+    draw.line(right_bank, fill=(28, 52, 58, 220), width=2)
+    for idx in range(0, len(center_stream) - 4, 6):
+        draw.line([center_stream[idx], center_stream[idx + 2]], fill=(164, 218, 228, 130), width=2)
 
-    # Hand-inked dotted trail connecting Cryo-Vault -> Bridge -> North Homestead & Watchtower Spur
-    def draw_dashed_trail(pts_m):
+    # Old Highway Route Alignment + Broken Approaches + Foot Trail Spur
+    def draw_dashed_route(pts_m, color, width=3):
         px_pts = [world_to_px(x, y) for x, y in pts_m]
         for i in range(len(px_pts) - 1):
             x0, y0 = px_pts[i]
             x1, y1 = px_pts[i + 1]
             dist = math.hypot(x1 - x0, y1 - y0)
-            steps = max(2, int(dist / 16.0))
+            steps = max(2, int(dist / 14.0))
             for s in range(0, steps, 2):
                 f0 = s / float(steps)
-                f1 = min(1.0, (s + 0.9) / float(steps))
+                f1 = min(1.0, (s + 0.72) / float(steps))
                 draw.line([
                     (x0 + (x1 - x0) * f0, y0 + (y1 - y0) * f0),
                     (x0 + (x1 - x0) * f1, y0 + (y1 - y0) * f1),
-                ], fill=(108, 66, 38, 175), width=3)
+                ], fill=color, width=width)
 
-    draw_dashed_trail([(0, -200), (-36, -135), (-18, -55), (0, 30), (14, 105), (24, 180)])
-    draw_dashed_trail([(-18, -55), (-92, -62), (-160, -60)])
+    # Old broken highway axis (N-S near x=0)
+    draw.line([world_to_px(0, -145), world_to_px(0, 12)], fill=(76, 74, 70, 185), width=7)
+    draw.line([world_to_px(0, 46), world_to_px(0, 165)], fill=(76, 74, 70, 185), width=7)
+    # Footpaths connecting landmarks
+    draw_dashed_route([(0, -200), (-36, -135), (-18, -55), (0, 30), (14, 105), (24, 180)], (224, 198, 146, 175), width=3)
+    draw_dashed_route([(-18, -55), (-92, -62), (-160, -60)], (224, 198, 146, 175), width=3)
 
-    # Scatter hand-sketched pine clusters on forested slopes (avoiding creek & landmark plazas)
-    py_rng = random.Random(42)
+    # Fine organic tree-crown stipple clusters (dark deep-pine silhouette instead of pale dots)
+    py_rng = random.Random(2026)
     landmarks_m = [(0, -200), (-160, -60), (0, 30), (24, 180)]
-    for _ in range(360):
-        tx = py_rng.uniform(-450, 450)
-        ty = py_rng.uniform(-450, 450)
+    for _ in range(1350):
+        tx = py_rng.uniform(-475, 475)
+        ty = py_rng.uniform(-475, 475)
         creek_d = abs(ty - 12.0 * math.sin(tx * 0.015))
-        if creek_d < 22.0:
+        if creek_d < 16.5:
             continue
-        if any(math.hypot(tx - lx, ty - ly) < 42.0 for lx, ly in landmarks_m):
+        if any(math.hypot(tx - lx, ty - ly) < 34.0 for lx, ly in landmarks_m):
             continue
         px, py = world_to_px(tx, ty)
-        draw_sketchy_pine_tree(draw, px, py, scale=py_rng.uniform(0.75, 1.25))
+        rad = py_rng.uniform(2.2, 4.4)
+        draw.ellipse([px - rad + 1.5, py - rad + 1.5, px + rad + 1.5, py + rad + 1.5], fill=(16, 22, 14, 105))
+        tone = py_rng.randint(0, 16)
+        draw.ellipse([px - rad, py - rad, px + rad, py + rad], fill=(38 + tone, 58 + tone, 34 + tone // 2, 175))
 
-    # Faint surveyor cartographic grid lines (every 200m) + coordinate ticks
-    font_grid = get_font(SANS_FONT, 19)
-    for gm in (-400, -200, 0, 200, 400):
+    # Crisp tactical grid lines (every 100m, stronger every 200m) + margin ticks
+    font_grid = get_font(SANS_FONT, 16)
+    for gm in range(-400, 401, 100):
         gx_px, _ = world_to_px(gm, 0)
         _, gy_px = world_to_px(0, gm)
-        draw.line([(gx_px, 52), (gx_px, MAP_SIZE - 52)], fill=(96, 76, 52, 58), width=1)
-        draw.line([(52, gy_px), (MAP_SIZE - 52, gy_px)], fill=(96, 76, 52, 58), width=1)
-        draw.text((gx_px, 56), f"{gm:+d}m", font=font_grid, fill=(74, 54, 34, 210), anchor="mt")
+        major = (gm % 200 == 0)
+        alpha_grid = 56 if major else 24
+        draw.line([(gx_px, 32), (gx_px, MAP_SIZE - 32)], fill=(230, 224, 204, alpha_grid), width=1)
+        draw.line([(32, gy_px), (MAP_SIZE - 32, gy_px)], fill=(230, 224, 204, alpha_grid), width=1)
+        if major:
+            draw.text((gx_px, 22), f"{gm:+d}m", font=font_grid, fill=(214, 206, 184, 185), anchor="mt")
 
-    # Ornate Hand-Drawn Double Frame Border
-    draw.rectangle([28, 28, MAP_SIZE - 28, MAP_SIZE - 28], outline=(58, 43, 28, 220), width=5)
-    draw.rectangle([42, 42, MAP_SIZE - 42, MAP_SIZE - 42], outline=(94, 72, 48, 195), width=2)
+    # Crisp double tactical perimeter hairlines
+    draw.rectangle([16, 16, MAP_SIZE - 16, MAP_SIZE - 16], outline=(168, 146, 108, 190), width=2)
+    draw.rectangle([28, 28, MAP_SIZE - 28, MAP_SIZE - 28], outline=(98, 104, 96, 130), width=1)
 
-    # Landmark Sketches & Chinese Topographical Annotations
-    font_title = get_font(SERIF_FONT, 26)
-    font_sub = get_font(SANS_FONT, 18)
-    draw_landmark_sketch_and_label(draw, 0, -200, "14号休眠舱", "Cryo-Vault · 海拔 2m", "vault", font_title, font_sub)
-    draw_landmark_sketch_and_label(draw, -160, -60, "西岭瞭望塔", "高岭视野 · 海拔 25m", "tower", font_title, font_sub)
-    draw_landmark_sketch_and_label(draw, 0, 30, "坍塌公路桥", "断桥涉水点", "bridge", font_title, font_sub)
-    draw_landmark_sketch_and_label(draw, 24, 180, "北岸锻造营", "工坊遗址 · 农田", "cabin", font_title, font_sub)
+    # Vector-sharp Landmark Badges & Bilingual Labels
+    font_title = get_font(SANS_FONT, 22)
+    font_sub = get_font(SANS_FONT, 15)
+    draw_landmark_sketch_and_label(draw, 0, -200, "14号休眠舱", "Cryo-Vault · 2m", "vault", font_title, font_sub)
+    draw_landmark_sketch_and_label(draw, -160, -60, "西岭瞭望塔", "Lookout · 25m", "tower", font_title, font_sub)
+    draw_landmark_sketch_and_label(draw, 0, 30, "坍塌公路桥", "Ford Crossing", "bridge", font_title, font_sub)
+    draw_landmark_sketch_and_label(draw, 24, 180, "北岸锻造营", "Homestead", "cabin", font_title, font_sub)
 
-    # Creek Name Flowing Along Water
-    font_creek = get_font(SERIF_FONT, 25)
-    cx_m, cy_m = world_to_px(210, 12.0 * math.sin(210 * 0.015) - 24)
-    draw.text((cx_m, cy_m), "雾 杉 冰 河", font=font_creek, fill=(44, 72, 82, 220), anchor="mm")
+    # Creek label & minimal corner scale bar
+    font_creek = get_font(SANS_FONT, 20)
+    cx_m, cy_m = world_to_px(210, 12.0 * math.sin(210 * 0.015) - 22)
+    draw.text((cx_m, cy_m), "雾杉冰河 FOGGY CREEK", font=font_creek, fill=(176, 222, 232, 210), anchor="mm")
 
-    # Top-Left Cartographic Title Cartouche
-    cart_box = [68, 68, 608, 178]
-    draw.rectangle(cart_box, fill=(236, 222, 192, 220), outline=(66, 48, 32, 225), width=3)
-    draw.rectangle([76, 76, 600, 170], outline=(112, 86, 56, 170), width=1)
-    draw.text((338, 108), "雾 杉 河 谷 勘 测 图", font=get_font(SERIF_FONT, 34), fill=(44, 31, 20, 245), anchor="mm")
-    draw.text((338, 148), "RECLAIMED FRONTIER · 1:5000 等高线手绘卷", font=get_font(SANS_FONT, 18), fill=(92, 68, 44, 225), anchor="mm")
-
-    # Bottom-Right Compass Rose & Scale Bar (100m = 204.8 px)
-    draw_compass_rose(draw, MAP_SIZE - 175, MAP_SIZE - 175, 92, get_font(SERIF_FONT, 22))
-    sb_x0 = 84
-    sb_y = MAP_SIZE - 102
+    sb_x0 = 56
+    sb_y = MAP_SIZE - 62
     px_per_100m = int(100.0 / 1000.0 * MAP_SIZE)
-    draw.rectangle([sb_x0 - 16, sb_y - 34, sb_x0 + px_per_100m * 2 + 24, sb_y + 28], fill=(236, 222, 192, 205), outline=(74, 54, 36, 190), width=2)
-    draw.rectangle([sb_x0, sb_y, sb_x0 + px_per_100m, sb_y + 10], fill=(56, 42, 28, 230))
-    draw.rectangle([sb_x0 + px_per_100m, sb_y, sb_x0 + px_per_100m * 2, sb_y + 10], outline=(56, 42, 28, 230), width=2)
-    f_sb = get_font(SANS_FONT, 18)
-    draw.text((sb_x0, sb_y - 14), "0", font=f_sb, fill=(56, 42, 28, 230), anchor="mm")
-    draw.text((sb_x0 + px_per_100m, sb_y - 14), "100m", font=f_sb, fill=(56, 42, 28, 230), anchor="mm")
-    draw.text((sb_x0 + px_per_100m * 2, sb_y - 14), "200m", font=f_sb, fill=(56, 42, 28, 230), anchor="mm")
+    draw.rounded_rectangle([sb_x0 - 14, sb_y - 28, sb_x0 + px_per_100m + 20, sb_y + 20], radius=6, fill=(14, 17, 15, 195), outline=(142, 124, 92, 150), width=1)
+    draw.rectangle([sb_x0, sb_y, sb_x0 + px_per_100m, sb_y + 7], fill=(205, 146, 62, 230))
+    f_sb = get_font(SANS_FONT, 16)
+    draw.text((sb_x0, sb_y - 12), "0", font=f_sb, fill=(224, 218, 200, 225), anchor="mm")
+    draw.text((sb_x0 + px_per_100m, sb_y - 12), "100m", font=f_sb, fill=(224, 218, 200, 225), anchor="mm")
 
     out_path = os.path.join(OUT_DIR, "T_UI_ValleyMap_HandDrawn.png")
     img.save(out_path)

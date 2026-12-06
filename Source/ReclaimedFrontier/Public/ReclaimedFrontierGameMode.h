@@ -18,7 +18,7 @@ struct FRFUserSettings
     float MasterVolume = 1.0f;
     float SfxVolume = 1.0f;
     float AmbientMusicVolume = 0.85f;
-    int32 QualityLevel = 0; // 0: 性能 2K60 (默认)
+    int32 QualityLevel = 2; // 2: 高画质默认 (Quality-First; 1 为性能 2K60)
     int32 FpsCap = 120;
     int32 ResIndex = 1;
 };

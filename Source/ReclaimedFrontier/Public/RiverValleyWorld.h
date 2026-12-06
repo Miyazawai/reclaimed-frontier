@@ -379,6 +379,11 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> CustomDeerMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> CustomWolfMesh;
     UPROPERTY() TObjectPtr<UStaticMesh> CustomRabbitMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomBridgeSegmentMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomBridgeBrokenEndMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomBridgeFallenSlabMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomBridgePierMesh;
+    UPROPERTY() TObjectPtr<UStaticMesh> CustomBridgeCatwalkMesh;
 
     // Milestone 1 Articulated Wildlife Sub-Meshes & Gameplay Props
     UPROPERTY() TObjectPtr<UStaticMesh> DeerBodyMesh;
